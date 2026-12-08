@@ -1,3 +1,7 @@
+import json
+
+import yaml
+
 from vare.cli import EXIT_ERROR, EXIT_OK, main
 
 
@@ -20,11 +24,68 @@ def test_doctor_does_not_leak_key(monkeypatch, capsys):
     assert "sk-leak-me" not in capsys.readouterr().out
 
 
-def test_run_not_implemented_yet(capsys):
+def test_run_task_requires_day5(capsys):
     assert main(["run", "--task", "task_001"]) == EXIT_ERROR
-    assert "尚未实现" in capsys.readouterr().err
+    assert "Day 5" in capsys.readouterr().err
+
+
+def test_run_requires_goal(capsys):
+    assert main(["run"]) == EXIT_ERROR
+    assert "缺少 --goal" in capsys.readouterr().err
 
 
 def test_missing_config_returns_error(tmp_path, capsys):
     assert main(["-c", str(tmp_path / "none.yaml"), "doctor"]) == EXIT_ERROR
     assert "不存在" in capsys.readouterr().err
+
+
+def test_run_with_mock_script_end_to_end(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    (repo / "test_calc.py").write_text(
+        "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n", encoding="utf-8"
+    )
+    script = [
+        {"content": "定位", "tool_calls": [{"name": "search_files", "arguments": {"pattern": "def add"}}]},
+        {"tool_calls": [{"name": "read_file", "arguments": {"path": "calc.py"}}]},
+        {
+            "tool_calls": [
+                {
+                    "name": "edit_file",
+                    "arguments": {
+                        "path": "calc.py",
+                        "old_string": "    return a - b",
+                        "new_string": "    return a + b",
+                    },
+                }
+            ]
+        },
+        {"tool_calls": [{"name": "run_tests", "arguments": {}}]},
+        {"content": "add 已修复"},
+    ]
+    script_path = tmp_path / "script.json"
+    script_path.write_text(json.dumps(script), encoding="utf-8")
+    cfg_path = tmp_path / "cfg.yaml"
+    cfg_path.write_text(
+        yaml.safe_dump({"runner": {"logs_dir": str(tmp_path / "logs")}}), encoding="utf-8"
+    )
+
+    code = main(
+        [
+            "-c",
+            str(cfg_path),
+            "run",
+            "--goal",
+            "修复 add",
+            "--path",
+            str(repo),
+            "--mock",
+            str(script_path),
+        ]
+    )
+    assert code == EXIT_OK
+    assert "return a + b" in (repo / "calc.py").read_text(encoding="utf-8")
+    runs = list((tmp_path / "logs").iterdir())
+    assert len(runs) == 1
+    assert (runs[0] / "result.json").exists()

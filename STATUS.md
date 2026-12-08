@@ -1,52 +1,49 @@
 # STATUS
 
-**当前阶段**：W1 Day 3（Agent Loop）
-**当前任务**：W1-05 实现 Model → Tool → Observation 循环与四类终止条件
+**当前阶段**：W1 Day 5（Benchmark 与轨迹采集）
+**当前任务**：W1-08 构建 10 个任务 + Task/Trajectory Schema + 汇总
 **最近更新**：2026-12-08
 
-## 已完成
+## 各日结论
 
-### Day 1 环境与配置
+| Day | 交付 | 证据 |
+| --- | --- | --- |
+| 1 | 脚手架、统一配置、密钥分离、`doctor` | `pytest tests/test_config.py tests/test_cli.py` |
+| 2 | OpenAI 兼容适配器、四工具与参数/边界校验 | `pytest tests/test_model.py tests/test_tools.py` |
+| 3 | Agent Loop、四类终止、轨迹落盘、CLI `run` | `pytest tests/test_loop.py` |
+| 4 | git 隔离工作区、差异记录、pytest 解析、隐藏测试隔离 | `pytest tests/test_sandbox.py tests/test_verifier.py` |
 
-- W1-01 仓库盘点：`RAG_NLP/` 仅 W7 需要；本机无 Docker；Python 3.13.12 / Git 2.50.1 可用
-- W1-02 脚手架：`pyproject.toml`、`vare/` 包、`tests/`、`configs/default.yaml`、`.gitignore`
-- 统一配置：模型/采样/Token 预算/成本预算/墙钟/最大步数/工具边界/runner 参数，Pydantic 校验
-- 密钥分离：配置只存 `api_key_env`，缺失时报错可执行；`to_dict()`/`summary()` 只暴露 `api_key_present`
-- CLI：`doctor` 可用，`run`/`evaluate` 占位并返回错误码
+### Day 3 细节
 
-### Day 2 模型接口与工具
+- `vare/agent/loop.py`：`AgentLoop` 串起 Model → Tool → Observation；`AgentResult` 记录 `stop_reason`（completed / max_steps / wall_clock / token_budget / cost_budget / model_error / error）、步数、工具调用数与无效数、Token、成本、墙钟
+- 观察回填：工具任何失败都变 `ERROR:` 文本继续对话；模型异常与未预期异常都被兜住并写进 result，不炸进程
+- 轨迹：`logs/<run_id>/trajectory.jsonl`（run_start / assistant / tool / run_end 四类事件）+ `result.json`
+- `MockModel` + `--mock script.json` 支持无密钥离线复现
 
-- `vare/agent/model.py`：`ModelClient` 直连 `${base_url}/chat/completions`，429/5xx/超时/网络错误指数退避重试，4xx 不重试；解析 tool_calls（JSON 参数非法时标记 `arguments_error` 而非崩溃）；`MockModel` 支持无密钥脚本化响应
-- `vare/agent/schemas.py`：`Message`/`ToolCall`/`Usage`/`ModelResponse`
-- `vare/agent/tools.py`：`Workspace` 边界（根目录锁定、`denied_globs`、大小与输出上限）+ 四工具
-  - `search_files`：正则逐行搜索，`path:line: 内容`，条数上限
-  - `read_file`：行窗口读取，带行号，二进制与大文件拦截
-  - `edit_file`：精确匹配计数校验，`old_string=""` 仅用于新建文件，只读工作区拒绝写入
-  - `run_tests`：工作区内运行 pytest，返回退出码与输出尾部，超时给部分输出
-- `tool_definitions()` 输出 OpenAI function-calling schema；`run_tool()` 把所有失败转成 `ERROR:` 文本，保证循环不中断
-- 依赖新增 `httpx>=0.27`（本机已有 0.28.1，未新装其它包）
+### Day 4 细节
+
+- `vare/runner/sandbox.py`：任务代码复制到 `.vare_workspaces/<run_id>/repo`，`git init` + baseline commit；`diff()` 取 `git diff --cached`（含新建文件）、`changed_files()`、`reset()` 回到基线、`cleanup()` 删除（Windows 只读 git 对象已处理）
+- 原始任务目录只读使用：所有改动只发生在副本
+- `vare/runner/verifier.py`：`run_public()` 跑工作区可见测试；`run_hidden()` 把隐藏测试复制到工作区外的临时目录，`PYTHONPATH` 指向工作区执行，跑完检查工作区未出现隐藏测试文件
+- pytest 输出解析：passed/failed/errors/skipped 计数 + `FAILED`/`ERROR` 用例名；超时与找不到解释器都落到结构化结果
 
 ## 测试结果
 
 ```
-pytest  →  45 passed
+pytest  →  81 passed
 ```
-
-覆盖：配置加载/覆盖/非法值/密钥不外泄、路径解析、成本换算、CLI 退出码；模型重试策略、4xx 不重试、坏 JSON 参数、空 choices、wire 格式往返；四工具的正常路径、越界路径、禁读 glob、二进制、只读拒绝、匹配歧义、测试失败退出码。
 
 ## 实验产物
 
-- `logs/`（JSONL 轨迹，Day 3 起写入）
-- `experiments/`（每次基线实验的配置快照与汇总）
-- 当前无付费 API 调用，预算消耗 0
+- `logs/`：仅测试用的临时目录，仓库内暂无正式轨迹
+- 累计付费调用：0，预算消耗 0
 
 ## 阻塞问题
 
-- 无。真实模型调用需提供一个 OpenAI 兼容的 `base_url` + `VARE_API_KEY`（Day 6 基线必需；Day 3 可先用 `MockModel` 验证闭环）
+- 真实模型基线（Day 6）需要 OpenAI 兼容的 `base_url` + `VARE_API_KEY`；未提供时只能用 `MockModel` 做机制验证，不能产出真实成功率
 
 ## 下一步
 
-1. `vare/agent/loop.py`：多轮工具调用、消息与观察回填
-2. 四类终止：任务完成、`max_steps`、`wall_clock_s`、`token_budget`/`cost_budget_usd`
-3. 异常路径：未知工具、参数非法、模型超时、上下文超长截断
-4. 轨迹落盘 `logs/<run_id>/trajectory.jsonl` + `result.json`
+1. `benchmark/tasks/` 10 个任务（bug 修复 / 函数实现 / 数据处理 / 跨文件修改）+ `manifest.json`
+2. Trajectory Schema 与 JSONL 汇总，`evaluation/metrics.py`
+3. CLI `run --task` 与 `evaluate --suite` 打通：初始化 → 沙箱运行 → 公开/隐藏验证 → 记录 → 重置

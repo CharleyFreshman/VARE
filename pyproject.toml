@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "vare"
 version = "0.1.0"
 description = "Verifiable Agentic Reliability & Evaluation - minimal coding agent harness"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.6",
     "PyYAML>=6.0",
