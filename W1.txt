@@ -1,0 +1,137 @@
+W1 PLAN — 最小可验证 Coding Agent
+
+目标：7天内实现可运行、可复现、可评测的 Coding Agent，为后续 SFT、DPO、GRPO 提供统一执行环境和轨迹数据。
+
+技术栈：Python、OpenAI-compatible API、Pydantic、pytest、Git、JSONL、Docker。
+
+原则：最小实现、复用已有代码、测试驱动、控制成本。不引入复杂 Agent 框架，不进行模型训练。
+
+Day 1：仓库初始化与环境
+
+任务：
+1. 检查现有 RAG、NLP、PPO 项目，识别可复用模块。
+2. 创建 VARE 仓库和基础目录。
+3. 配置 Python 环境、依赖、pytest、Git。
+4. 实现统一配置管理，包括模型、API、Token预算、超时、最大执行步数。
+5. 建立 STATUS.md 和实验记录规范。
+
+验收：环境可一键安装，pytest正常运行，配置和密钥分离。
+
+Day 2：模型接口与工具系统
+
+任务：
+1. 实现 OpenAI-compatible 模型适配器。
+2. 实现 search_files、read_file、edit_file、run_tests 四个工具。
+3. 使用 JSON Schema/Pydantic 验证工具参数。
+4. 限制工具访问范围、执行时间和输出长度。
+5. 为每个工具编写单元测试。
+
+验收：模型能够输出结构化工具调用，工具可以正确执行并返回结果。
+
+Day 3：Agent Loop
+
+任务：
+1. 实现 Model → Tool → Observation → Model 循环。
+2. 支持连续多次工具调用。
+3. 实现任务完成、最大步数、超时和预算终止。
+4. 处理无效工具调用、API异常和上下文过长。
+5. 保存完整消息与执行状态。
+
+验收：Agent能自主搜索、读取、修改代码并执行测试，完成至少一个简单任务。
+
+Day 4：隔离环境与Verifier
+
+任务：
+1. 为每个任务创建独立Git工作区。
+2. 实现任务初始化、环境重置和修改差异记录。
+3. 使用Docker或等效沙箱限制执行权限、时间及资源。
+4. 实现pytest结果解析。
+5. 区分Agent可见测试与隐藏验收测试。
+6. 防止Agent读取隐藏测试及答案。
+
+验收：任务可以重复运行，执行过程不会修改原始仓库，隐藏测试与Agent隔离。
+
+Day 5：Benchmark与轨迹采集
+
+任务：
+1. 构建10个小型Python任务，覆盖Bug修复、函数实现、数据处理和跨文件修改。
+2. 每个任务包含初始代码、任务描述、公开测试、隐藏测试。
+3. 定义统一Task Schema和Trajectory Schema。
+4. 记录模型输入输出、工具调用、文件修改、测试结果、Token、时间和费用。
+5. 实现JSONL日志与结果汇总。
+
+验收：10个任务均可初始化、运行、验证、重置；轨迹可追溯，统计结果可自动生成。
+
+Day 6：基线实验
+
+任务：
+1. 固定模型版本、采样参数、任务集和预算。
+2. 运行Direct Agent基线。
+3. 记录每个任务的最终状态及失败原因。
+4. 统计Task Success Rate、Tool Call Accuracy、Invalid Call Rate、Tokens、Latency、Cost。
+5. 检查轨迹完整性、测试隔离和环境稳定性。
+6. 修复基础设施错误并重新验证。
+
+验收：获得10个任务的完整基线结果，成功与失败均有可复现记录。
+
+Day 7：复现与交付
+
+任务：
+1. 清理代码、补齐单元测试和异常处理。
+2. 从全新环境重新安装并运行。
+3. 验证相同配置可以重复执行任务。
+4. 编写README、运行命令和系统架构说明。
+5. 输出W1实验报告与失败案例。
+6. 更新STATUS.md并提交Git。
+
+验收：其他开发者能够按照README运行Agent和Benchmark，获得完整结果及日志。
+
+建议目录：
+
+VARE/
+  agent/
+    model.py
+    loop.py
+    tools.py
+    schemas.py
+  runner/
+    sandbox.py
+    verifier.py
+    task.py
+  benchmark/
+    tasks/
+    manifest.json
+  evaluation/
+    metrics.py
+  configs/
+    default.yaml
+  tests/
+  experiments/
+  logs/
+  README.md
+  PLAN.md
+  STATUS.md
+  pyproject.toml
+
+统一执行命令：
+
+python -m vare run --task task_001
+python -m vare evaluate --suite w1
+pytest
+
+最终验收标准：
+
+1. 10个任务全部具备可执行的独立验收测试。
+2. Agent至少成功完成1个多步骤任务。
+3. 支持真实模型工具调用及连续决策。
+4. 任务执行隔离，原始仓库保持不变。
+5. 完整记录轨迹、Token、时间和成本。
+6. 基线实验可重复运行，结果可自动汇总。
+7. 所有核心模块通过单元测试。
+8. README提供从安装到复现的完整步骤。
+
+Agent执行指令：
+
+按照Day 1至Day 7顺序执行。每完成一个任务立即运行测试，验证通过后更新STATUS.md并提交Git。发现错误立即修复。优先使用最简单的可靠实现，不提前开发W2功能。遇到付费调用、外部服务权限或大规模资源消耗时暂停并请求批准。
+
+W1完成后进入W2：Verifier、Retry、Rollback与Recovery的配对实验。
