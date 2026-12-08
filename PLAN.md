@@ -8,7 +8,7 @@
 | Day | 内容 | 验收 | 状态 |
 | --- | --- | --- | --- |
 | 1 | 仓库骨架、依赖、pytest、统一配置、STATUS 规范 | 环境一键安装，pytest 通过，配置与密钥分离 | 已完成 |
-| 2 | OpenAI 兼容适配器 + search/read/edit/run_tests 四工具 + 参数校验 + 单测 | 结构化工具调用可正确执行并返回结果 | 未开始 |
+| 2 | OpenAI 兼容适配器 + search/read/edit/run_tests 四工具 + 参数校验 + 单测 | 结构化工具调用可正确执行并返回结果 | 已完成 |
 | 3 | Agent Loop（Model→Tool→Observation）、多轮调用、四类终止、异常处理、轨迹保存 | 自主完成至少一个多步骤任务 | 未开始 |
 | 4 | 任务隔离工作区、环境重置、差异记录、沙箱限制、pytest 解析、隐藏测试隔离 | 可重复运行，不污染原始仓库，隐藏测试不可见 | 未开始 |
 | 5 | 10 个任务 + Task/Trajectory Schema + JSONL 日志与汇总 | 任务可初始化/运行/验证/重置，统计自动生成 | 未开始 |
@@ -19,8 +19,8 @@
 
 - [x] W1-01 检查现有仓库，列出可复用模块
 - [x] W1-02 目录、配置、依赖与测试框架
-- [ ] W1-03 LLM 调用适配器（OpenAI 兼容）
-- [ ] W1-04 search/read/edit/execute 工具与参数校验
+- [x] W1-03 LLM 调用适配器（OpenAI 兼容）
+- [x] W1-04 search/read/edit/execute 工具与参数校验
 - [ ] W1-05 Agent Loop 及步数/超时/预算限制
 - [ ] W1-06 隔离工作区、Git 重置、pytest 执行
 - [ ] W1-07 JSONL 轨迹与 Token/时间/成本统计
