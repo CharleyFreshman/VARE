@@ -1,0 +1,10 @@
+{
+  "id": "task_006",
+  "title": "修复跨文件函数名不一致",
+  "description": "app.py 从 utils.py 导入 normalize_name，但 utils.py 里定义的是 normalise_name，导致导入失败。请让 app.greet 能正常工作（保持 greet 的对外行为：去空格、转小写、前缀 hello）。",
+  "difficulty": "medium",
+  "tags": [
+    "cross-file",
+    "import"
+  ]
+}

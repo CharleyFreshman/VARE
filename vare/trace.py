@@ -24,6 +24,10 @@ class Trajectory:
         target = self.path.parent / "result.json"
         target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    def write_config(self, data: dict[str, Any]) -> None:
+        target = self.path.parent / "config.json"
+        target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
     def close(self) -> None:
         self._fh.close()
 

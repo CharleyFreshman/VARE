@@ -1,0 +1,10 @@
+{
+  "id": "task_001",
+  "title": "修复 add 的运算符错误",
+  "description": "calc.py 中的 add(a, b) 错误地返回了 a - b。请修复为返回两数之和，并运行仓库内测试确认。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "single-file"
+  ]
+}

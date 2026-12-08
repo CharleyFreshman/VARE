@@ -1,0 +1,10 @@
+{
+  "id": "task_002",
+  "title": "修复区间求和的上界越界",
+  "description": "stats.py 中的 sum_upto(n) 应返回 1 到 n 的整数和，但当前少加了 n。请修复并用测试验证。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "off-by-one"
+  ]
+}

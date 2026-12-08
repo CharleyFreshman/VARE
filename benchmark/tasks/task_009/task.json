@@ -1,0 +1,10 @@
+{
+  "id": "task_009",
+  "title": "修复可变默认参数共享状态",
+  "description": "basket.py 中的 add_item 使用可变默认参数，多次调用会共享同一个列表。请修复，使每次不传 basket 时得到新列表。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "python-gotcha"
+  ]
+}

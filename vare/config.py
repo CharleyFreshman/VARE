@@ -62,6 +62,7 @@ class RunnerConfig(BaseModel):
     benchmark_dir: str = "benchmark"
     workdir_root: str = ".vare_workspaces"
     logs_dir: str = "logs"
+    experiments_dir: str = "experiments"
     keep_workspaces: bool = False
 
 

@@ -1,0 +1,10 @@
+{
+  "id": "task_010",
+  "title": "修复配置合并覆盖默认值",
+  "description": "config.py 中的 load_config(user) 直接返回默认字典，导致用户配置无效且会污染 DEFAULTS。请改为返回合并后的新字典：默认值打底、user 覆盖，未知键保留，DEFAULTS 不被修改。",
+  "difficulty": "hard",
+  "tags": [
+    "cross-file",
+    "config"
+  ]
+}

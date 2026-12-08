@@ -24,14 +24,62 @@ def test_doctor_does_not_leak_key(monkeypatch, capsys):
     assert "sk-leak-me" not in capsys.readouterr().out
 
 
-def test_run_task_requires_day5(capsys):
-    assert main(["run", "--task", "task_001"]) == EXIT_ERROR
-    assert "Day 5" in capsys.readouterr().err
+def _config(tmp_path, extra=None):
+    runner = {
+        "logs_dir": str(tmp_path / "logs"),
+        "workdir_root": str(tmp_path / "ws"),
+        "experiments_dir": str(tmp_path / "exp"),
+    }
+    if extra:
+        runner.update(extra)
+    path = tmp_path / "cfg.yaml"
+    path.write_text(yaml.safe_dump({"runner": runner}), encoding="utf-8")
+    return path
+
+
+FIX_SCRIPT = [
+    {
+        "tool_calls": [
+            {
+                "name": "edit_file",
+                "arguments": {
+                    "path": "calc.py",
+                    "old_string": "    return a - b",
+                    "new_string": "    return a + b",
+                },
+            }
+        ]
+    },
+    {"content": "已修复"},
+]
+
+
+def test_run_benchmark_task_with_mock(tmp_path, capsys):
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps(FIX_SCRIPT), encoding="utf-8")
+    code = main(
+        ["-c", str(_config(tmp_path)), "run", "--task", "task_001", "--mock", str(script)]
+    )
+    assert code == EXIT_OK
+    out = capsys.readouterr().out
+    assert "success       是" in out
+
+
+def test_run_unknown_task(tmp_path, capsys):
+    code = main(["-c", str(_config(tmp_path)), "run", "--task", "task_999"])
+    assert code == EXIT_ERROR
+    assert "任务不存在" in capsys.readouterr().err
+
+
+def test_evaluate_rejects_unknown_task(tmp_path, capsys):
+    code = main(["-c", str(_config(tmp_path)), "evaluate", "--tasks", "task_999"])
+    assert code == EXIT_ERROR
+    assert "未知任务" in capsys.readouterr().err
 
 
 def test_run_requires_goal(capsys):
     assert main(["run"]) == EXIT_ERROR
-    assert "缺少 --goal" in capsys.readouterr().err
+    assert "缺少 --task 或 --goal" in capsys.readouterr().err
 
 
 def test_missing_config_returns_error(tmp_path, capsys):

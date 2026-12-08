@@ -1,0 +1,10 @@
+{
+  "id": "task_004",
+  "title": "实现词频统计 top-k",
+  "description": "wordfreq.py 中的 top_words(text, k) 尚未实现。要求：统一小写，按非字母数字字符切词，按出现次数降序、次数相同按单词升序排序，返回前 k 个 (word, count) 元组列表；空文本返回空列表。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "sorting"
+  ]
+}

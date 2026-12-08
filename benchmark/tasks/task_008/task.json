@@ -1,0 +1,10 @@
+{
+  "id": "task_008",
+  "title": "实现库存类的增删与校验",
+  "description": "inventory.py 中 Inventory 的 add/remove/total 均未实现。要求：add 累加数量，数量为负抛 ValueError；remove 在物品不存在时抛 KeyError、数量超出现有库存时抛 ValueError；total 返回所有物品数量之和。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "class"
+  ]
+}

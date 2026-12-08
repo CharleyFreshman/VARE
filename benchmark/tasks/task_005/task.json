@@ -1,0 +1,10 @@
+{
+  "id": "task_005",
+  "title": "实现分类汇总",
+  "description": "report.py 中的 total_by_category(rows) 尚未实现。rows 是若干 {'category': str, 'amount': int} 字典，返回 {category: 金额合计} 的字典；空输入返回空字典，允许负金额累加。",
+  "difficulty": "easy",
+  "tags": [
+    "data-processing",
+    "dict"
+  ]
+}

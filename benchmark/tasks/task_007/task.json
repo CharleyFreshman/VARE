@@ -1,0 +1,10 @@
+{
+  "id": "task_007",
+  "title": "让除零安全返回 None",
+  "description": "divide.py 中的 safe_div(a, b) 在除数为 0 时直接抛异常。请改为返回 None，其余情况返回除法结果。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "exception"
+  ]
+}

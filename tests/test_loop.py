@@ -47,6 +47,9 @@ def test_single_turn_completion(cfg_factory, ws, tmp_path):
     assert result.steps == 1 and result.final_content == "已完成检查"
     run_dir = tmp_path / "logs" / result.run_id
     assert (run_dir / "result.json").exists()
+    snapshot = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    assert snapshot["run_id"] == result.run_id
+    assert snapshot["config"]["agent"]["max_steps"] == 6
     kinds = [r["type"] for r in read_trajectory(run_dir / "trajectory.jsonl")]
     assert kinds == ["run_start", "assistant", "run_end"]
 

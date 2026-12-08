@@ -35,4 +35,5 @@ runner:
   benchmark_dir: benchmark
   workdir_root: .vare_workspaces
   logs_dir: logs
+  experiments_dir: experiments
   keep_workspaces: false

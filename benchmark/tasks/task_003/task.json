@@ -1,0 +1,10 @@
+{
+  "id": "task_003",
+  "title": "实现回文判断",
+  "description": "text_utils.py 中的 is_palindrome(text) 尚未实现。要求：只保留字母与数字，忽略大小写、空格和标点，返回 bool；空字符串视为回文。用仓库内测试验证。",
+  "difficulty": "easy",
+  "tags": [
+    "feature",
+    "string"
+  ]
+}

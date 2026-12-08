@@ -1,0 +1,96 @@
+{
+  "suite": "w1",
+  "version": "2026-12-08",
+  "tasks": [
+    {
+      "id": "task_001",
+      "title": "修复 add 的运算符错误",
+      "difficulty": "easy",
+      "tags": [
+        "bugfix",
+        "single-file"
+      ]
+    },
+    {
+      "id": "task_002",
+      "title": "修复区间求和的上界越界",
+      "difficulty": "easy",
+      "tags": [
+        "bugfix",
+        "off-by-one"
+      ]
+    },
+    {
+      "id": "task_003",
+      "title": "实现回文判断",
+      "difficulty": "easy",
+      "tags": [
+        "feature",
+        "string"
+      ]
+    },
+    {
+      "id": "task_004",
+      "title": "实现词频统计 top-k",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "sorting"
+      ]
+    },
+    {
+      "id": "task_005",
+      "title": "实现分类汇总",
+      "difficulty": "easy",
+      "tags": [
+        "data-processing",
+        "dict"
+      ]
+    },
+    {
+      "id": "task_006",
+      "title": "修复跨文件函数名不一致",
+      "difficulty": "medium",
+      "tags": [
+        "cross-file",
+        "import"
+      ]
+    },
+    {
+      "id": "task_007",
+      "title": "让除零安全返回 None",
+      "difficulty": "easy",
+      "tags": [
+        "bugfix",
+        "exception"
+      ]
+    },
+    {
+      "id": "task_008",
+      "title": "实现库存类的增删与校验",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "class"
+      ]
+    },
+    {
+      "id": "task_009",
+      "title": "修复可变默认参数共享状态",
+      "difficulty": "medium",
+      "tags": [
+        "bugfix",
+        "python-gotcha"
+      ]
+    },
+    {
+      "id": "task_010",
+      "title": "修复配置合并覆盖默认值",
+      "difficulty": "hard",
+      "tags": [
+        "cross-file",
+        "config"
+      ]
+    }
+  ]
+}

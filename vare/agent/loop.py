@@ -64,6 +64,14 @@ class AgentLoop:
     ) -> AgentResult:
         run_id = run_id or f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         tracer = Trajectory(self.log_dir / run_id / "trajectory.jsonl", run_id)
+        tracer.write_config(
+            {
+                "run_id": run_id,
+                "task_id": task_id,
+                "goal": goal,
+                "config": self.cfg.to_dict(),
+            }
+        )
         tracer.write(
             {
                 "type": "run_start",
