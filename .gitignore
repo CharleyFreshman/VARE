@@ -10,3 +10,6 @@ __pycache__/
 logs/*.jsonl
 logs/*.json
 experiments/**/raw/
+
+# temp scratch
+.tmp/
