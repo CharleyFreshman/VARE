@@ -1,0 +1,20 @@
+{
+  "id": "p2_02",
+  "title": "站点时间戳去重与QA",
+  "difficulty": "medium",
+  "tags": [
+    "dsa5208",
+    "p2",
+    "bugfix",
+    "verification"
+  ],
+  "description": "去重键必须同时包含站点和时间戳。 仅修改task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project2 final.zip",
+    "archive_sha256": "9603f11c50ff6393e81eb836d28c324181c091b2709192fa2467074bdeb7e023",
+    "source_path": "DSA5208 Project2/A/src/day2_clean.py",
+    "source_sha256": "d0fd57259ffee4023e2032f5fbab5a247e9392622593ccef1ea91a0fabc4f236"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

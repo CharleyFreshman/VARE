@@ -1,0 +1,20 @@
+{
+  "id": "task_049",
+  "title": "MPI环面邻居与方向标签",
+  "difficulty": "hard",
+  "tags": [
+    "dsa5208",
+    "p3",
+    "bugfix",
+    "verification"
+  ],
+  "description": "MPI邻居必须按方向标识，不能因为相同rank就省略方向。 仅修改task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208_Project3_final.zip",
+    "archive_sha256": "d97ac8eb7069a0b9988f3e8ec4ab9a0a4421c1db7e0d61b69ac48f2c7ff7616b",
+    "source_path": "DSA5208_Project3_final/code/gol_B/src/mpi.c",
+    "source_sha256": "80ded24e045d854fb13ab3457e1d43e40e210d8863ffc273dc3e3d5af90c8cfa"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

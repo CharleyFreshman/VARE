@@ -1,0 +1,20 @@
+{
+  "id": "task_045",
+  "title": "阈值预测单调化",
+  "difficulty": "hard",
+  "tags": [
+    "dsa5208",
+    "p2",
+    "bugfix",
+    "verification"
+  ],
+  "description": "任意阈值概率曲线必须满足单调性并保持合法输入。 仅修改task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project2 final.zip",
+    "archive_sha256": "9603f11c50ff6393e81eb836d28c324181c091b2709192fa2467074bdeb7e023",
+    "source_path": "DSA5208 Project2/C/src/predict.py",
+    "source_sha256": "6b46b129d6adbe0796b50bc005e11764f512ee25cfd927f679e4e4e70ccbcd0f"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

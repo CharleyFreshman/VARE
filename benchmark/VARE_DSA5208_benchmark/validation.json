@@ -1,0 +1,57 @@
+[
+  {
+    "id": "p2_04",
+    "initial_public_failed": false,
+    "initial_hidden_failed": true,
+    "solution_public_passed": true,
+    "solution_hidden_passed": true,
+    "initial_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "initial_hidden_tail": "====================== short test summary info ============================\nFAILED test_hidden.py::test_purge - assert ([0, 1, 2, 3, 4, 5, ...] == [0, 1, 2, 3, 4, 5]\n  \n  Left contains 6 more items, first extra item: 6\n  \n  Full diff:\n    [\n        0,\n        1,\n        2,\n        3,\n        4,\n        5,\n  +     6,\n  +     7,\n  +     8,\n  +     9,\n  +     10,\n  +     11,\n    ])\n1 failed in 0.02s\n",
+    "solution_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "solution_hidden_tail": ".                                                                        [100%]\n1 passed in 0.00s\n"
+  },
+  {
+    "id": "p3_01",
+    "initial_public_failed": false,
+    "initial_hidden_failed": true,
+    "solution_public_passed": true,
+    "solution_hidden_passed": false,
+    "initial_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "initial_hidden_tail": "ert [[0, 0], [0, 0]] == [[1, 1], [1, 1]]\n  \n  At index 0 diff: [0, 0] != [1, 1]\n  \n  Full diff:\n    [\n        [\n  -         1,\n  ?         ^\n  +         0,\n  ?         ^\n  -         1,\n  ?         ^\n  +         0,\n  ?         ^\n        ],\n        [\n  -         1,\n  ?         ^\n  +         0,\n  ?         ^\n  -         1,\n  ?         ^\n  +         0,\n  ?         ^\n        ],\n    ]\n1 failed in 0.02s\n",
+    "solution_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "solution_hidden_tail": "[[1, 0]] == [[0, 0]]\n  \n  At index 0 diff: [1, 0] != [0, 0]\n  \n  Full diff:\n    [\n        [\n  -         0,\n  ?         ^\n  +         1,\n  ?         ^\n            0,\n        ],\n    ]\n1 failed in 0.02s\n"
+  },
+  {
+    "id": "p3_02",
+    "initial_public_failed": false,
+    "initial_hidden_failed": true,
+    "solution_public_passed": true,
+    "solution_hidden_passed": true,
+    "initial_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "initial_hidden_tail": "::test_uneven - assert [(2, 0), (2, 1), (1, 2)] == [(2, 0), (2, 2), (1, 4)]\n  \n  At index 1 diff: (2, 1) != (2, 2)\n  \n  Full diff:\n    [\n        (\n            2,\n            0,\n        ),\n        (\n            2,\n  -         2,\n  ?         ^\n  +         1,\n  ?         ^\n        ),\n        (\n            1,\n  -         4,\n  ?         ^\n  +         2,\n  ?         ^\n        ),\n    ]\n1 failed in 0.02s\n",
+    "solution_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "solution_hidden_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+  },
+  {
+    "id": "p3_03",
+    "initial_public_failed": true,
+    "initial_hidden_failed": true,
+    "solution_public_passed": true,
+    "solution_hidden_passed": true,
+    "initial_public_tail": "x2 ___________________________________\n\n    def test_2x2():\n>       n=neighbours(2,2,0);assert n['N']==2 and n['S']==2 and n['W']==1\n                                                               ^^^^^^\nE       KeyError: 'W'\n\ntest_public.py:3: KeyError\n=========================== short test summary info ============================\nFAILED test_public.py::test_2x2 - KeyError: 'W'\n1 failed in 0.02s\n",
+    "initial_hidden_tail": "ns():\n        n=neighbours(1,2,0)\n>       assert len(n)==8 and n['N']==0 and n['S']==0 and n['W']==1 and n['E']==1\nE       assert (0 == 8)\nE        +  where 0 = len({})\n\ntest_hidden.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED test_hidden.py::test_same_rank_multiple_directions - assert (0 == 8)\n +  where 0 = len({})\n1 failed in 0.02s\n",
+    "solution_public_tail": ".                                                                        [100%]\n1 passed in 0.00s\n",
+    "solution_hidden_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+  },
+  {
+    "id": "p3_04",
+    "initial_public_failed": false,
+    "initial_hidden_failed": true,
+    "solution_public_passed": true,
+    "solution_hidden_passed": true,
+    "initial_public_tail": ".                                                                        [100%]\n1 passed in 0.01s\n",
+    "initial_hidden_tail": "r: assert (1 == 2)\nE        +  where 1 = len({('10', '10', '5', 'a', 'mpi', '2', ...): 2.857142857142857})\n\ntest_hidden.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED test_hidden.py::test_hardware_and_comm - AssertionError: assert (1 == 2)\n +  where 1 = len({('10', '10', '5', 'a', 'mpi', '2', ...): 2.857142857142857})\n1 failed in 0.02s\n",
+    "solution_public_tail": ".                                                                        [100%]\n1 passed in 0.01s\n",
+    "solution_hidden_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+  }
+]

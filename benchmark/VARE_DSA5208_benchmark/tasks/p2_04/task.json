@@ -1,0 +1,20 @@
+{
+  "id": "p2_04",
+  "title": "时间切分防标签泄漏",
+  "difficulty": "hard",
+  "tags": [
+    "dsa5208",
+    "p2",
+    "bugfix",
+    "verification"
+  ],
+  "description": "训练样本的未来标签窗口不得跨越测试起点。 仅修改task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project2 final.zip",
+    "archive_sha256": "9603f11c50ff6393e81eb836d28c324181c091b2709192fa2467074bdeb7e023",
+    "source_path": "DSA5208 Project2/C/src/train_threshold_model.py",
+    "source_sha256": "3df93c600ff0372c4804df556a4fa18267297b8a233c5567edda8331c46dc602"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

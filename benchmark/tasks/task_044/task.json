@@ -1,0 +1,22 @@
+{
+  "id": "task_044",
+  "title": "站点时间戳去重与QA",
+  "difficulty": "medium",
+  "tags": [
+    "dsa5208",
+    "p2",
+    "bugfix",
+    "verification",
+    "dedupe",
+    "data-quality"
+  ],
+  "description": "clean_rows(rows) 输入字典列表，返回二元组 (cleaned, qa)：cleaned 是按输入顺序保留的有效行浅拷贝列表（修改返回的 dict 不影响入参），qa 是 {'invalid': 丢弃的非法行数, 'duplicate': 被去重掉的行数}。必填字段 station_id、timestamp、rain：station_id 为假值（None、''、0）视为无效；timestamp 为 None 视为无效；rain 不是 int/float 或 rain<0 视为无效。去重键必须是 (station_id, timestamp) 二元组，而不是只有 timestamp：同一站点同一时间戳只保留首次出现的有效行，其余计入 duplicate；不同站点即使 timestamp 相同也都是不同记录，必须全部保留。非法行只计入 invalid，不再计入 duplicate，也不参与去重。空输入返回 ([], {'invalid': 0, 'duplicate': 0})。仅修改 task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project2 final.zip",
+    "archive_sha256": "9603f11c50ff6393e81eb836d28c324181c091b2709192fa2467074bdeb7e023",
+    "source_path": "DSA5208 Project2/A/src/day2_clean.py",
+    "source_sha256": "d0fd57259ffee4023e2032f5fbab5a247e9392622593ccef1ea91a0fabc4f236"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

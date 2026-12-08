@@ -1,0 +1,20 @@
+{
+  "id": "p1_04",
+  "title": "断点续跑清单完整性",
+  "difficulty": "hard",
+  "tags": [
+    "dsa5208",
+    "p1",
+    "bugfix",
+    "verification"
+  ],
+  "description": "续跑必须拒绝源文件哈希变化，且不得重跑已完成模块。 仅修改task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project 1.zip",
+    "archive_sha256": "f9ec619f7d5e7aa14542ec2834ccc56298fcf1ce227e12d23bffb55b052dc932",
+    "source_path": "Docker/main.py",
+    "source_sha256": "08d1e80e2bdab3d3a137a1da7832810a22677e8d0bcf89f24c0f46119445fd6a"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

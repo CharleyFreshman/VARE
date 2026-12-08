@@ -1,0 +1,22 @@
+{
+  "id": "task_040",
+  "title": "故障恢复状态机",
+  "difficulty": "hard",
+  "tags": [
+    "dsa5208",
+    "p1",
+    "bugfix",
+    "verification",
+    "state-machine",
+    "exception-safety"
+  ],
+  "description": "run_fault(ctx, scenario) 接收上下文对象 ctx（提供 inject(scenario)、verify()、recover() 三个方法），返回 bool：只有当 verify() 返回真值且 recover() 返回真值时才是 True，两者任一失败都必须返回 False。inject 与 verify 抛出的任何异常都应被吞掉并视为验证失败；无论前面是否发生异常，recover() 都必须在 finally 中恰好调用一次（inject 抛异常时不调用 verify，但仍要调用 recover，调用顺序为 inject→verify→recover 或 inject→recover）。recover() 返回假值或抛异常都视为恢复失败，此时即使 verify 成功也必须返回 False，且 recover 的异常不得向外传播。返回值要求是真正的 bool，truthy 的列表/字符串按真值处理。仅修改 task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project 1.zip",
+    "archive_sha256": "f9ec619f7d5e7aa14542ec2834ccc56298fcf1ce227e12d23bffb55b052dc932",
+    "source_path": "Docker/lab_context.py",
+    "source_sha256": "4852b220652efd6ca6f6bd7a698029e78b7cf8cb843c8b69d4916266c5dbae73"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

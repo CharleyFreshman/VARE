@@ -1,0 +1,22 @@
+{
+  "id": "task_039",
+  "title": "一致性操作事件审计",
+  "difficulty": "medium",
+  "tags": [
+    "dsa5208",
+    "p1",
+    "bugfix",
+    "verification",
+    "timestamp-order",
+    "validation"
+  ],
+  "description": "verify_events(events) 接收事件字典列表，每条事件含 key、kind（只有 'baseline' 与 'operation' 参与审计，其它 kind 一律忽略）、monotonic_ns；kind=='operation' 时还含 stage，stage 取值为 source_write_v1、client_read_v1、dependent_write_v2 之一。按 key 分组后，每个 key 必须具备 baseline 和三个 operation 阶段，且四个阶段按 baseline→source_write_v1→client_read_v1→dependent_write_v2 的顺序 monotonic_ns 严格递增，相等也算违规。缺阶段抛 ValueError('missing stage')；同一 key 的同一阶段出现两次抛 ValueError('duplicate stage')；相邻阶段时间戳相等或倒退抛 ValueError('out of order')。不同 key 的事件可以任意交错，彼此独立。返回通过校验的 key 数量（int），空输入返回 0，只有被忽略 kind 的输入也返回 0。仅修改 task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project 1.zip",
+    "archive_sha256": "f9ec619f7d5e7aa14542ec2834ccc56298fcf1ce227e12d23bffb55b052dc932",
+    "source_path": "Docker/tools/verify_run.py",
+    "source_sha256": "f65b5bd2d425d37720033628f9f06fefdefd050e19ad1ca733e16154afe68d53"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

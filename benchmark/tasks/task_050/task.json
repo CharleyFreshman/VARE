@@ -1,0 +1,20 @@
+{
+  "id": "task_050",
+  "title": "性能结果公平分组",
+  "difficulty": "hard",
+  "tags": [
+    "dsa5208",
+    "p3",
+    "bugfix",
+    "verification"
+  ],
+  "description": "性能汇总必须按硬件和通信策略分别计算，避免跨环境混算。 仅修改task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208_Project3_final.zip",
+    "archive_sha256": "d97ac8eb7069a0b9988f3e8ec4ab9a0a4421c1db7e0d61b69ac48f2c7ff7616b",
+    "source_path": "DSA5208_Project3_final/code/gol_B/scripts/summary.py",
+    "source_sha256": "c66f24983d5d1091c804f9917ad4056025781579a8a2460aa1138ea2f5882187"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}

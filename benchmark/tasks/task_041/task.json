@@ -1,0 +1,22 @@
+{
+  "id": "task_041",
+  "title": "一致性结果分组统计",
+  "difficulty": "medium",
+  "tags": [
+    "dsa5208",
+    "p1",
+    "bugfix",
+    "verification",
+    "aggregation",
+    "availability"
+  ],
+  "description": "summarize(rows) 接收结果记录字典列表，每条必含 model、scenario、read_cl、write_cl、outcome 五个键（缺键时抛 KeyError）。按 (model, scenario, read_cl, write_cl) 分组，分组键的每个分量先 str() 再 upper()（例如 read_cl=1 变成 '1'，write_cl=None 变成 'NONE'，'wfr' 变成 'WFR'），返回 dict，形如 {(model, scenario, read_cl, write_cl): {'trials': 组内记录数, 'timeouts': outcome 恰好为 'TIMEOUT' 的条数, 'violations': outcome 恰好为 'VIOLATION' 的条数, 'availability_failure_rate': (outcome=='TIMEOUT' 的条数 + outcome=='UNAVAILABLE' 的条数) / trials 得到的浮点比例}}。可用性失败同时包含 TIMEOUT 与 UNAVAILABLE，但 timeouts 字段只统计 TIMEOUT；outcome 比较严格区分大小写，小写 'timeout' 不计入任何计数。全部为 PASS 的组可用性失败率为 0.0，全为 UNAVAILABLE 的组为 1.0。空输入返回 {}，各组统计互不影响。仅修改 task_impl.py；保留现有函数签名。",
+  "provenance": {
+    "archive": "DSA5208 Project 1.zip",
+    "archive_sha256": "f9ec619f7d5e7aa14542ec2834ccc56298fcf1ce227e12d23bffb55b052dc932",
+    "source_path": "Docker/analyze_results.py",
+    "source_sha256": "57158dfa8de910375ae98713c89745519310b958bee1bb02f464c91b76fff997"
+  },
+  "adaptation": "源项目算法/接口语义的独立小型适配任务，缺陷为Benchmark人工注入，不代表原项目存在该缺陷",
+  "runtime": "python>=3.10,pytest; CPU only"
+}
