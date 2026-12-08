@@ -28,6 +28,13 @@ python -m vare doctor      # 打印生效配置与密钥是否就位，永不回
 
 配置分层：`configs/default.yaml` → `-c/--config` 或 `$VARE_CONFIG` 覆盖 → 密钥仅环境变量。未覆盖字段自动回落到默认值。
 
+现成配置：[configs/nim.yaml](configs/nim.yaml) 使用 NVIDIA NIM 免费额度（`NVIDIA_API_KEY`，模型 `nvidia/nemotron-3.5-lightning-30b-a3b`）：
+
+```bash
+python -m vare -c configs/nim.yaml run --task task_001
+python -m vare -c configs/nim.yaml evaluate --suite w1
+```
+
 主要配置项：
 
 | 段 | 字段 | 说明 |
@@ -98,6 +105,12 @@ VARE/
 ## 指标口径
 
 任务成功 = 公开测试通过 且 隐藏测试通过。汇总指标：`success_rate`、`public_pass_rate`、`hidden_pass_rate`、`invalid_call_rate`、`tool_call_accuracy`、`avg_steps`、`total_tokens`、`avg_tokens`、`total_cost_usd`、`avg_wall_clock_s`、`success_per_1m_tokens`、`success_per_usd`。
+
+## 基线结果
+
+W1 基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度）：10/10 成功，58 次工具调用 0 无效，117126 Token，平均 6.6 步 / 24.5s，费用 $0。明细、缺陷修复与失败分析见 [REPORT-W1.md](REPORT-W1.md)。
+
+注意：成功率触顶 1.00 说明任务集偏易，不能用于区分策略差异；W2 需先补难度。
 
 ## 环境约束
 

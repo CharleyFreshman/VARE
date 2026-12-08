@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -232,9 +233,11 @@ def edit_file(ws: Workspace, args: EditArgs) -> str:
 
 def run_tests(ws: Workspace, args: TestArgs) -> str:
     timeout = args.timeout_s or ws.test_timeout_s
-    cmd = [ws.python, "-m", "pytest", *ws.pytest_args]
-    if args.target:
-        cmd.append(args.target)
+    target = args.target or "."
+    cmd = [ws.python, "-m", "pytest", *ws.pytest_args, f"--rootdir={ws.root}", target]
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         proc = subprocess.run(
             cmd,
@@ -244,6 +247,7 @@ def run_tests(ws: Workspace, args: TestArgs) -> str:
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
+            env=env,
         )
     except FileNotFoundError as exc:
         raise ToolError(f"找不到 Python 可执行文件: {ws.python}") from exc

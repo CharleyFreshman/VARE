@@ -136,6 +136,14 @@ def test_run_tests_failure(ws):
     assert "assert" in out
 
 
+def test_run_tests_does_not_escape_workspace(tmp_path):
+    root = tmp_path / "bare"
+    root.mkdir()
+    (root / "mod.py").write_text("X = 1\n", encoding="utf-8")
+    out = run_tool(Workspace(root=root), "run_tests", {})
+    assert out.startswith("exit_code=5")
+
+
 def test_unknown_tool(ws):
     assert run_tool(ws, "rm_rf", {}).startswith("ERROR: 未知工具")
 

@@ -107,7 +107,9 @@ class AgentLoop:
 
                 steps = step
                 try:
-                    response = self.model.chat(messages, tools=self.tools)
+                    response = self.model.chat(
+                        messages, tools=self.tools, max_retries=self.cfg.model.max_retries
+                    )
                 except ModelError as exc:
                     stop_reason, error = "model_error", str(exc)
                     break

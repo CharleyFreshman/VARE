@@ -130,21 +130,29 @@ def cmd_run(cfg: Config, args: argparse.Namespace) -> int:
     return EXIT_OK if result.completed else EXIT_ERROR
 
 
+def _print_row(o: TaskOutcome) -> None:
+    print(
+        f"{o.task_id:<10} {'Y' if o.success else 'N':<4} {'Y' if o.public_ok else 'N':<4} "
+        f"{'Y' if o.hidden_ok else 'N':<4} {o.steps:>5} "
+        f"{o.tool_calls:>3}({o.invalid_tool_calls}) {o.total_tokens:>8} {o.cost_usd:>9.6f}  "
+        f"{o.wall_clock_s:>7.1f}s  {o.stop_reason}",
+        flush=True,
+    )
+
+
 def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
     task_ids = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
+    print(
+        f"{'task':<10} {'ok':<4} {'pub':<4} {'hid':<4} {'steps':>5} {'tools':>6} "
+        f"{'tokens':>8} {'cost$':>9}  {'wall':>8}  stop",
+        flush=True,
+    )
     try:
-        report = run_suite(cfg, suite=args.suite, task_ids=task_ids, keep=args.keep)
+        report = run_suite(cfg, suite=args.suite, task_ids=task_ids, keep=args.keep, on_result=_print_row)
     except (TaskError, ConfigError) as exc:
         print(f"[evaluate] {exc}", file=sys.stderr)
         return EXIT_ERROR
 
-    print(f"{'task':<10} {'ok':<4} {'pub':<4} {'hid':<4} {'steps':>5} {'tools':>6} {'tokens':>8} {'cost$':>9}  stop")
-    for o in report.outcomes:
-        print(
-            f"{o.task_id:<10} {'Y' if o.success else 'N':<4} {'Y' if o.public_ok else 'N':<4} "
-            f"{'Y' if o.hidden_ok else 'N':<4} {o.steps:>5} "
-            f"{o.tool_calls:>3}({o.invalid_tool_calls}) {o.total_tokens:>8} {o.cost_usd:>9.6f}  {o.stop_reason}"
-        )
     print("\n指标")
     for key, value in report.metrics.items():
         print(f"{key:<22} {value}")

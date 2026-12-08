@@ -85,6 +85,7 @@ def run_suite(
     task_ids: Sequence[str] | None = None,
     model_factory: ModelFactory | None = None,
     keep: bool = False,
+    on_result: Callable[[TaskOutcome], None] | None = None,
 ) -> SuiteReport:
     benchmark = cfg.resolve(cfg.runner.benchmark_dir)
     available = list_tasks(benchmark)
@@ -105,9 +106,12 @@ def run_suite(
         task = Task.load(benchmark / "tasks" / task_id)
         model = factory()
         try:
-            outcomes.append(run_task(cfg, task, model=model, keep=keep))
+            outcome = run_task(cfg, task, model=model, keep=keep)
         finally:
             _close(model)
+        outcomes.append(outcome)
+        if on_result:
+            on_result(outcome)
     return build_report(
         suite=suite,
         model=cfg.model.name,

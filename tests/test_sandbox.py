@@ -79,6 +79,14 @@ def test_repeated_runs_are_independent(tmp_path, source_repo):
     assert "return a - b" in (second.repo / "calc.py").read_text(encoding="utf-8")
 
 
+def test_pycache_ignored_in_diff(tmp_path, source_repo):
+    sandbox = Sandbox.create(tmp_path / "ws", "task_001", source_repo)
+    cache = sandbox.repo / "__pycache__"
+    cache.mkdir()
+    (cache / "calc.cpython-313.pyc").write_bytes(b"\x00")
+    assert sandbox.changed_files() == []
+
+
 def test_git_failure_raises(tmp_path, source_repo):
     sandbox = Sandbox(workdir=tmp_path / "ws" / "bad", source_repo=source_repo)
     with pytest.raises(SandboxError):

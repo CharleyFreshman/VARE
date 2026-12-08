@@ -80,10 +80,22 @@ class Sandbox:
         return sandbox
 
     def init_baseline(self) -> None:
+        self._ensure_ignore()
         _git(self.repo, "init", "-q")
         _git(self.repo, "add", "-A")
         _git(self.repo, *GIT_ID, "commit", "-q", "-m", "baseline")
         self.baseline_sha = _git(self.repo, "rev-parse", "HEAD").strip()
+
+    def _ensure_ignore(self) -> None:
+        """忽略解释器缓存，避免 diff 里混入 __pycache__ 噪音。"""
+        if not self.repo.is_dir():
+            return
+        ignore = self.repo / ".gitignore"
+        current = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
+        lines = set(current.splitlines())
+        extra = [p for p in ("__pycache__/", "*.pyc", ".pytest_cache/") if p not in lines]
+        if extra:
+            ignore.write_text(current + "\n".join(extra) + "\n", encoding="utf-8")
 
     def diff(self) -> str:
         _git(self.repo, "add", "-A")

@@ -68,8 +68,9 @@ class Verifier:
         self.max_output_chars = cfg.tools.max_output_chars
 
     def _run(self, workspace: Path, cwd: Path, targets: list[str]) -> VerificationResult:
-        cmd = [self.python, "-m", "pytest", *PYTEST_BASE_ARGS, *targets]
+        cmd = [self.python, "-m", "pytest", *PYTEST_BASE_ARGS, f"--rootdir={cwd}", *(targets or ["."])]
         env = dict(os.environ)
+        env.pop("PYTEST_ADDOPTS", None)
         env["PYTHONPATH"] = str(Path(workspace).resolve()) + os.pathsep + env.get("PYTHONPATH", "")
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"

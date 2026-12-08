@@ -1,49 +1,47 @@
 # STATUS
 
-**当前阶段**：W1 Day 6（基线实验）——等待真实模型凭据
-**当前任务**：W1-09 端到端基线运行
+**当前阶段**：W1 已完成（Day 1–7 全部交付），下一步进入 W2
 **最近更新**：2026-12-08
 
-## 各日结论
+## W1 结论
 
-| Day | 交付 | 证据 |
-| --- | --- | --- |
-| 1 | 脚手架、统一配置、密钥分离、`doctor` | `tests/test_config.py`、`tests/test_cli.py` |
-| 2 | OpenAI 兼容适配器、四工具与参数/边界校验 | `tests/test_model.py`、`tests/test_tools.py` |
-| 3 | Agent Loop、四类终止、轨迹落盘、CLI `run` | `tests/test_loop.py` |
-| 4 | git 隔离工作区、差异记录、pytest 解析、隐藏测试隔离 | `tests/test_sandbox.py`、`tests/test_verifier.py` |
-| 5 | 10 任务 benchmark、指标汇总、`run --task` / `evaluate` | `tests/test_benchmark.py`、`tests/test_harness.py`、`tests/test_metrics.py` |
+基线：`nvidia/nemotron-3.5-lightning-30b-a3b`（NIM 免费额度）× `w1` 10 任务 → **10/10 成功，无效工具调用 0/58，总 117126 Token，平均 6.6 步、24.5s，费用 $0**。
 
-### Day 5 细节
+报告与失败分析见 [REPORT-W1.md](REPORT-W1.md)，原始数据在 `experiments/20261208-195845-w1/report.json` 与 `logs/<run_id>/`。
 
-- `benchmark/manifest.json` + `benchmark/tasks/task_001..010`：每任务含 `task.json`、`repo/`（公开测试）、`hidden_tests/`、`solution/`（参考解，Agent 不可见）
-- 覆盖类型：bug 修复（001/002/007/009）、函数实现（003/004/005）、类实现（008）、跨文件（006/010）
-- 任务可解性由测试自动验证：初始公开测试必须失败，套用参考解后公开 + 隐藏测试必须全部通过
-- `vare/runner/harness.py`：`run_task` / `run_suite`，串起沙箱 → Loop → diff → 公开/隐藏验证 → 清理
-- `vare/evaluation/metrics.py`：`TaskOutcome` / `SuiteReport` / `summarize`，`evaluate` 落 `experiments/<时间戳>-<suite>/report.json`
-- CLI：`run --task/--goal/--mock/--keep`、`evaluate --suite/--tasks/--keep`
-- 每次运行额外落 `logs/<run_id>/config.json`（生效配置快照，密钥只存存在标记）
+## 各日交付
+
+| Day | 交付 |
+| --- | --- |
+| 1 | 脚手架、统一配置、密钥分离、`doctor` |
+| 2 | OpenAI 兼容适配器（重试/超时/用量）、四工具与参数/边界校验 |
+| 3 | Agent Loop、四类终止、JSONL 轨迹、`run` |
+| 4 | git 隔离工作区、diff/reset、pytest 解析、隐藏测试隔离 |
+| 5 | 10 任务 benchmark + 参考解校验、指标汇总、`run --task` / `evaluate` |
+| 6 | 真实模型基线、4 处基础设施缺陷修复并重验、轨迹完整性核查 |
+| 7 | 清理、补齐测试（108 项全绿）、复现验证、README 与 W1 报告 |
 
 ## 测试结果
 
 ```
-pytest  →  106 passed（3m29s，含 10 任务 × 初始失败/参考解通过校验）
+pytest  →  108 passed（含 10 任务初始失败/参考解通过的自动校验）
 ```
 
-## 实验产物
+## 关键缺陷记录
 
-- `experiments/`：暂无正式基线（Day 6 待跑）
-- `logs/`：仓库内无正式轨迹
-- 累计付费调用：0，预算消耗 0
+1. `run_tests` 未指定目标 → pytest 逃逸到宿主 `pyproject.toml` 的 `testpaths`，单步 732s；已修为显式 `--rootdir` + `.` + 清 `PYTEST_ADDOPTS`
+2. Windows 只读 git 对象导致工作区清理失败；已修为 chmod 重试
+3. `__pycache__` 混入改动记录；已修为沙箱注入 `.gitignore`
+4. 模型超时×重试放大延迟；已修为 60s 超时、2 次重试、配置化 `model.max_retries`
 
-## 阻塞问题
+## 已知局限
 
-- **Day 6 需要真实模型凭据**：OpenAI 兼容的 `base_url` + 模型名 + `VARE_API_KEY`，以及本次基线的费用上限确认
-- 未提供前，只能用 `--mock` 做机制验证，不能产出真实 Task Success Rate
+- **成功率触顶 1.00**：任务对当前模型过易，W2 的 Direct/Retry/Verifier/Recovery 配对实验会失去区分度，必须先补难度或做上限探测
+- 延迟方差来自 NIM 免费档（task_003 单次 143s），延迟结论需 3 次重复取中位数
+- 无 Docker，隔离靠 git 基线副本 + 工具路径边界，不是内核级沙箱
 
-## 下一步
+## 下一步（W2）
 
-1. 拿凭据后 `configs/` 加一份基线配置，先单任务 `run --task task_001` 冒烟
-2. 跑 `evaluate --suite w1`，记录每任务成败、失败原因、Token/延迟/成本
-3. 检查轨迹完整性、测试隔离、环境稳定性，修基础设施 bug 并重跑
-4. Day 7：全新环境复现、README 校验、W1 报告与失败案例
+1. 扩充更硬任务（多文件、长链路、需理解既有测试意图），把成功率压到 0.2–0.7
+2. Verifier 反馈驱动 Retry、测试退化检测、git rollback、失败重诊断
+3. 统一评测器输出四组配对结果 + 失败分类（基础设施故障与模型能力失败分开计）
