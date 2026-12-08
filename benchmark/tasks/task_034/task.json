@@ -1,0 +1,11 @@
+{
+  "id": "task_034",
+  "title": "按原始文档分组拆分数据集",
+  "description": "split.group_split(rows, test_size=0.25, seed=42) -> (train, val) 目前按行随机拆分，同一份原始文档的不同变体会同时落进训练集和验证集，造成攻击样本泄漏。rows 是 dict 列表，字段为 label、source_document_id、text。请改为按 source_document_id 分组：同一组的所有样本必须落在同一侧；组 id 排序后用 random.Random(seed) 洗牌；验证集组数为 max(1, round(组数*test_size)) 且不超过 组数-1；返回的 dict 原样返回且不被修改；缺 source_document_id 或为空字符串抛 ValueError；组数少于 2、输入为空也抛 ValueError；结果样本总数守恒，两组 id 交集为空。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "data-split",
+    "leakage"
+  ]
+}

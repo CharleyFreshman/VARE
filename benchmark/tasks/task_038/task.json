@@ -1,0 +1,12 @@
+{
+  "id": "task_038",
+  "title": "受控实验运行器与结果账本",
+  "description": "实验账本与运行器都不受控：Ledger 用整体覆盖写导致历史丢失，也没有阶段守卫，失败被标成 error 或直接丢失，没有预算控制与 resume。请实现：Ledger(path) 的 append(record) 以 JSONL 逐行追加、不覆盖历史；records() 读取全部合法记录并忽略损坏行；find(run_id) 返回该 run_id 的最后一条记录或 None。StageGuard(stage, authorized_full=False) 只接受 dev/full，check(config_hash, full=None) 在 dev 阶段请求 full 时抛 PermissionError，full 阶段必须 authorized_full=True 且同一 config_hash 只允许一次 full，否则抛 PermissionError；full 缺省为 stage == \"full\"。ExperimentRunner(trainer, ledger, guard, budget_s=5.0, clock=time.monotonic) 提供 config_hash(config)（canonical json 的 sha256 全串）与 run_id_for(config, seed)（config_hash 前 8 位 + seed + stage），run(config, seed, resume=False) 返回记录 dict，字段为 run_id、config_hash、seed、stage、status（running/ok/failed/timeout）、metrics、elapsed_s；先追加一条 running 记录再调用 trainer(config, seed)，trainer 抛异常则 status=\"failed\" 且记录保留，重复 run 已完成的 run_id 抛 ValueError；elapsed_s 用 clock 差值计算，超过 budget_s 时 status=\"timeout\" 且 metrics 清空；resume=True 且存在 running 记录时继续完成；metrics 只保留标量且不得包含 y_true/labels 等标签字段。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "experiment-runner",
+    "ledger",
+    "stage-guard"
+  ]
+}

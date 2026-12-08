@@ -1,0 +1,19 @@
+{
+  "run_id": "task_035-20261208-225934-5e0d",
+  "task_id": "task_035",
+  "stop_reason": "model_error",
+  "completed": false,
+  "steps": 1,
+  "tool_calls": 0,
+  "invalid_tool_calls": 0,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 33.806,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": "模型调用失败（已重试 2 次）: 网络错误: ConnectError: [Errno 11001] getaddrinfo failed"
+}

@@ -32,7 +32,7 @@ python -m vare doctor      # 打印生效配置与密钥是否就位，永不回
 
 ```bash
 python -m vare -c configs/nim.yaml run --task task_001
-python -m vare -c configs/nim.yaml evaluate --suite w2
+python -m vare -c configs/nim.yaml evaluate --suite w3
 ```
 
 主要配置项：
@@ -56,16 +56,16 @@ python -m vare run --task task_001             # 单任务：沙箱 + Agent + �
 python -m vare run --task task_001 --keep      # 保留隔离工作区便于排查
 python -m vare run --goal "修复 xxx" --path .   # 不进 benchmark 的自由任务
 python -m vare run --task task_001 --mock s.json  # 用脚本化 MockModel 离线跑通（不耗 API）
-python -m vare evaluate --suite w2             # 跑全量任务集并输出指标 + report.json
+python -m vare evaluate --suite w3             # 跑全量任务集并输出指标 + report.json
 python -m vare evaluate --tasks task_001,task_003
-pytest                                         # 单元测试 + 28 任务可解性校验
+pytest                                         # 单元测试 + 38 任务可解性校验
 ```
 
 单任务流程：复制任务仓库到 `.vare_workspaces/<run_id>/repo` → git 基线提交 → Agent 在该副本内运行 → 采集 diff → 跑公开测试 → 跑隐藏测试（工作区外临时目录）→ 清理副本。
 
 ## Benchmark
 
-`benchmark/manifest.json` 列出 `w2` 套件 28 个任务（W1 的 10 个 + W2 新增 18 个更难任务），每个任务目录包含：
+`benchmark/manifest.json` 列出 `w3` 套件 38 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 10 个真实工程改造题），每条带 `level` 分级，每个任务目录包含：
 
 ```
 benchmark/tasks/task_001/
@@ -77,16 +77,30 @@ benchmark/tasks/task_001/
 
 覆盖类型：bug 修复、函数/类实现、数据处理、跨文件修改。`pytest tests/test_benchmark.py` 会验证每个任务初始公开测试失败、套用参考解后公开与隐藏测试全部通过。
 
-W2 新增的 18 个任务（`task_011`–`task_028`）刻意提高难度，重点是：
+### 分级
 
-| 类型 | 任务 |
+`level` 按实测结果与设计难度统一排序，新旧任务合并在同一把尺子上：
+
+| 级别 | 数量 | 任务 | 口径 |
+| --- | --- | --- | --- |
+| L1 | 24 | `task_001`–`014`、`017`–`020`、`022`–`024`、`026`–`028` | 原 W1/W2 任务中实测全对 |
+| L2 | 4 | `task_015`、`016`、`021`、`025` | 原任务中隐藏测试未过（公开通过） |
+| L3 | 8 | `task_029`–`031`、`033`–`037` | 新增中等难度：跨模块、数据契约、数值与边界 |
+| L4 | 2 | `task_032`、`038` | 新增较难：接口设计 + 多阶段验收 |
+
+### W3 新增任务
+
+`task_029`–`task_038` 从真实工程代码改造而来（BM25 定位、LLM 判定链路、攻击文本预处理、MNIST 非神经网络实验脚本），去掉数据集与密钥，只保留可离线验证的接口：
+
+| 来源 | 任务 |
 | --- | --- |
-| 跨文件连锁修改 | 011 页码基准、015 缓存 TTL + 键归一化、019 事件总线快照遍历、021 解析-校验-输出链路、024 配置优先级、026 邮箱/数量校验收敛、028 报表过滤+排序+格式 |
-| 复杂依赖 / 图算法 | 013 拓扑排序 + 循环检测、022 区间合并、025 哈希连接（重复键笛卡尔积、空值、同名列）、027 订单状态机非法迁移 |
-| 连续失败 / 可靠性 | 017 指数退避重试装饰器、023 线程安全批量计数器 |
-| 需要精确规格实现 | 012 CSV 引号转义、016 模板默认值、018 加权中位数、020 LRU 缓存统计、014 闭包晚绑定 |
+| RAG 检索与判定 | 029 文献级候选排序、030 后端状态机 + 断点续跑、031 定位/标签解耦评测、032 RRF 混合检索 |
+| NLP 文本与概率 | 033 三条预处理统一、034 按原文分组拆分、035 概率融合 + 先验校正 |
+| MNIST 工程脚本 | 036 IDX 解析契约、037 训练集隔离的 PCA 卷积特征提取器、038 受控实验运行器与账本 |
 
-难度分布：medium 8 个、hard 10 个；隐藏测试覆盖规格边界（异常类型、顺序、行号、注入式 clock/sleep），公开测试只覆盖主路径。
+W2 的 18 个任务（`task_011`–`task_028`）重点仍是跨文件连锁修改、复杂依赖/图算法、连续失败可靠性与精确规格实现；W3 在此之上加并发、可恢复 checkpoint、泄漏隔离与账本审计这类真实工程约束。
+
+难度分布：easy 5 个、medium 18 个、hard 15 个；隐藏测试覆盖规格边界（异常类型、顺序、行号、注入式 clock/sleep），公开测试只覆盖主路径。
 
 ## 目录
 
@@ -99,7 +113,7 @@ VARE/
     agent/          模型适配器、四工具、Agent Loop
     runner/         任务schema、git 沙箱、pytest Verifier、任务编排
     evaluation/     指标汇总与报告
-  benchmark/        manifest.json + 28 个任务
+  benchmark/        manifest.json + 38 个任务
   configs/          default.yaml
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json
@@ -123,7 +137,9 @@ W1 基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度）：10/10 成功�
 
 注意：成功率触顶 1.00 说明任务集偏易，不能用于区分策略差异；W2 需先补难度。
 
-W2 补难度后实测（Nemotron 3.5 Lightning 30B A3B，免费额度，18 个新任务各跑 1 次）：**14 成功 / 4 失败 = 0.778**，失败任务为 015 缓存、016 模板默认值、021 链路、025 哈希连接（均为公开测试通过、隐藏测试未过）。任务集已不再是 1.00，但尚未压到 0.2–0.7 目标区间，见 [PLAN-W2.md](PLAN-W2.md)。
+W2 补难度后实测（Nemotron 3.5 Lightning 30B A3B，免费额度，18 个新任务各跑 1 次）：**14 成功 / 4 失败 = 0.778**，失败任务为 015 缓存、016 模板默认值、021 链路、025 哈希连接（均为公开测试通过、隐藏测试未过）。任务集已不再是 1.00，但尚未压到 0.2–0.7 目标区间，见 [PLAN-W2.md](PLAN-W2.md)。该结果同时是分级依据：全对的 24 题记 L1，失败的 4 题记 L2。
+
+W3 新增 10 题（`task_029`–`task_038`，L3 8 题 / L4 2 题）已通过全部可解性校验（初始公开测试失败、参考解公开+隐藏全通过）。真实模型基线（同模型、各 1 次）：**4 成功 / 10 = 0.40**，通过 029/034/035/036，失败 030/031/032/033/037/038；`task_035` 首轮因 DNS 解析失败按基础设施故障剔除后重跑通过。数据见 `experiments/20261208-230350-w3/report.json`。
 
 ## 环境约束
 

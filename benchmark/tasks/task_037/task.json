@@ -1,0 +1,12 @@
+{
+  "id": "task_037",
+  "title": "训练集隔离的 PCA 卷积特征提取器",
+  "description": "features.py 里的 PCABankExtractor 存在训练/测试泄漏：fit 只记录形状不保存 bank，transform 每次都用全局随机重新 learn_bank，未 fit 也能直接调用，也没有缓存键。请用 numpy 实现：conv_relu(x, bank, stride) 用 im2col（sliding_window_view）加 ReLU，x 支持 (N,H,W) 与 (N,C,H,W)，返回 (N, F, Ho, Wo)；learn_bank(x, prev, n_filters, k=5, patch_budget=500, rng=None) 随机采样 patch 后用 SVD 做 PCA 并 whiten，返回 (n_filters, C, k, k) 的 bank，rng 为 numpy Generator；PCABankExtractor(n_filters=8, k=5, patch_budget=500, seed=0, layers=2) 的 fit(x_train) 只能用训练数据学习 layers 层 bank（stride 固定 2）并存入 banks_ 列表，transform(x) 必须在 fit 后调用否则抛 RuntimeError，且只能复用已学到的 bank、不得重新学习，返回 (N, n_filters*(H'*W')) 的 float 数组；cache_key() 返回包含全部配置项与训练数据 sha256 摘要（shape+bytes）的字符串，未 fit 时抛 RuntimeError。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "machine-learning-protocol",
+    "leakage",
+    "numpy"
+  ]
+}

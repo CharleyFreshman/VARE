@@ -1,0 +1,12 @@
+{
+  "id": "task_030",
+  "title": "后端状态机与断点续跑",
+  "description": "判定链路由 backends/judge/runner 三个模块组成，异常类型在 backends.py 中已定义：BackendUnavailable（401/403）、RateLimited（429）、ServerError（5xx 与超时）、BadOutput（输出不可解析）。后端对象只需提供 name 属性与 ask(statement, passages) 方法，返回值 0 或 1，返回其他值视为输出不可解析。judge.Judge(backends, policy=None, sleep=time.sleep) 的 label(statement, passages) 需按顺序尝试后端，跳过已标记 dead 的后端：遇到 RateLimited 或 ServerError 时按 policy.delay(attempt)=min(base_delay*2**attempt, max_delay) 休眠（attempt 从 0 开始）后重试，达到 policy.max_attempts 次换成下一个后端，且不得标记 dead；遇到 BackendUnavailable 时加锁把该后端加入 self.dead，换成下一个后端；遇到 BadOutput（含返回值非法）只记一次错误、不重试、不标记 dead，直接换下一个后端；全部后端不可用时回退规则判定：statement 里的数字在 passages 文本中缺失，或两者的否定词（not|no|never|without|none|cannot）有无不一致，返回 0，否则返回 1。RetryPolicy(max_attempts=3, base_delay=0.5, max_delay=8.0) 需暴露这些字段与 delay 方法。self.errors 记录每次失败，条目为 dict（至少含 backend 与 error_type），且必须脱敏：消息里形如 sk-xxx 的密钥不得出现在 errors 中。runner.run_items(items, judge, locator, out_path, ckpt_path, workers=4) 返回行列表，items 元素形如 {\"ID\", \"raw_input\"}；同一 raw_input 只定位与判定一次（多线程下也不并发重复调用），checkpoint 用 JSONL 逐条追加并立即 flush，续跑时读取已有记录并跳过已完成语句，末行被截断时必须忽略且不影响后续追加；最终把 out_path 写成 CSV，表头 ID,review_id,section_name,label，行数与输入行数一致、重复输入行保留（ID 各自保留），行顺序与输入一致。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "reliability",
+    "retry",
+    "checkpoint"
+  ]
+}

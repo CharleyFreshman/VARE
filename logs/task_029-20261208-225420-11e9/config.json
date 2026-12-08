@@ -1,0 +1,54 @@
+{
+  "run_id": "task_029-20261208-225420-11e9",
+  "task_id": "task_029",
+  "goal": "locator.Locator(docs) 中 docs 为文献列表，元素形如 {\"review_id\", \"title\", \"abstract\", \"sections\": [{\"name\", \"text\"}]}。已有 locate(statement) 必须保持现有行为：文献分 = 该文献内章节最高 BM25 分 + DOC_W(0.2) × 标题+摘要 BM25 分，取文献分最高的文献，再在该文献内取章节分 argmax，返回 (review_id, section_name, text) 以及按章节分降序的前 3 个章节组成的上下文列表 [(review_id, name, text)]。当前的 rank(statement, top_k=5) 直接对章节排序，导致同一文献重复出现、document_score 丢掉了标题摘要加权、同分顺序错乱（靠后的章节被排到前面）、0 分文献被丢弃、空语料与非法 top_k 也不报错。请改为按文献聚合排序：返回 list[dict]，每项键为 review_id、section_name、section_score、document_score、rank；section_name 与 section_score 取该文献内章节最高分（同分取语料中靠前的章节），document_score 为该文献分，rank 从 1 开始递增；结果按 document_score 降序，同分按语料原始顺序；top_k 大于文献数时全部返回；没有章节的文献不参与排序；空语料（docs 为空）或 top_k<=0 抛 ValueError；调用不得修改传入的 docs。公开测试用的语料与断言见 repo/test_locator.py。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "task_029-20261208-225420-11e9",
+  "task_id": "task_029",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 14,
+  "tool_calls": 13,
+  "invalid_tool_calls": 3,
+  "final_content": "All 4 tests pass. Here's a summary of the fix:\n\n**Changes made to `locator.py`** — only the `rank` method was rewritten (lines 67-97). The `locate` method and all helper code remain untouched.\n\n**What was fixed:**\n\n1. **Document-level aggregation** — Instead of sorting individual chapters, the method now aggregates per document: `document_score = max_section_score + DOC_W × title+abstract BM25 score`. Each document contributes exactly one entry.\n\n2. **No duplicate documents** — Each document appears at most once in the result, sorted by `document_score` descending.\n\n3. **`document_score` includes title/abstract boost** — The `document_score` field now correctly combines the chapter's section BM25 score with `DOC_W (0.2) × title+abstract BM25 score`, so documents with strong titles/abstracts rank higher even if their sections have modest scores.\n\n4. **Tie-breaking by original order** — Same `document_score` preserves the original document ordering (stable sort by doc index).\n\n5. **`top_k` semantics** — If `top_k` exceeds the number of documents with sections, all such documents are returned. If `top_k <= 0` or `docs` is empty, a `ValueError` is raised.\n\n6. **Documents without sections are skipped** — They don't appear in the output.\n\n7. **Result format** — Returns `list[dict]` with keys `review_id`, `section_name`, `section_score`, `document_score`, `rank` (1-based, incrementing per result).\n\n**Test results:** All 4 existing tests pass:\n- `test_rank_is_document_level` — correct ordering `[\"C\", \"A\", \"B\"]` with unique docs\n- `test_top1_matches_locate` — `rank` top-1 review_id matches `locate` result\n- `test_top_k_larger_than_docs_returns_each_doc_once` — `top_k=10` returns exactly 3 entries, one per doc\n- `test_document_score_carries_title_boost` — `document_score > section_score` for doc B",
+  "usage": {
+    "prompt_tokens": 88152,
+    "completion_tokens": 5643,
+    "total_tokens": 93795
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 76.79,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

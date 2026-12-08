@@ -1,0 +1,11 @@
+{
+  "id": "task_031",
+  "title": "定位与标签解耦评测",
+  "description": "evaluate.evaluate_predictions(gold, pred) 接收两个样本列表，样本形如 {\"id\", \"review_id\", \"section_name\", \"label\"}，其中 label 必须是整数 0 或 1。现在指标算错了：section 只比较 review_id、joint 直接等于 label_accuracy、按行位置对齐、errors 没有 id、空输入直接除零。请改成按 id 一对一匹配并返回 dict：键 document_accuracy（review_id 相同）、section_accuracy（review_id 与 section_name 都相同）、label_accuracy（label 相同）、joint_accuracy（三者都相同）、n（样本数）、status、errors。四个比值都是命中数除以 n 的浮点数。errors 与 gold 顺序一致、长度等于 n，元素为 {\"id\", \"error_type\"}，error_type 互斥且优先级为 doc > section > label > ok：review_id 不同记 doc；review_id 相同但 section_name 不同记 section；定位都对但 label 不同记 label；全对记 ok。gold 与 pred 中任一列表出现重复 id、gold 与 pred 的 id 集合不一致（缺预测或多出预测）、或任一 label 不是整数 0/1，均抛 ValueError。gold 与 pred 都为空时返回全 0 指标、n=0、status=\"empty\"，不得除零；非空时 status=\"ok\"。另需提供 dump_errors(errors) 返回可被 json 解析的字符串（包含 id 与 error_type）。函数不得修改入参。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "evaluation",
+    "metrics"
+  ]
+}

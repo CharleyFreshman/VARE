@@ -1,0 +1,54 @@
+{
+  "run_id": "task_034-20261208-225829-c4c1",
+  "task_id": "task_034",
+  "goal": "split.group_split(rows, test_size=0.25, seed=42) -> (train, val) 目前按行随机拆分，同一份原始文档的不同变体会同时落进训练集和验证集，造成攻击样本泄漏。rows 是 dict 列表，字段为 label、source_document_id、text。请改为按 source_document_id 分组：同一组的所有样本必须落在同一侧；组 id 排序后用 random.Random(seed) 洗牌；验证集组数为 max(1, round(组数*test_size)) 且不超过 组数-1；返回的 dict 原样返回且不被修改；缺 source_document_id 或为空字符串抛 ValueError；组数少于 2、输入为空也抛 ValueError；结果样本总数守恒，两组 id 交集为空。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

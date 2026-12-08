@@ -16,8 +16,8 @@ def test_manifest_matches_task_dirs():
     manifest = json.loads((BENCH / "manifest.json").read_text(encoding="utf-8"))
     ids = [entry["id"] for entry in manifest["tasks"]]
     assert ids == TASK_IDS
-    assert len(ids) == 28
-    assert manifest["suite"] == "w2"
+    assert len(ids) == 38
+    assert manifest["suite"] == "w3"
 
 
 def test_manifest_entries_match_task_json():
@@ -31,6 +31,16 @@ def test_manifest_entries_match_task_json():
         assert meta["difficulty"] in {"easy", "medium", "hard"}
         assert meta["tags"]
         assert len(meta["description"]) > 10
+        assert entry["level"] in {"L1", "L2", "L3", "L4"}
+
+
+def test_levels_split():
+    manifest = json.loads((BENCH / "manifest.json").read_text(encoding="utf-8"))
+    levels = [entry["level"] for entry in manifest["tasks"]]
+    assert levels.count("L1") == 24
+    assert levels.count("L2") == 4
+    assert levels.count("L3") == 8
+    assert levels.count("L4") == 2
 
 
 def test_task_structure():

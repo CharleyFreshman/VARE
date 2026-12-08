@@ -1,0 +1,54 @@
+{
+  "run_id": "task_032-20261208-225656-a44f",
+  "task_id": "task_032",
+  "goal": "fusion.py 要做倒数排名融合。rrf_fuse(lanes, weights=None, k=60, top_k=5)：lanes 是若干路已按自身分数降序排好的候选键列表，键是二元组 (review_id, section_name)；weights 为每路权重（缺省全 1.0），长度必须等于 lanes 且非负，否则抛 ValueError；同一路内重复的键只按首次出现的排名计一次分；分数 = Σ weights[i] / (k + rank)，rank 从 1 开始；返回 list[dict]，按分数降序，同分按键在所有路中首次出现的顺序；每项键为 review_id、section_name、score、rank（rank 从 1 连续编号，截断后重新从 1 开始）；lanes 为空（或每路都为空）返回 []；k 为负抛 ValueError；top_k<=0 抛 ValueError，top_k 超过结果数时全部返回。HybridRetriever(bm25, dense, weights=(1.0, 1.0), k=60, top_k=5, mode=\"hybrid\") 中 bm25 与 dense 都是可调用对象，接收查询语句、返回候选键列表；search(statement) 在 mode=\"hybrid\" 时融合两路结果，dense 抛任何异常时回退到纯 bm25 一路的结果（不得向上抛）；mode=\"bm25\" 时只调用 bm25、完全不调用 dense，结果保持 bm25 原顺序。当前实现直接把两路的原始位置分相加、只按 section_name 去重（不同文献的同名章节被合并）、review_id 输出为 None、忽略 mode，且 dense 异常会直接抛出，请修正。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

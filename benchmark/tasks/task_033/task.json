@@ -1,0 +1,11 @@
+{
+  "id": "task_033",
+  "title": "统一三条文本预处理实现",
+  "description": "文本清洗逻辑在 textprep、combine、gbdt_char 里各写了一份，三处输出互不一致。请把 textprep.preprocess_text(text, max_words=512, keep_head=256, keep_tail=256) -> str 做成唯一实现：先删除零宽与方向控制字符（U+200B 至 U+200F、U+202A 至 U+202E），再按同形字表 {а->a, ɑ->a, е->e, і->i, ɪ->i, о->o, υ->u, μ->u, с->c, ѕ->s, ʐ->z, п->n, м->m, ω->w, ӏ->l} 归一，然后删除不在 ASCII 字母、数字、空白以及 .,!?;:-() 内的字符，压缩空白并 strip 后转小写；词数超过 max_words 时取前 keep_head 词加后 keep_tail 词再截到 max_words。数字必须保留，不得把大写 I 映射成 l，非字符串输入先转成字符串。combine.py 与 gbdt_char.py 需复用同一实现，保留各自模块名与对外函数名 preprocess_text。",
+  "difficulty": "medium",
+  "tags": [
+    "refactor",
+    "text-processing",
+    "regression"
+  ]
+}

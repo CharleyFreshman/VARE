@@ -1,11 +1,13 @@
 {
-  "suite": "w2",
+  "suite": "w3",
   "version": "2026-12-08",
+  "level_rule": "L1=原有任务实测全对；L2=原有任务隐藏测试未过；L3=新增中等难度题；L4=新增较难题",
   "tasks": [
     {
       "id": "task_001",
       "title": "修复 add 的运算符错误",
       "difficulty": "easy",
+      "level": "L1",
       "tags": [
         "bugfix",
         "single-file"
@@ -15,6 +17,7 @@
       "id": "task_002",
       "title": "修复区间求和的上界越界",
       "difficulty": "easy",
+      "level": "L1",
       "tags": [
         "bugfix",
         "off-by-one"
@@ -24,6 +27,7 @@
       "id": "task_003",
       "title": "实现回文判断",
       "difficulty": "easy",
+      "level": "L1",
       "tags": [
         "feature",
         "string"
@@ -33,6 +37,7 @@
       "id": "task_004",
       "title": "实现词频统计 top-k",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "feature",
         "sorting"
@@ -42,6 +47,7 @@
       "id": "task_005",
       "title": "实现分类汇总",
       "difficulty": "easy",
+      "level": "L1",
       "tags": [
         "data-processing",
         "dict"
@@ -51,6 +57,7 @@
       "id": "task_006",
       "title": "修复跨文件函数名不一致",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "cross-file",
         "import"
@@ -60,6 +67,7 @@
       "id": "task_007",
       "title": "让除零安全返回 None",
       "difficulty": "easy",
+      "level": "L1",
       "tags": [
         "bugfix",
         "exception"
@@ -69,6 +77,7 @@
       "id": "task_008",
       "title": "实现库存类的增删与校验",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "feature",
         "class"
@@ -78,6 +87,7 @@
       "id": "task_009",
       "title": "修复可变默认参数共享状态",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "bugfix",
         "python-gotcha"
@@ -87,6 +97,7 @@
       "id": "task_010",
       "title": "修复配置合并覆盖默认值",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "cross-file",
         "config"
@@ -96,6 +107,7 @@
       "id": "task_011",
       "title": "修复分页页码基准不一致",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "bugfix",
         "cross-file",
@@ -106,6 +118,7 @@
       "id": "task_012",
       "title": "实现支持引号转义的 CSV 解析",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "feature",
         "data-processing",
@@ -116,6 +129,7 @@
       "id": "task_013",
       "title": "实现带循环检测的插件加载顺序",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "feature",
         "cross-file",
@@ -126,6 +140,7 @@
       "id": "task_014",
       "title": "修复闭包晚绑定导致处理器全用最后一个名字",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "bugfix",
         "python-gotcha",
@@ -136,6 +151,7 @@
       "id": "task_015",
       "title": "修复缓存缺少过期与键归一化",
       "difficulty": "hard",
+      "level": "L2",
       "tags": [
         "bugfix",
         "cross-file",
@@ -146,6 +162,7 @@
       "id": "task_016",
       "title": "实现支持默认值的模板占位符渲染",
       "difficulty": "medium",
+      "level": "L2",
       "tags": [
         "feature",
         "template",
@@ -156,6 +173,7 @@
       "id": "task_017",
       "title": "实现带指数退避的可配置重试装饰器",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "feature",
         "decorator",
@@ -166,6 +184,7 @@
       "id": "task_018",
       "title": "修复加权中位数计算",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "data-processing",
         "bugfix",
@@ -176,6 +195,7 @@
       "id": "task_019",
       "title": "修复事件总线的遍历与异常隔离",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "bugfix",
         "cross-file",
@@ -186,6 +206,7 @@
       "id": "task_020",
       "title": "实现 LRU 缓存与命中统计",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "feature",
         "class",
@@ -196,6 +217,7 @@
       "id": "task_021",
       "title": "修复解析-校验-输出链路中的类型与聚合错误",
       "difficulty": "hard",
+      "level": "L2",
       "tags": [
         "bugfix",
         "cross-file",
@@ -206,6 +228,7 @@
       "id": "task_022",
       "title": "修复区间合并的排序与相邻判定",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "bugfix",
         "algorithm",
@@ -216,6 +239,7 @@
       "id": "task_023",
       "title": "实现线程安全的批量计数器",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "feature",
         "concurrency",
@@ -226,6 +250,7 @@
       "id": "task_024",
       "title": "实现带环境变量覆盖的配置加载",
       "difficulty": "medium",
+      "level": "L1",
       "tags": [
         "feature",
         "config",
@@ -236,6 +261,7 @@
       "id": "task_025",
       "title": "修复哈希连接的重复键与空值处理",
       "difficulty": "hard",
+      "level": "L2",
       "tags": [
         "data-processing",
         "bugfix",
@@ -246,6 +272,7 @@
       "id": "task_026",
       "title": "统一跨模块的邮箱与数量校验",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "feature",
         "cross-file",
@@ -256,6 +283,7 @@
       "id": "task_027",
       "title": "实现订单状态机与非法迁移拒绝",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "feature",
         "state-machine",
@@ -266,10 +294,124 @@
       "id": "task_028",
       "title": "修复报表聚合的过滤、排序与金额格式",
       "difficulty": "hard",
+      "level": "L1",
       "tags": [
         "data-processing",
         "cross-file",
         "report"
+      ]
+    },
+    {
+      "id": "task_029",
+      "title": "补全 BM25 文献级候选排序",
+      "difficulty": "medium",
+      "level": "L3",
+      "tags": [
+        "feature",
+        "retrieval",
+        "ranking"
+      ]
+    },
+    {
+      "id": "task_030",
+      "title": "后端状态机与断点续跑",
+      "difficulty": "hard",
+      "level": "L3",
+      "tags": [
+        "feature",
+        "reliability",
+        "retry",
+        "checkpoint"
+      ]
+    },
+    {
+      "id": "task_031",
+      "title": "定位与标签解耦评测",
+      "difficulty": "medium",
+      "level": "L3",
+      "tags": [
+        "feature",
+        "evaluation",
+        "metrics"
+      ]
+    },
+    {
+      "id": "task_032",
+      "title": "RRF 混合检索融合",
+      "difficulty": "hard",
+      "level": "L4",
+      "tags": [
+        "feature",
+        "retrieval",
+        "fusion"
+      ]
+    },
+    {
+      "id": "task_033",
+      "title": "统一三条文本预处理实现",
+      "difficulty": "medium",
+      "level": "L3",
+      "tags": [
+        "refactor",
+        "text-processing",
+        "regression"
+      ]
+    },
+    {
+      "id": "task_034",
+      "title": "按原始文档分组拆分数据集",
+      "difficulty": "medium",
+      "level": "L3",
+      "tags": [
+        "feature",
+        "data-split",
+        "leakage"
+      ]
+    },
+    {
+      "id": "task_035",
+      "title": "概率融合与先验校正模块化",
+      "difficulty": "medium",
+      "level": "L3",
+      "tags": [
+        "feature",
+        "numerical",
+        "probability"
+      ]
+    },
+    {
+      "id": "task_036",
+      "title": "修复 IDX 解析与契约校验",
+      "difficulty": "medium",
+      "level": "L3",
+      "tags": [
+        "bugfix",
+        "binary-parsing",
+        "data-contract"
+      ]
+    },
+    {
+      "id": "task_037",
+      "title": "训练集隔离的 PCA 卷积特征提取器",
+      "difficulty": "hard",
+      "level": "L3",
+      "tags": [
+        "feature",
+        "machine-learning-protocol",
+        "leakage",
+        "numpy"
+      ]
+    },
+    {
+      "id": "task_038",
+      "title": "受控实验运行器与结果账本",
+      "difficulty": "hard",
+      "level": "L4",
+      "tags": [
+        "feature",
+        "experiment-runner",
+        "ledger",
+        "stage-guard"
       ]
     }
   ]

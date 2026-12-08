@@ -1,0 +1,19 @@
+{
+  "run_id": "task_034-20261208-225829-c4c1",
+  "task_id": "task_034",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 16,
+  "tool_calls": 15,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. Here's a summary of the changes made to `split.py`:\n\n**What was changed:**\n- Rewrote `group_split` to perform group-aware splitting instead of row-level random shuffle\n- Added `_doc_key` helper that validates `source_document_id` is present and non-empty, raising `ValueError` otherwise\n\n**Key behaviors:**\n- **Group preservation**: All rows sharing the same `source_document_id` are guaranteed to land on the same side (train or val)\n- **Deterministic**: Uses `random.Random(seed)` after sorting group IDs, so results are reproducible\n- **Validation split**: `n_val_groups = max(1, round(num_groups * test_size))`, capped at `num_groups - 1` to ensure at least one group stays in train\n- **Error handling**: \n  - Raises `ValueError` if `rows` is empty\n  - Raises `ValueError` if any row is missing `source_document_id` or has it as empty string\n  - Raises `ValueError` if fewer than 2 distinct groups exist\n- **Conservation**: Total sample count is preserved (`len(train) + len(val) == len(rows)`)\n- **No leakage**: Group IDs between train and val are disjoint\n- **Input immutability**: Returns rows dicts original样本 unchanged",
+  "usage": {
+    "prompt_tokens": 51029,
+    "completion_tokens": 1997,
+    "total_tokens": 53026
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 58.056,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}
