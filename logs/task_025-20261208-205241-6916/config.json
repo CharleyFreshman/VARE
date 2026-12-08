@@ -1,0 +1,54 @@
+{
+  "run_id": "task_025-20261208-205241-6916",
+  "task_id": "task_025",
+  "goal": "joiner.inner_join 用字典索引右侧表，导致重复键只保留最后一行、None 与空串被当作有效键、同名列被静默覆盖。请实现：右侧按 key 建多值索引，产生笛卡尔积；左右两侧 key 为 None 或 \"\" 的行直接跳过；输出行中右侧与左侧重名的列加 _r 后缀（连接键本身不加）；结果顺序为左侧行顺序优先，同一左行内按右侧原顺序。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

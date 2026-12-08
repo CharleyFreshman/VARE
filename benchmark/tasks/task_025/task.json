@@ -1,0 +1,11 @@
+{
+  "id": "task_025",
+  "title": "修复哈希连接的重复键与空值处理",
+  "description": "joiner.inner_join 用字典索引右侧表，导致重复键只保留最后一行、None 与空串被当作有效键、同名列被静默覆盖。请实现：右侧按 key 建多值索引，产生笛卡尔积；左右两侧 key 为 None 或 \"\" 的行直接跳过；输出行中右侧与左侧重名的列加 _r 后缀（连接键本身不加）；结果顺序为左侧行顺序优先，同一左行内按右侧原顺序。",
+  "difficulty": "hard",
+  "tags": [
+    "data-processing",
+    "bugfix",
+    "join"
+  ]
+}

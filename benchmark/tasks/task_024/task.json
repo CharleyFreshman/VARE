@@ -1,0 +1,11 @@
+{
+  "id": "task_024",
+  "title": "实现带环境变量覆盖的配置加载",
+  "description": "loader.load 只做了默认值与文件覆盖，完全忽略环境变量。请实现优先级 defaults < overrides < environ：环境变量名是 APP_ 加键名大写（如 APP_RETRIES）；只处理 settings.DEFAULTS 中已有的键，未知的 APP_* 忽略；值类型按默认值的类型转换（bool 接受 true/false/1/0/yes/no，int、float 直接解析，字符串原样）；environ 参数可注入，默认读 os.environ。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "config",
+    "cross-file"
+  ]
+}

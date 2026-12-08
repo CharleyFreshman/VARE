@@ -1,0 +1,54 @@
+{
+  "run_id": "task_017-20261208-205125-019f",
+  "task_id": "task_017",
+  "goal": "retry.retry 目前是空壳，失败一次就直接抛出，client.FlakyClient 因此无法自愈。请实现 retry(times=3, backoff=0.0, exceptions=(Exception,), sleep=time.sleep)：times 为总尝试次数；只重试 exceptions 中列出的异常，其他异常立刻抛出；第 n 次重试前等待 backoff*2^(n-1) 秒（backoff 为 0 时不等待）；全部失败后抛出最后一次异常；sleep 可注入以便测试。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

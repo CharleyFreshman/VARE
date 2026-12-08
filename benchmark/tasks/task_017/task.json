@@ -1,0 +1,11 @@
+{
+  "id": "task_017",
+  "title": "实现带指数退避的可配置重试装饰器",
+  "description": "retry.retry 目前是空壳，失败一次就直接抛出，client.FlakyClient 因此无法自愈。请实现 retry(times=3, backoff=0.0, exceptions=(Exception,), sleep=time.sleep)：times 为总尝试次数；只重试 exceptions 中列出的异常，其他异常立刻抛出；第 n 次重试前等待 backoff*2^(n-1) 秒（backoff 为 0 时不等待）；全部失败后抛出最后一次异常；sleep 可注入以便测试。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "decorator",
+    "reliability"
+  ]
+}

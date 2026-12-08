@@ -1,0 +1,19 @@
+{
+  "run_id": "task_018-20261208-205525-5175",
+  "task_id": "task_018",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 8,
+  "tool_calls": 7,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。`stats.py` 中的 `weighted_median` 现已按定义实现：\n\n- 按值升序排序，累计权重，第一个累计权重 ≥ 总权重一半的值即为加权中位数\n- 权重为 0 的样本被跳过\n- 输入验证：长度不一致、空输入、负权重或总权重为 0 时抛 `ValueError`\n\n所有测试通过（`test_weighted_median_uses_weights`、`test_weighted_median_even_split`）。",
+  "usage": {
+    "prompt_tokens": 14900,
+    "completion_tokens": 796,
+    "total_tokens": 15696
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 19.091,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

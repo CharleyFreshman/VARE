@@ -1,0 +1,19 @@
+{
+  "run_id": "task_016-20261208-205458-f1aa",
+  "task_id": "task_016",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 7,
+  "tool_calls": 6,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**Modified `template.py`:**\n- Updated the regex from `r\"\\{\\{(\\w+)\\}\\}\"` to `r\"\\{\\{(\\s*\\w+\\s*)?(?::-(\\S+))?\\}\\}\"` to support:\n  - `{{name}}` and `{{ name }}` (spaces allowed around the key via `\\s*`)\n  - `{{name:-default}}` syntax via the optional `(?::-(\\S+))?` group\n- The `replace` function now:\n  - Strips whitespace from the captured key\n  - Looks up the key in `values` — if found, returns `str(values[key])`\n  - If key is missing and a default was provided (`{{key:-default}}`), returns the default string\n  - If key is missing with no default, raises `KeyError(key)`\n\n**Test results:** All 3 existing tests pass, covering the core scenarios (simple placeholder, spaces inside, missing key without default).",
+  "usage": {
+    "prompt_tokens": 12974,
+    "completion_tokens": 1674,
+    "total_tokens": 14648
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 21.615,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

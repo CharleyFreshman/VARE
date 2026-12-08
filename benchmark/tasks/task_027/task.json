@@ -1,0 +1,11 @@
+{
+  "id": "task_027",
+  "title": "实现订单状态机与非法迁移拒绝",
+  "description": "state.apply_event 对任意事件都返回一个状态，非法迁移与未知事件不会报错。请实现状态机：合法迁移为 pending-pay->paid、pending-cancel->cancelled、paid-ship->shipped；其余组合（含 paid-pay、shipped-cancel、paid-cancel、已终态上的任何事件）抛 ValueError；未知状态或未知事件同样抛 ValueError。orders.Order.apply 失败时不得改动 state 与 history，成功时把 (event, new_state) 追加到 history。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "state-machine",
+    "cross-file"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "task_015-20261208-205436-ce62",
+  "task_id": "task_015",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 6,
+  "tool_calls": 5,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。`cache.py` 现在实现了：\n\n- **TTL 过期**：`set(key, value, ttl=None)` 记录过期时间，`get` 在过期后返回 `None` 并从缓存移除。\n- **键递归归一化**：`_normalize_key` 将 dict 转为按键排序的 `frozenset`，list 转为 tuple，使 `{\"x\":1,\"y\":2}` 与 `{\"y\":2,\"x\":1}` 命中同一项。\n- **可注入时钟**：构造参数 `clock` 默认 `time.monotonic`。\n- 通过 `run_tests` 验证。",
+  "usage": {
+    "prompt_tokens": 12168,
+    "completion_tokens": 1143,
+    "total_tokens": 13311
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 16.528,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

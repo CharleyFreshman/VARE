@@ -1,0 +1,11 @@
+{
+  "id": "task_028",
+  "title": "修复报表聚合的过滤、排序与金额格式",
+  "description": "loader→aggregate→formatter 组成的报表链路有三处问题：amount 无法解析或 ≤0 的行没有被过滤，输出顺序不稳定且没有按规定排序，金额没有统一两位小数。请实现：解析时表头与字段都去掉首尾空白，列数不符或空行跳过；聚合时跳过 amount 解析失败与 amount≤0 的行，其余按 category 累加；输出按金额降序、金额相同按 category 升序，每行 category=金额（两位小数），行间用 \\n 连接。",
+  "difficulty": "hard",
+  "tags": [
+    "data-processing",
+    "cross-file",
+    "report"
+  ]
+}

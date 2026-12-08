@@ -16,8 +16,8 @@ def test_manifest_matches_task_dirs():
     manifest = json.loads((BENCH / "manifest.json").read_text(encoding="utf-8"))
     ids = [entry["id"] for entry in manifest["tasks"]]
     assert ids == TASK_IDS
-    assert len(ids) == 10
-    assert manifest["suite"] == "w1"
+    assert len(ids) == 28
+    assert manifest["suite"] == "w2"
 
 
 def test_manifest_entries_match_task_json():

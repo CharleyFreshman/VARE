@@ -1,0 +1,19 @@
+{
+  "run_id": "task_013-20261208-205024-6d64",
+  "task_id": "task_013",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 18,
+  "tool_calls": 17,
+  "invalid_tool_calls": 1,
+  "final_content": "所有测试通过。修复后的 `loader.py` 实现如下：\n\n1. **内部 `normalize`**：把 `None` 统一成空列表，与 `registry.normalize` 行为一致\n2. **依赖缺失检查**：遍历所有依赖，若引用了不存在的插件则抛 `KeyError`\n3. **拓扑排序（Kahn 算法）**：\n   - 通过入度图构建依赖图\n   - 初始就绪队列按名称升序排序\n   - 每次弹出最小的就绪节点，邻点入度减 1，若变 0 则加入队列并重新排序\n4. **循环依赖检测**：若最终排序长度不等于节点总数，抛 `ValueError`\n\n验证结果：`test_loader.py` 2/2 通过。",
+  "usage": {
+    "prompt_tokens": 53417,
+    "completion_tokens": 3099,
+    "total_tokens": 56516
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 55.98,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

@@ -1,0 +1,11 @@
+{
+  "id": "task_021",
+  "title": "修复解析-校验-输出链路中的类型与聚合错误",
+  "description": "parser→validator→writer 三级链路目前跑不通：parse_rows 把数量留成字符串，validator 里字符串与整数比较直接抛 TypeError，重复名称也没有合并。请修通链路：parse_rows 把数量转成 int，数字非法时抛 ValueError 并在消息里带上出错行号（从 1 开始、含空行计数）；validator 接受 1..limit(默认 100) 的数量，否则抛 ValueError，并把同名行数量累加合并；writer 按数量降序、同名数值相同时按名称升序输出 name=qty，用换行连接。",
+  "difficulty": "hard",
+  "tags": [
+    "bugfix",
+    "cross-file",
+    "data-pipeline"
+  ]
+}

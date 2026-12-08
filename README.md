@@ -32,7 +32,7 @@ python -m vare doctor      # 打印生效配置与密钥是否就位，永不回
 
 ```bash
 python -m vare -c configs/nim.yaml run --task task_001
-python -m vare -c configs/nim.yaml evaluate --suite w1
+python -m vare -c configs/nim.yaml evaluate --suite w2
 ```
 
 主要配置项：
@@ -56,16 +56,16 @@ python -m vare run --task task_001             # 单任务：沙箱 + Agent + �
 python -m vare run --task task_001 --keep      # 保留隔离工作区便于排查
 python -m vare run --goal "修复 xxx" --path .   # 不进 benchmark 的自由任务
 python -m vare run --task task_001 --mock s.json  # 用脚本化 MockModel 离线跑通（不耗 API）
-python -m vare evaluate --suite w1             # 跑全量任务集并输出指标 + report.json
+python -m vare evaluate --suite w2             # 跑全量任务集并输出指标 + report.json
 python -m vare evaluate --tasks task_001,task_003
-pytest                                         # 单元测试 + 10 任务可解性校验
+pytest                                         # 单元测试 + 28 任务可解性校验
 ```
 
 单任务流程：复制任务仓库到 `.vare_workspaces/<run_id>/repo` → git 基线提交 → Agent 在该副本内运行 → 采集 diff → 跑公开测试 → 跑隐藏测试（工作区外临时目录）→ 清理副本。
 
 ## Benchmark
 
-`benchmark/manifest.json` 列出 `w1` 套件 10 个任务，每个任务目录包含：
+`benchmark/manifest.json` 列出 `w2` 套件 28 个任务（W1 的 10 个 + W2 新增 18 个更难任务），每个任务目录包含：
 
 ```
 benchmark/tasks/task_001/
@@ -76,6 +76,17 @@ benchmark/tasks/task_001/
 ```
 
 覆盖类型：bug 修复、函数/类实现、数据处理、跨文件修改。`pytest tests/test_benchmark.py` 会验证每个任务初始公开测试失败、套用参考解后公开与隐藏测试全部通过。
+
+W2 新增的 18 个任务（`task_011`–`task_028`）刻意提高难度，重点是：
+
+| 类型 | 任务 |
+| --- | --- |
+| 跨文件连锁修改 | 011 页码基准、015 缓存 TTL + 键归一化、019 事件总线快照遍历、021 解析-校验-输出链路、024 配置优先级、026 邮箱/数量校验收敛、028 报表过滤+排序+格式 |
+| 复杂依赖 / 图算法 | 013 拓扑排序 + 循环检测、022 区间合并、025 哈希连接（重复键笛卡尔积、空值、同名列）、027 订单状态机非法迁移 |
+| 连续失败 / 可靠性 | 017 指数退避重试装饰器、023 线程安全批量计数器 |
+| 需要精确规格实现 | 012 CSV 引号转义、016 模板默认值、018 加权中位数、020 LRU 缓存统计、014 闭包晚绑定 |
+
+难度分布：medium 8 个、hard 10 个；隐藏测试覆盖规格边界（异常类型、顺序、行号、注入式 clock/sleep），公开测试只覆盖主路径。
 
 ## 目录
 
@@ -88,7 +99,7 @@ VARE/
     agent/          模型适配器、四工具、Agent Loop
     runner/         任务schema、git 沙箱、pytest Verifier、任务编排
     evaluation/     指标汇总与报告
-  benchmark/        manifest.json + 10 个任务
+  benchmark/        manifest.json + 28 个任务
   configs/          default.yaml
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json
@@ -111,6 +122,8 @@ VARE/
 W1 基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度）：10/10 成功，58 次工具调用 0 无效，117126 Token，平均 6.6 步 / 24.5s，费用 $0。明细、缺陷修复与失败分析见 [REPORT-W1.md](REPORT-W1.md)。
 
 注意：成功率触顶 1.00 说明任务集偏易，不能用于区分策略差异；W2 需先补难度。
+
+W2 补难度后实测（Nemotron 3.5 Lightning 30B A3B，免费额度，18 个新任务各跑 1 次）：**14 成功 / 4 失败 = 0.778**，失败任务为 015 缓存、016 模板默认值、021 链路、025 哈希连接（均为公开测试通过、隐藏测试未过）。任务集已不再是 1.00，但尚未压到 0.2–0.7 目标区间，见 [PLAN-W2.md](PLAN-W2.md)。
 
 ## 环境约束
 

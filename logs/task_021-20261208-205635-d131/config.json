@@ -1,0 +1,54 @@
+{
+  "run_id": "task_021-20261208-205635-d131",
+  "task_id": "task_021",
+  "goal": "parser→validator→writer 三级链路目前跑不通：parse_rows 把数量留成字符串，validator 里字符串与整数比较直接抛 TypeError，重复名称也没有合并。请修通链路：parse_rows 把数量转成 int，数字非法时抛 ValueError 并在消息里带上出错行号（从 1 开始、含空行计数）；validator 接受 1..limit(默认 100) 的数量，否则抛 ValueError，并把同名行数量累加合并；writer 按数量降序、同名数值相同时按名称升序输出 name=qty，用换行连接。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

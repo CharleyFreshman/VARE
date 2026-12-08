@@ -1,0 +1,11 @@
+{
+  "id": "task_013",
+  "title": "实现带循环检测的插件加载顺序",
+  "description": "loader.load_order 只按字母排序，忽略了 registry 中声明的依赖。请实现拓扑排序：被依赖的插件先加载，同时就绪的节点按名称升序保证稳定输出；依赖缺失抛 KeyError，出现循环依赖抛 ValueError；registry.normalize 用于把 None 依赖统一成空列表。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "cross-file",
+    "graph"
+  ]
+}

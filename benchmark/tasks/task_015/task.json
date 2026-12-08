@@ -1,0 +1,11 @@
+{
+  "id": "task_015",
+  "title": "修复缓存缺少过期与键归一化",
+  "description": "cache.Cache 只做了字典存取：没有 TTL 过期，也不能用 dict/list 这类不可哈希的结构做键，service.UserService 传 dict 键时会直接抛 TypeError。请实现：set(key, value, ttl=None) 记录过期时间，get 过期后返回 None 并从缓存移除；键做递归归一化，使 {\"x\": 1, \"y\": 2} 与 {\"y\": 2, \"x\": 1} 命中同一项；构造参数 clock 可注入，默认 time.monotonic。",
+  "difficulty": "hard",
+  "tags": [
+    "bugfix",
+    "cross-file",
+    "cache"
+  ]
+}

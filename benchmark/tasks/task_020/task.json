@@ -1,0 +1,11 @@
+{
+  "id": "task_020",
+  "title": "实现 LRU 缓存与命中统计",
+  "description": "lru.LRUCache 只有普通字典，容量满了不会淘汰，get 也不会更新最近使用顺序，hits/misses 从未累加。请实现真正的 LRU：容量为 1 时 put 新键要淘汰最久未使用的键，get 命中要把该键提升为最近使用，put 已存在键只更新值并提升顺序，hits/misses 分别统计命中与未命中次数，size() 返回当前条目数。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "class",
+    "cache"
+  ]
+}

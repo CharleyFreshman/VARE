@@ -1,0 +1,11 @@
+{
+  "id": "task_019",
+  "title": "修复事件总线的遍历与异常隔离",
+  "description": "bus.EventBus 在 publish 时直接遍历订阅列表：处理器内部退订会跳过下一个处理器，某个处理器抛异常会中断整轮分发，退订不存在的处理器还会抛 ValueError。请改为对订阅快照遍历（本轮新订阅从下一轮生效），单个处理器异常不影响其他处理器并把该位置结果记为 None，退订不存在项静默忽略。",
+  "difficulty": "hard",
+  "tags": [
+    "bugfix",
+    "cross-file",
+    "event-bus"
+  ]
+}

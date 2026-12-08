@@ -1,0 +1,11 @@
+{
+  "id": "task_023",
+  "title": "实现线程安全的批量计数器",
+  "description": "counter.Counter 的 add 在并发下会丢失计数，且没有批量提交能力。请实现：add 只接受正整数（否则抛 ValueError）并在多线程下不丢失更新；commit(numbers) 先整体校验，任一元素非法则抛 ValueError 且不产生任何计数变化；reset() 清零；value() 返回当前总数。",
+  "difficulty": "hard",
+  "tags": [
+    "feature",
+    "concurrency",
+    "class"
+  ]
+}

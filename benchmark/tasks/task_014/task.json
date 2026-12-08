@@ -1,0 +1,11 @@
+{
+  "id": "task_014",
+  "title": "修复闭包晚绑定导致处理器全用最后一个名字",
+  "description": "handlers.make_handlers 在循环里创建 lambda，所有处理器都绑定到了循环结束时的 name，调用时全部输出最后一个名字。请修复闭包绑定，使每个处理器记住自己的名字，dispatcher.dispatch 的输出顺序与输入顺序一致。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "python-gotcha",
+    "closure"
+  ]
+}

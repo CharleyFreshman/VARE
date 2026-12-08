@@ -1,0 +1,11 @@
+{
+  "id": "task_018",
+  "title": "修复加权中位数计算",
+  "description": "stats.weighted_median 忽略了权重，直接按位置取中间值。请按定义实现：按值升序累计权重，第一个累计权重 >= 总权重一半的值即为加权中位数；权重为 0 的样本跳过；长度不一致、空输入、负权重或总权重为 0 时抛 ValueError。",
+  "difficulty": "medium",
+  "tags": [
+    "data-processing",
+    "bugfix",
+    "statistics"
+  ]
+}

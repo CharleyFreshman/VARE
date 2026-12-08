@@ -1,0 +1,11 @@
+{
+  "id": "task_022",
+  "title": "修复区间合并的排序与相邻判定",
+  "description": "intervals.merge 假定输入已排序，乱序输入会原样返回错误结果，也没有校验区间。请实现：先校验每个区间是 (start, end) 且 start<=end，否则抛 ValueError；按起点排序后合并重叠或首尾相接的区间；保留真正有间隙的区间。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "algorithm",
+    "intervals"
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "suite": "w1",
+  "suite": "w2",
   "version": "2026-12-08",
   "tasks": [
     {
@@ -90,6 +90,186 @@
       "tags": [
         "cross-file",
         "config"
+      ]
+    },
+    {
+      "id": "task_011",
+      "title": "修复分页页码基准不一致",
+      "difficulty": "medium",
+      "tags": [
+        "bugfix",
+        "cross-file",
+        "off-by-one"
+      ]
+    },
+    {
+      "id": "task_012",
+      "title": "实现支持引号转义的 CSV 解析",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "data-processing",
+        "parsing"
+      ]
+    },
+    {
+      "id": "task_013",
+      "title": "实现带循环检测的插件加载顺序",
+      "difficulty": "hard",
+      "tags": [
+        "feature",
+        "cross-file",
+        "graph"
+      ]
+    },
+    {
+      "id": "task_014",
+      "title": "修复闭包晚绑定导致处理器全用最后一个名字",
+      "difficulty": "medium",
+      "tags": [
+        "bugfix",
+        "python-gotcha",
+        "closure"
+      ]
+    },
+    {
+      "id": "task_015",
+      "title": "修复缓存缺少过期与键归一化",
+      "difficulty": "hard",
+      "tags": [
+        "bugfix",
+        "cross-file",
+        "cache"
+      ]
+    },
+    {
+      "id": "task_016",
+      "title": "实现支持默认值的模板占位符渲染",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "template",
+        "string"
+      ]
+    },
+    {
+      "id": "task_017",
+      "title": "实现带指数退避的可配置重试装饰器",
+      "difficulty": "hard",
+      "tags": [
+        "feature",
+        "decorator",
+        "reliability"
+      ]
+    },
+    {
+      "id": "task_018",
+      "title": "修复加权中位数计算",
+      "difficulty": "medium",
+      "tags": [
+        "data-processing",
+        "bugfix",
+        "statistics"
+      ]
+    },
+    {
+      "id": "task_019",
+      "title": "修复事件总线的遍历与异常隔离",
+      "difficulty": "hard",
+      "tags": [
+        "bugfix",
+        "cross-file",
+        "event-bus"
+      ]
+    },
+    {
+      "id": "task_020",
+      "title": "实现 LRU 缓存与命中统计",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "class",
+        "cache"
+      ]
+    },
+    {
+      "id": "task_021",
+      "title": "修复解析-校验-输出链路中的类型与聚合错误",
+      "difficulty": "hard",
+      "tags": [
+        "bugfix",
+        "cross-file",
+        "data-pipeline"
+      ]
+    },
+    {
+      "id": "task_022",
+      "title": "修复区间合并的排序与相邻判定",
+      "difficulty": "medium",
+      "tags": [
+        "bugfix",
+        "algorithm",
+        "intervals"
+      ]
+    },
+    {
+      "id": "task_023",
+      "title": "实现线程安全的批量计数器",
+      "difficulty": "hard",
+      "tags": [
+        "feature",
+        "concurrency",
+        "class"
+      ]
+    },
+    {
+      "id": "task_024",
+      "title": "实现带环境变量覆盖的配置加载",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "config",
+        "cross-file"
+      ]
+    },
+    {
+      "id": "task_025",
+      "title": "修复哈希连接的重复键与空值处理",
+      "difficulty": "hard",
+      "tags": [
+        "data-processing",
+        "bugfix",
+        "join"
+      ]
+    },
+    {
+      "id": "task_026",
+      "title": "统一跨模块的邮箱与数量校验",
+      "difficulty": "hard",
+      "tags": [
+        "feature",
+        "cross-file",
+        "validation"
+      ]
+    },
+    {
+      "id": "task_027",
+      "title": "实现订单状态机与非法迁移拒绝",
+      "difficulty": "hard",
+      "tags": [
+        "feature",
+        "state-machine",
+        "cross-file"
+      ]
+    },
+    {
+      "id": "task_028",
+      "title": "修复报表聚合的过滤、排序与金额格式",
+      "difficulty": "hard",
+      "tags": [
+        "data-processing",
+        "cross-file",
+        "report"
       ]
     }
   ]

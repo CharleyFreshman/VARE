@@ -1,0 +1,19 @@
+{
+  "run_id": "task_027-20261208-210536-d48b",
+  "task_id": "task_027",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 9,
+  "tool_calls": 8,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**`state.py`** - `apply_event` now:\n- Validates that `state` is a known state (raises `ValueError` if unknown)\n- Validates that `event` is one of `pay`, `ship`, `cancel` (raises `ValueError` if unknown)\n- Only allows the three legal migrations: `pending→pay→paid`, `pending→cancel→cancelled`, `paid→ship→shipped`\n- Raises `ValueError` for all other combinations (illegal migrations, events from terminal states)\n- Returns the new state string on success\n\n**`orders.py`** - `Order.apply` now:\n- Catches `ValueError` from `apply_event` and re-raises it **without modifying** `self.state` or `self.history`\n- On success: appends `(event, new_state)` to `self.history` and updates `self.state`\n- This ensures failed migrations leave the order unchanged",
+  "usage": {
+    "prompt_tokens": 20022,
+    "completion_tokens": 2038,
+    "total_tokens": 22060
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 46.717,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

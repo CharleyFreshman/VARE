@@ -1,0 +1,11 @@
+{
+  "id": "task_012",
+  "title": "实现支持引号转义的 CSV 解析",
+  "description": "csvlite.parse_line 直接用逗号切分，无法处理引号内的逗号与转义双引号。请实现完整的字段解析：双引号包裹的字段内逗号不切分，字段内的 \"\" 表示一个双引号，字段首尾的引号不计入值；parse_rows 需忽略空白行。",
+  "difficulty": "medium",
+  "tags": [
+    "feature",
+    "data-processing",
+    "parsing"
+  ]
+}
