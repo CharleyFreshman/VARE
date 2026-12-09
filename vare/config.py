@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = ROOT / "configs" / "default.yaml"
 
+STRATEGIES = ("direct", "retry", "verifier", "recovery")
+
 
 class ConfigError(RuntimeError):
     """配置或密钥缺失/非法。"""
@@ -65,6 +67,16 @@ class RunnerConfig(BaseModel):
     logs_dir: str = "logs"
     experiments_dir: str = "experiments"
     keep_workspaces: bool = False
+    strategy: str = "direct"
+    max_rounds: int = Field(default=3, ge=1)
+    repeat: int = Field(default=1, ge=1)
+
+    @field_validator("strategy")
+    @classmethod
+    def _check_strategy(cls, v: str) -> str:
+        if v not in STRATEGIES:
+            raise ValueError(f"未知策略: {v!r}，可选 {', '.join(STRATEGIES)}")
+        return v
 
 
 class Config(BaseModel):
@@ -137,6 +149,9 @@ class Config(BaseModel):
             "token_budget": self.agent.token_budget,
             "cost_budget_usd": self.agent.cost_budget_usd,
             "wall_clock_s": self.agent.wall_clock_s,
+            "strategy": self.runner.strategy,
+            "max_rounds": self.runner.max_rounds,
+            "repeat": self.runner.repeat,
             "paths": {
                 "root": str(ROOT),
                 "benchmark": str(self.resolve(self.runner.benchmark_dir)),

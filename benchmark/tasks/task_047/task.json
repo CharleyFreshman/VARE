@@ -8,7 +8,7 @@
     "bugfix",
     "verification"
   ],
-  "description": "周期边界的8个邻居偏移必须保留重数，特别是1xN与2xN。 仅修改task_impl.py；保留现有函数签名。",
+  "description": "实现 life_step(grid)：grid 是等长行组成的二维 0/1 列表（至少 1 行 1 列），返回同尺寸的 0/1 整数列表。按 B3/S23 规则在环面（上下、左右循环）上迭代一步：活细胞邻居数为 2 或 3 存活，死细胞邻居数为 3 复活，否则死亡。邻居必须按 8 个偏移 (dr,dc) 取 (-1,0,1)x(-1,0,1) 去掉 (0,0) 逐个计数，用 (r+dr)%行数、(c+dc)%列数 定位；当网格只有 1 行或 1 列时多个偏移会映射回同一格，必须重复计数而不能按坐标去重。边界：1x1 网格的活细胞邻居数恒为 8，必然死亡；1xN 与 2xN 必须保留重数。返回新列表，不得修改入参。无异常分支。仅修改task_impl.py；保留现有函数签名。",
   "provenance": {
     "archive": "DSA5208_Project3_final.zip",
     "archive_sha256": "d97ac8eb7069a0b9988f3e8ec4ab9a0a4421c1db7e0d61b69ac48f2c7ff7616b",

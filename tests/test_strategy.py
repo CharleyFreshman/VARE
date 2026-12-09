@@ -1,0 +1,226 @@
+import json
+import textwrap
+
+import pytest
+
+from helpers import build_task
+from vare.agent.loop import bundle_to_messages
+from vare.agent.model import MockModel
+from vare.config import Config, ConfigError
+from vare.runner.harness import run_suite, run_task
+from vare.runner.task import Task
+
+DO_NOTHING = "不动"
+
+FIX_THEN_DONE = [
+    {
+        "tool_calls": [
+            {
+                "name": "edit_file",
+                "arguments": {
+                    "path": "calc.py",
+                    "old_string": "    return a - b",
+                    "new_string": "    return a + b",
+                },
+            }
+        ]
+    },
+    {"content": "已修复 add"},
+]
+
+
+def script(*items):
+    return bundle_to_messages(list(items))
+
+
+def make_cfg(tmp_path):
+    cfg = Config()
+    cfg.runner.benchmark_dir = str(tmp_path / "benchmark")
+    cfg.runner.workdir_root = str(tmp_path / "ws")
+    cfg.runner.logs_dir = str(tmp_path / "logs")
+    cfg.runner.experiments_dir = str(tmp_path / "exp")
+    return cfg
+
+
+def _task(cfg, task_id="task_001"):
+    return Task.from_benchmark(cfg.resolve(cfg.runner.benchmark_dir), task_id)
+
+
+def _build_dual_task(tmp_path):
+    """两道公开题：add 与 sub 都坏，便于构造"改一题→改坏一题"的退化场景。"""
+    task_dir = tmp_path / "benchmark" / "tasks" / "task_777"
+    repo = task_dir / "repo"
+    repo.mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps(
+            {
+                "id": "task_777",
+                "title": "修复 add 与 sub",
+                "description": "add 与 sub 结果错误，请修复",
+                "difficulty": "easy",
+                "tags": ["bugfix"],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    (repo / "calc.py").write_text(
+        "def add(a, b):\n    return a - b\n\n\ndef sub(a, b):\n    return a + b\n", encoding="utf-8"
+    )
+    (repo / "test_calc.py").write_text(
+        textwrap.dedent(
+            """
+            from calc import add, sub
+
+
+            def test_add():
+                assert add(1, 2) == 3
+
+
+            def test_sub():
+                assert sub(3, 1) == 2
+            """
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    hidden = task_dir / "hidden_tests"
+    hidden.mkdir()
+    (hidden / "test_hidden_calc.py").write_text(
+        textwrap.dedent(
+            """
+            from calc import add, sub
+
+
+            def test_hidden_add():
+                assert add(-1, -2) == -3
+
+
+            def test_hidden_sub():
+                assert sub(-1, -2) == 1
+            """
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    return task_dir
+
+
+def test_direct_is_single_round(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    outcome = run_task(cfg, _task(cfg), model=MockModel(script(*FIX_THEN_DONE)), strategy="direct")
+    assert outcome.success
+    assert outcome.strategy == "direct" and outcome.rounds == 1
+    assert not outcome.rolled_back
+
+
+def test_retry_reruns_after_failure(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    model = MockModel(script({"content": DO_NOTHING}, *FIX_THEN_DONE))
+    outcome = run_task(cfg, _task(cfg), model=model, strategy="retry", max_rounds=3)
+    assert outcome.success, outcome
+    assert outcome.strategy == "retry" and outcome.rounds == 2
+    assert outcome.public_ok and outcome.hidden_ok
+
+
+def test_retry_gives_up_at_max_rounds(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    model = MockModel(script(*[{"content": DO_NOTHING}] * 2))
+    outcome = run_task(cfg, _task(cfg), model=model, strategy="retry", max_rounds=2)
+    assert not outcome.success
+    assert outcome.rounds == 2
+    assert outcome.steps == 2
+
+
+def test_verifier_feeds_back_test_failures(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    model = MockModel(script({"content": DO_NOTHING}, *FIX_THEN_DONE))
+    outcome = run_task(cfg, _task(cfg), model=model, strategy="verifier", max_rounds=2)
+    assert outcome.success
+    assert outcome.rounds == 2
+    second_goal = "\n".join(m.content or "" for m in model.calls[1] if m.role == "user")
+    assert "【验证反馈】" in second_goal and "test_add" in second_goal
+
+
+def test_recovery_rolls_back_regression(tmp_path):
+    _build_dual_task(tmp_path)
+    cfg = make_cfg(tmp_path)
+    model = MockModel(
+        script(
+            {
+                "tool_calls": [
+                    {
+                        "name": "edit_file",
+                        "arguments": {
+                            "path": "calc.py",
+                            "old_string": "def add(a, b):\n    return a - b",
+                            "new_string": "def add(a, b):\n    return a + b",
+                        },
+                    }
+                ]
+            },
+            {"content": "修好 add"},
+            {
+                "tool_calls": [
+                    {
+                        "name": "edit_file",
+                        "arguments": {
+                            "path": "calc.py",
+                            "old_string": "def add(a, b):\n    return a + b",
+                            "new_string": "def add(a, b):\n    return a * b",
+                        },
+                    }
+                ]
+            },
+            {"content": "改坏 add"},
+        )
+    )
+    outcome = run_task(
+        cfg,
+        _task(cfg, "task_777"),
+        model=model,
+        strategy="recovery",
+        max_rounds=2,
+        keep=True,
+        run_id="recovery-1",
+    )
+    assert outcome.rounds == 2 and outcome.rolled_back
+    assert not outcome.success  # sub 仍未修
+    assert outcome.public_passed == 1  # 回滚后保留 add 的修复
+    restored = (tmp_path / "ws" / "recovery-1" / "repo" / "calc.py").read_text(encoding="utf-8")
+    assert "def add(a, b):\n    return a + b" in restored
+    assert "a * b" not in restored
+
+
+def test_unknown_strategy_rejected(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    with pytest.raises(ValueError, match="未知策略"):
+        run_task(cfg, _task(cfg), model=MockModel([]), strategy="magic")
+
+
+def test_strategy_config_validated():
+    with pytest.raises(Exception):
+        Config(runner={"strategy": "nope"})
+    assert Config(runner={"strategy": "recovery"}).runner.strategy == "recovery"
+
+
+def test_repeat_reports_median_and_spread(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    report = run_suite(
+        cfg,
+        model_factory=lambda: MockModel(script(*FIX_THEN_DONE)),
+        strategy="direct",
+        repeat=3,
+    )
+    assert len(report.outcomes) == 3
+    assert report.repeat == 3 and report.strategy == "direct"
+    assert len(report.per_task) == 1
+    item = report.per_task[0]
+    assert item.runs == 3 and item.success_count == 3
+    assert report.metrics["run_count"] == 3 and report.metrics["task_count"] == 1
+    assert report.metrics["success_rate_median"] == 1.0
+    assert report.metrics["success_rate_std"] == 0.0

@@ -99,15 +99,31 @@ class Sandbox:
 
     def diff(self) -> str:
         _git(self.repo, "add", "-A")
-        return _git(self.repo, "diff", "--cached", "--no-color")
+        return _git(self.repo, "diff", "--cached", "--no-color", self.baseline_sha or "HEAD")
 
     def changed_files(self) -> list[str]:
         _git(self.repo, "add", "-A")
-        out = _git(self.repo, "diff", "--cached", "--name-status", "--no-color")
+        out = _git(
+            self.repo,
+            "diff",
+            "--cached",
+            "--name-status",
+            "--no-color",
+            self.baseline_sha or "HEAD",
+        )
         return [line for line in out.splitlines() if line.strip()]
 
     def reset(self) -> None:
-        _git(self.repo, "reset", "-q", "--hard", self.baseline_sha or "HEAD")
+        self.rollback(self.baseline_sha or "HEAD")
+
+    def commit(self, message: str = "snapshot") -> str:
+        """把当前工作区固化为快照，返回 commit sha（Recovery 回滚锚点）。"""
+        _git(self.repo, "add", "-A")
+        _git(self.repo, *GIT_ID, "commit", "-q", "--allow-empty", "-m", message)
+        return _git(self.repo, "rev-parse", "HEAD").strip()
+
+    def rollback(self, sha: str) -> None:
+        _git(self.repo, "reset", "-q", "--hard", sha)
         _git(self.repo, "clean", "-qfd")
 
     def cleanup(self) -> None:

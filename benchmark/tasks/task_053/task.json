@@ -1,0 +1,17 @@
+{
+  "id": "task_053",
+  "title": "Atomic output publication",
+  "description": "Implement publish(root, run_id, rows, summary, fail_stage=None). Write a versioned run directory root/run_id containing stats.csv (user_id,followers,followees), summary.json, manifest.json with status=complete. On any failure leave no new final directory and preserve preexisting completed runs. fail_stage is an injected failure point: after_stats or after_summary; raise RuntimeError at that point. Reject duplicate run_id with FileExistsError. All writes local and deterministic.",
+  "difficulty": "hard",
+  "tags": [
+    "reliability",
+    "atomicity",
+    "data-pipeline"
+  ],
+  "source": {
+    "repo": "https://github.com/CharleyFreshman/CS5224_Twitter",
+    "commit": "d25be18f00e9bd28e92fe69767d0ae1e5e57acea"
+  },
+  "environment": "local",
+  "type": "source-inspired independent implementation"
+}

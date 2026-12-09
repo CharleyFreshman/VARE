@@ -1,0 +1,54 @@
+{
+  "run_id": "task_042-20261209-001627-a3f7",
+  "task_id": "task_042",
+  "goal": "resume_plan(manifest, current_hash, modules) 返回需要执行的模块名列表（list[str]，按 modules 的原始顺序、不排序，已完成的模块被剔除）。manifest 是 dict 且必含 source_sha256：它与 current_hash 不一致时抛 ValueError('source mismatch')，该校验优先级最高，源文件变化后一律拒绝续跑。manifest 可选 completed_modules（缺失视为空列表）；其中出现不在 modules 内的模块名时抛 ValueError('unknown completed module')。manifest 缺少 source_sha256 键时抛 KeyError。函数不得修改入参 manifest 与 modules，返回值必须是新列表而不是 modules 本身；当所有模块都已完成时返回 []。校验通过且无需执行任何模块时同样返回 []。仅修改 task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

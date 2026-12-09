@@ -8,7 +8,7 @@
     "bugfix",
     "verification"
   ],
-  "description": "性能汇总必须按硬件和通信策略分别计算，避免跨环境混算。 仅修改task_impl.py；保留现有函数签名。",
+  "description": "实现 speedups(rows)：rows 是记录列表，每条包含 W,H,steps,hardware,mode,ranks,threads,decomp,comm,kernel_seconds 字段（值均为字符串，时间用 float 转换）。mode == 'serial' 的记录作为基线，按 (W,H,steps,hardware) 分组；其余记录按 (W,H,steps,hardware,mode,ranks,threads,decomp,comm) 分组，也就是说通信策略 comm、并行模式 mode、进程数 ranks、线程数 threads、分解策略 decomp 都必须参与分组，不同环境的结果不能混在一起取中位数。返回字典：键为并行分组的 9 元组（顺序同上），值为该组中位数基线 / 并行中位数，组内多条记录取 kernel_seconds 的中位数（偶数个取中间两个的平均）。边界：没有匹配串行基线的分组不出现；并行时间中位数不大于 0 的分组不出现；同一分组可含多条记录。无异常分支。仅修改task_impl.py；保留现有函数签名。",
   "provenance": {
     "archive": "DSA5208_Project3_final.zip",
     "archive_sha256": "d97ac8eb7069a0b9988f3e8ec4ab9a0a4421c1db7e0d61b69ac48f2c7ff7616b",

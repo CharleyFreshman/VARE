@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from helpers import build_task
@@ -90,3 +92,35 @@ def test_run_suite_rejects_unknown_task(tmp_path):
     cfg = make_cfg(tmp_path)
     with pytest.raises(TaskError, match="未知任务"):
         run_suite(cfg, task_ids=["task_999"], model_factory=lambda: MockModel([]))
+
+
+def _write_manifest(tmp_path):
+    (tmp_path / "benchmark" / "manifest.json").write_text(
+        json.dumps(
+            {
+                "tasks": [
+                    {"id": "task_001", "level": "L1", "smoke": True},
+                    {"id": "task_002", "level": "L2"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_run_suite_filters_by_level(tmp_path):
+    build_task(tmp_path, "task_001")
+    build_task(tmp_path, "task_002")
+    _write_manifest(tmp_path)
+    cfg = make_cfg(tmp_path)
+    report = run_suite(cfg, model_factory=lambda: MockModel(FIX_SCRIPT), levels={"L2"})
+    assert [o.task_id for o in report.outcomes] == ["task_002"]
+
+
+def test_run_suite_smoke_only(tmp_path):
+    build_task(tmp_path, "task_001")
+    build_task(tmp_path, "task_002")
+    _write_manifest(tmp_path)
+    cfg = make_cfg(tmp_path)
+    report = run_suite(cfg, model_factory=lambda: MockModel(FIX_SCRIPT), smoke=True)
+    assert [o.task_id for o in report.outcomes] == ["task_001"]

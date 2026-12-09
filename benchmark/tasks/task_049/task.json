@@ -8,7 +8,7 @@
     "bugfix",
     "verification"
   ],
-  "description": "MPI邻居必须按方向标识，不能因为相同rank就省略方向。 仅修改task_impl.py；保留现有函数签名。",
+  "description": "实现 neighbours(proc_rows, proc_cols, rank)：rank 是进程网格中的线性编号（rank = r * proc_cols + c，r,c 由 divmod 得到），返回 {方向: 邻居 rank} 字典。方向固定为 N,S,W,E,NW,NE,SW,SE 八个键，必须全部出现。邻居按环面计算：行 (r+dr) % proc_rows，列 (c+dc) % proc_cols，再用 行*proc_cols+列 换算成 rank。当网格只有 1 行或 1 列时不同方向会映射到同一个 rank，必须保留全部 8 个方向条目，不能按 rank 去重。边界：1x1 网格的 8 个方向全部指向 0；2x2 网格的四个对角方向指向同一个 rank。异常：proc_rows < 1、proc_cols < 1、rank 不在 [0, proc_rows*proc_cols) 内抛 ValueError。仅修改task_impl.py；保留现有函数签名。",
   "provenance": {
     "archive": "DSA5208_Project3_final.zip",
     "archive_sha256": "d97ac8eb7069a0b9988f3e8ec4ab9a0a4421c1db7e0d61b69ac48f2c7ff7616b",

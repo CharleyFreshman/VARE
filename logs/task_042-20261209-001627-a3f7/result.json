@@ -1,0 +1,19 @@
+{
+  "run_id": "task_042-20261209-001627-a3f7",
+  "task_id": "task_042",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 10,
+  "tool_calls": 9,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass (exit code 0).\n\n**What was fixed:**\n\n- Replaced the dead `if False and manifest['source_sha256']!=current_hash: raise ValueError('source mismatch')` with an actual hash validation that runs first (highest priority as required).\n- The `completed_modules` subset check now uses the explicit `.issubset()` method (behavior identical to `<=` but clearer).\n- The function now correctly raises `ValueError('source mismatch')` on hash mismatch, `ValueError('unknown completed module')` when `completed_modules` contains names outside `modules`, and `KeyError` when `source_sha256` is absent from `manifest`.\n- Returns a new list preserving `modules` order, excluding completed modules, or `[]` when all are done or no mismatch.",
+  "usage": {
+    "prompt_tokens": 23211,
+    "completion_tokens": 2699,
+    "total_tokens": 25910
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 63.726,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

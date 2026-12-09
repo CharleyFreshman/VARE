@@ -1,0 +1,17 @@
+{
+  "id": "task_055",
+  "title": "End-to-end graph to API contract",
+  "description": "Implement build_api_rows(lines) -> (rows,summary). Parse exactly two ASCII-digit IDs per line; deduplicate directed edges; produce sorted rows list of {user_id,followers,followees}, and summary dict with total_lines, valid_lines, invalid_lines, duplicates_removed, distinct_edges, distinct_users, sum_followers_eq_edges, sum_followees_eq_edges. Sort users by lexicographic string ID. All counts are integers; include one-sided users and preserve leading zeros. No external services.",
+  "difficulty": "hard",
+  "tags": [
+    "end-to-end",
+    "graph",
+    "data-contract"
+  ],
+  "source": {
+    "repo": "https://github.com/CharleyFreshman/CS5224_Twitter",
+    "commit": "d25be18f00e9bd28e92fe69767d0ae1e5e57acea"
+  },
+  "environment": "local",
+  "type": "source-inspired independent implementation"
+}

@@ -1,0 +1,54 @@
+{
+  "run_id": "task_041-20261209-001556-6a93",
+  "task_id": "task_041",
+  "goal": "summarize(rows) 接收结果记录字典列表，每条必含 model、scenario、read_cl、write_cl、outcome 五个键（缺键时抛 KeyError）。按 (model, scenario, read_cl, write_cl) 分组，分组键的每个分量先 str() 再 upper()（例如 read_cl=1 变成 '1'，write_cl=None 变成 'NONE'，'wfr' 变成 'WFR'），返回 dict，形如 {(model, scenario, read_cl, write_cl): {'trials': 组内记录数, 'timeouts': outcome 恰好为 'TIMEOUT' 的条数, 'violations': outcome 恰好为 'VIOLATION' 的条数, 'availability_failure_rate': (outcome=='TIMEOUT' 的条数 + outcome=='UNAVAILABLE' 的条数) / trials 得到的浮点比例}}。可用性失败同时包含 TIMEOUT 与 UNAVAILABLE，但 timeouts 字段只统计 TIMEOUT；outcome 比较严格区分大小写，小写 'timeout' 不计入任何计数。全部为 PASS 的组可用性失败率为 0.0，全为 UNAVAILABLE 的组为 1.0。空输入返回 {}，各组统计互不影响。仅修改 task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

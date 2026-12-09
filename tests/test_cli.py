@@ -65,6 +65,28 @@ def test_run_benchmark_task_with_mock(tmp_path, capsys):
     assert "success       是" in out
 
 
+def test_run_with_strategy_flag(tmp_path, capsys):
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps(FIX_SCRIPT), encoding="utf-8")
+    code = main(
+        [
+            "-c",
+            str(_config(tmp_path)),
+            "run",
+            "--task",
+            "task_001",
+            "--mock",
+            str(script),
+            "--strategy",
+            "recovery",
+            "--rounds",
+            "2",
+        ]
+    )
+    assert code == EXIT_OK
+    assert "strategy      recovery（1 轮" in capsys.readouterr().out
+
+
 def test_run_unknown_task(tmp_path, capsys):
     code = main(["-c", str(_config(tmp_path)), "run", "--task", "task_999"])
     assert code == EXIT_ERROR

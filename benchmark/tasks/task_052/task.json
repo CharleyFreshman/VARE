@@ -1,0 +1,16 @@
+{
+  "id": "task_052",
+  "title": "Directed follower/followee aggregation",
+  "description": "Implement aggregate(edges) -> dict[str,dict[str,int]]. Directed edge (A,B) means A follows B: A followees +1, B followers +1. Deduplicate directed edges only; preserve all endpoint users, including self loops and leading-zero IDs. Return empty dict for empty input.",
+  "difficulty": "medium",
+  "tags": [
+    "graph",
+    "aggregation"
+  ],
+  "source": {
+    "repo": "https://github.com/CharleyFreshman/CS5224_Twitter",
+    "commit": "d25be18f00e9bd28e92fe69767d0ae1e5e57acea"
+  },
+  "environment": "local",
+  "type": "source-inspired independent implementation"
+}

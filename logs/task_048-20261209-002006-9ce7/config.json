@@ -1,0 +1,54 @@
+{
+  "run_id": "task_048-20261209-002006-9ce7",
+  "task_id": "task_048",
+  "goal": "实现 split(total, parts, index) 和 blocks(height, width, proc_rows, proc_cols)。split 把 total 切成 parts 份，返回 (length, offset)：base, extra = divmod(total, parts)，前 extra 份长度为 base+1，offset 必须累加前面所有分块的实际长度，即 offset = index*base + min(index, extra)，index 取 [0, parts)。blocks 返回按 row-major（rank = r*proc_cols + c）排列的 (row_offset, col_offset, rows, cols) 列表，行、列两侧都要用 split 的非整除偏移，保证所有分块互不重叠并恰好覆盖 height x width 整个区域。边界：total 小于 parts 时末尾若干块长度为 0 且 offset 相同；height 或 width 为 0 时全部为 0。异常：parts < 1、index 不在 [0, parts) 内抛 ValueError。仅修改task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

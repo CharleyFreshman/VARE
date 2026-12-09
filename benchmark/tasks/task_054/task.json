@@ -1,0 +1,17 @@
+{
+  "id": "task_054",
+  "title": "Multi-part CSV loader and API contract",
+  "description": "Implement load_stats(data_dir) -> dict mapping user ID string to {followers:int,followees:int}. Read sorted part-*.csv files, require exact required columns (extra columns allowed), reject invalid/negative counts, duplicate user IDs with conflicting counts, and empty dataset with ValueError. Identical duplicates are allowed. Keep leading zeros. Implement get_user(stats,user_id) -> {user_id,followers,followees}, raising KeyError for unknown ID. No FastAPI dependency needed for deterministic unit tests.",
+  "difficulty": "hard",
+  "tags": [
+    "api",
+    "csv",
+    "data-validation"
+  ],
+  "source": {
+    "repo": "https://github.com/CharleyFreshman/CS5224_Twitter",
+    "commit": "d25be18f00e9bd28e92fe69767d0ae1e5e57acea"
+  },
+  "environment": "local",
+  "type": "source-inspired independent implementation"
+}

@@ -55,6 +55,24 @@ def test_reset_restores_baseline(tmp_path, source_repo):
     assert sandbox.diff().strip() == ""
 
 
+def test_commit_and_rollback_snapshot(tmp_path, source_repo):
+    sandbox = Sandbox.create(tmp_path / "ws", "task_001", source_repo)
+    (sandbox.repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    sha = sandbox.commit("best")
+    assert sha != sandbox.baseline_sha
+    (sandbox.repo / "calc.py").write_text("broken\n", encoding="utf-8")
+    sandbox.rollback(sha)
+    assert "return a + b" in (sandbox.repo / "calc.py").read_text(encoding="utf-8")
+    # diff 以 baseline 为基准，快照里已提交的改动仍算改动
+    assert any("calc.py" in line for line in sandbox.changed_files())
+
+
+def test_commit_allows_empty_snapshot(tmp_path, source_repo):
+    sandbox = Sandbox.create(tmp_path / "ws", "task_001", source_repo)
+    sha = sandbox.commit("noop")
+    assert sha != sandbox.baseline_sha
+
+
 def test_cleanup_and_keep(tmp_path, source_repo):
     sandbox = Sandbox.create(tmp_path / "ws", "task_001", source_repo)
     sandbox.cleanup()

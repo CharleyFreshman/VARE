@@ -1,26 +1,50 @@
 # STATUS
 
-**当前阶段**：W3 题集扩充完成（38 题，L1–L4 分级），w3 真实模型基线已跑
-**最近更新**：2026-12-08
+**当前阶段**：四策略对照（direct / retry / verifier / recovery）+ 重复评测落地，w3 55 题基线跑齐，待集群跑矩阵
+**最近更新**：2026-12-09
 
-## W3 真实模型基线
+## 四组策略与 Recovery
 
-`evaluate --suite w3 --tasks task_029..task_038`（Nemotron 3.5 Lightning 30B A3B，免费额度，各 1 次）：**4 成功 / 10 = 0.40**，落在 0.2–0.7 目标区间内。
+`vare/runner/strategy.py` 新增策略层，`run_task` / `run_suite` / CLI 全部打通：
+
+| 策略 | 行为 |
+| --- | --- |
+| `direct` | 单轮 |
+| `retry` | 失败重置到 git 基线重跑，最多 `max_rounds` 轮，不给反馈 |
+| `verifier` | 每轮跑公开测试，失败摘要回灌同工作区续修 |
+| `recovery` | verifier + 最佳快照；公开通过数下降判退化，`git rollback` 回最佳快照并重诊断 |
+
+`Sandbox` 增加 `commit()` / `rollback()`，`TaskOutcome` 记录 `strategy / rounds / rolled_back`。`--repeat N` 让每任务跑 N 次，`report.json` 的 `per_task` 输出中位数与标准差（成功率、墙钟、Token、轮数），`experiments/` 目录名带策略与重复数。
+
+`scripts/run_matrix.py` 一键矩阵：默认只估算，`--execute` 才真正跑。
+
+## w3 全量基线（每任务 1 次，direct）
+
+| 子集 | 结果 | 均值 |
+| --- | --- | --- |
+| `task_029`–`038`（10 题） | 4/10 = 0.40 | 48.7s |
+| `task_039`–`055`（17 题，DSA/Twitter 子集） | 2/17 = 0.118 | 27.0s，13.9k Token |
+
+DSA 子集报告在 `experiments/20261209-002513-w3/report.json`：2 通过（`task_042`、`task_048`），另有 `task_053`、`task_054` 公开通过但隐藏未过，其余 13 题公开即失败。整体成功率 0.167（6/36），落在 0.2–0.7 目标下沿之外，说明 L3/L4 对当前 30B 模型偏难。
+
+### `task_029`–`038` 批次
+
+`evaluate --suite w3 --tasks task_029..task_038`（Nemotron 3.5 Lightning 30B A3B，免费额度，各 1 次）：L3 4/8、L4 0/2。
 
 | 结果 | 任务 |
 | --- | --- |
 | 通过 | 029 BM25 文献排序、034 按原文分组拆分、035 概率融合、036 IDX 解析契约 |
 | 失败（公开+隐藏均未过） | 030 后端状态机 + 断点续跑、031 定位/标签解耦评测、032 RRF 混合检索、033 三条预处理统一、037 训练集隔离 PCA 特征、038 实验运行器账本 |
 
-`task_035` 首轮因 DNS `getaddrinfo failed` 终止（`model_error`，0 Token，基础设施故障），单题重跑通过，已按"基础设施故障与模型能力失败分开统计"归类，不计入模型失败。分级口径下 L3 为 4/8、L4 为 0/2。
-
-数据在 `experiments/20261208-230350-w3/report.json` 与 `logs/task_029-*`…`task_038-*`；`task_035` 重跑轨迹在 `logs/task_035-20261208-230405-18fc/`。
+`task_035` 首轮因 DNS `getaddrinfo failed` 终止（`model_error`，0 Token，基础设施故障），单题重跑通过，按"基础设施故障与模型能力失败分开统计"归类，不计入模型失败。数据在 `experiments/20261208-230350-w3/report.json` 与 `logs/task_029-*`…`task_038-*`；`task_035` 重跑轨迹在 `logs/task_035-20261208-230405-18fc/`。
 
 ## W3 题集扩充结果
 
-新增 10 题（`task_029`–`task_038`），由 RAG 检索/判定链路、攻击文本预处理、MNIST 非神经网络实验脚本改造而来，去掉数据集与密钥，全部落成 `task.json + repo/ + hidden_tests/ + solution/`，并逐题验证「初始公开测试失败 → 参考解公开+隐藏全通过」。
+新增 27 题：`task_029`–`task_038` 由 RAG 检索/判定链路、攻击文本预处理、MNIST 非神经网络实验脚本改造而来，去掉数据集与密钥；`task_039`–`task_050` 由外部 DSA5208 子集合并而来，保留 provenance 与"人工注入缺陷"声明，合并时统一目录结构，并把原本"初始公开测试就通过"的 10 题补到初始必失败、公开/隐藏用例各扩到 3+/5+、描述补全接口约束；`task_051`–`task_055` 由外部 Twitter/CS5224 子集合并而来，自带 mutation 校验。全部落成 `task.json + repo/ + hidden_tests/ + solution/`，逐题验证「初始公开测试失败 → 参考解公开+隐藏全通过」。
 
-分级把新旧任务放在同一把尺子上：`level` 字段写入 `benchmark/manifest.json`，L1 = 原 28 题中实测全对的 24 题，L2 = 隐藏测试未过的 `task_015/016/021/025`，L3 = 新增中等题 8 个，L4 = `task_032` RRF 融合与 `task_038` 实验运行器账本。`pytest tests/test_benchmark.py` 同时校验分级数量（24/4/8/2）。
+分级把新旧任务放在同一把尺子上：`level` 字段写入 `benchmark/manifest.json`，L1 = 原 28 题中实测全对的 24 题，L2 = 隐藏测试未过的 `task_015/016/021/025`，L3 = 新增中等题 15 个，L4 = 新增较难题 12 个。`pytest tests/test_benchmark.py` 同时校验分级数量（24/4/15/12）。
+
+L1 实测恒过、对策略差异零信息，`evaluate` 默认只跑 `--levels L2,L3,L4`（31 题）；L1 中 5 道（`task_001/006/010/023/027`）标记 `smoke`，用 `--smoke` 单独跑，专门验证 harness 本身。
 
 ## W2 第 1 步结果
 
@@ -66,15 +90,15 @@ pytest  →  137 passed（含 38 任务初始失败/参考解通过的自动校�
 | 级别 | 项 | 说明 |
 | --- | --- | --- |
 | P0 | 隔离安全性不足 | 现为受限执行环境：git 副本 + 路径白名单 + 受限子进程，无内核级文件系统/网络/系统调用/CPU 内存隔离。Docker Desktop 已装（`C:\Users\SONG SIFAN\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe`），CLI 在 `...\DockerDesktop\resources\bin\docker.exe`，但守护进程未启动，容器后端尚未接入 |
-| P1 | 评测重复不足 | W1/W2/W3 均是一任务一次；NIM 出现过单次 143s 延迟与一次 DNS 解析失败，关键对照需重复 3 次并报中位数与波动范围 |
+| P1 | 评测重复不足 | 已支持 `--repeat N` 与报告中位数/标准差；W1/W2/W3 现存基线仍是一任务一次，正式对照需重复 3 次 |
 | P1 | 文档不一致 | 已修：PLAN.md 与 STATUS.md 对齐，Day 4 标注为受限执行环境，plan-1.md 已并入 PLAN-W2.md |
 
-- **成功率分层**：L1 旧题仍全对；W2 新题 0.778；W3 新题 0.40（落在 0.2–0.7 目标内）
+- **成功率分层**：L1 旧题仍全对；W2 新题 0.778；W3 `029`–`038` 为 0.40；W3 `039`–`055` 为 0.118
 
-## 下一步（W2，见 [PLAN-W2.md](PLAN-W2.md)）
+## 下一步
 
-1. ~~扩充 Benchmark~~：38 任务就绪（L1 24 / L2 4 / L3 8 / L4 2），w2 实测 0.778，w3 实测 0.40
-2. 四组对照：Direct / Retry / Verifier / Verifier + Recovery，同模型同预算
-3. Recovery 组件：测试退化检测、git rollback、错误重新诊断
-4. 统一评测器 + 每组重复 3 次，报告中位数与波动范围
+1. ~~扩充 Benchmark~~：55 任务就绪（L1 24 / L2 4 / L3 15 / L4 12）
+2. ~~四组对照与 Recovery 实现~~：`--strategy` 四值 + `Sandbox.commit/rollback` + 退化检测 + 错误重诊断已落地
+3. ~~统一评测器 + 重复~~：`--repeat`，`report.json` 带 `per_task` 中位数与波动
+4. 集群跑矩阵：`scripts/run_matrix.py --execute`（377 次运行，估算约 7.9h / 14M Token），本地只跑 mock 冒烟
 5. 失败案例库与配对实验报告，基础设施故障与模型能力失败分开统计

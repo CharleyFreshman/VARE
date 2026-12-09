@@ -1,0 +1,54 @@
+{
+  "run_id": "task_039-20261209-001442-f727",
+  "task_id": "task_039",
+  "goal": "verify_events(events) 接收事件字典列表，每条事件含 key、kind（只有 'baseline' 与 'operation' 参与审计，其它 kind 一律忽略）、monotonic_ns；kind=='operation' 时还含 stage，stage 取值为 source_write_v1、client_read_v1、dependent_write_v2 之一。按 key 分组后，每个 key 必须具备 baseline 和三个 operation 阶段，且四个阶段按 baseline→source_write_v1→client_read_v1→dependent_write_v2 的顺序 monotonic_ns 严格递增，相等也算违规。缺阶段抛 ValueError('missing stage')；同一 key 的同一阶段出现两次抛 ValueError('duplicate stage')；相邻阶段时间戳相等或倒退抛 ValueError('out of order')。不同 key 的事件可以任意交错，彼此独立。返回通过校验的 key 数量（int），空输入返回 0，只有被忽略 kind 的输入也返回 0。仅修改 task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

@@ -47,6 +47,7 @@ python -m vare -c configs/nim.yaml evaluate --suite w3
 | tools | max_file_chars / max_output_chars / shell_timeout_s | 输出与执行时间上限 |
 | runner | python / pytest_args / test_timeout_s | 测试执行方式 |
 | runner | benchmark_dir / workdir_root / logs_dir / experiments_dir | 任务、工作区、日志、实验汇总位置 |
+| runner | strategy / max_rounds / repeat | 默认策略、多轮策略轮数上限、每任务重复次数 |
 
 ## 运行
 
@@ -56,16 +57,36 @@ python -m vare run --task task_001             # 单任务：沙箱 + Agent + �
 python -m vare run --task task_001 --keep      # 保留隔离工作区便于排查
 python -m vare run --goal "修复 xxx" --path .   # 不进 benchmark 的自由任务
 python -m vare run --task task_001 --mock s.json  # 用脚本化 MockModel 离线跑通（不耗 API）
-python -m vare evaluate --suite w3             # 跑全量任务集并输出指标 + report.json
+python -m vare evaluate --suite w3             # 默认跑 L2–L4（跳过恒过的 L1）
+python -m vare evaluate --suite w3 --levels all   # 全部 55 题
+python -m vare evaluate --suite w3 --levels L1    # 只跑 L1 回归
+python -m vare evaluate --suite smoke --smoke     # 5 题冒烟，验证 harness 本身
 python -m vare evaluate --tasks task_001,task_003
-pytest                                         # 单元测试 + 38 任务可解性校验
+python -m vare evaluate --suite w3 --strategy recovery --repeat 3   # 四组对照之一，重复 3 次取中位数
+python scripts/run_matrix.py                                        # 只估算：运行次数 / 时长 / Token
+pytest                                         # 单元测试 + 55 任务可解性校验
 ```
 
 单任务流程：复制任务仓库到 `.vare_workspaces/<run_id>/repo` → git 基线提交 → Agent 在该副本内运行 → 采集 diff → 跑公开测试 → 跑隐藏测试（工作区外临时目录）→ 清理副本。
 
+### 策略与 Recovery
+
+`--strategy` 四选一，同一套 harness、同一预算：
+
+| 策略 | 行为 | 用途 |
+| --- | --- | --- |
+| `direct` | 单轮，Agent 自修自验 | 基线 |
+| `retry` | 失败即重置到基线重跑，最多 `max_rounds` 轮，不给反馈 | 隔离"重采样"收益 |
+| `verifier` | 每轮结束跑公开测试，失败摘要回灌，同工作区续修 | 验证反馈收益 |
+| `recovery` | verifier + 最佳快照跟踪；公开通过数下降判为退化，`git rollback` 到最佳快照并重诊断 | 抗退化 |
+
+Recovery 状态点在 git 里：每轮公开通过数创最佳即 `commit` 快照，退化则 `reset --hard` 回滚，报告里 `rolled_back` 标记是否触发。`--repeat N` 让每任务跑 N 次，`report.json` 的 `per_task` 给出中位数与标准差（时长、Token、轮数、成功率）。
+
+集群批量对照用 `scripts/run_matrix.py`：默认只打印估算（`L1 冒烟 5 题 + L2–L4 × 4 策略 × 3 次 = 377 次运行`），加 `--execute` 才真正跑，结果按策略落到 `experiments/<时间戳>-matrix/<strategy>/report.json` 与 `summary.json`。
+
 ## Benchmark
 
-`benchmark/manifest.json` 列出 `w3` 套件 38 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 10 个真实工程改造题），每条带 `level` 分级，每个任务目录包含：
+`benchmark/manifest.json` 列出 `w3` 套件 55 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 27 个），每条带 `level` 分级，每个任务目录包含：
 
 ```
 benchmark/tasks/task_001/
@@ -85,8 +106,10 @@ benchmark/tasks/task_001/
 | --- | --- | --- | --- |
 | L1 | 24 | `task_001`–`014`、`017`–`020`、`022`–`024`、`026`–`028` | 原 W1/W2 任务中实测全对 |
 | L2 | 4 | `task_015`、`016`、`021`、`025` | 原任务中隐藏测试未过（公开通过） |
-| L3 | 8 | `task_029`–`031`、`033`–`037` | 新增中等难度：跨模块、数据契约、数值与边界 |
-| L4 | 2 | `task_032`、`038` | 新增较难：接口设计 + 多阶段验收 |
+| L3 | 15 | `task_029`–`031`、`033`–`037`、`039`、`041`、`043`、`044`、`047`、`051`、`052` | 新增中等难度 |
+| L4 | 12 | `task_032`、`038`、`040`、`042`、`045`、`046`、`048`–`050`、`053`–`055` | 新增较难：接口设计 / 多阶段验收 / hard 难度 |
+
+L1 全部实测通过、对策略差异零信息，默认不参与 `evaluate`（默认 `--levels L2,L3,L4`）。其中 5 道标记 `smoke`（`task_001` 单文件、`006` 跨文件、`010` 配置合并、`023` 并发、`027` 状态机），用来快速验证 harness 本身（工具调用、沙箱、pytest 解析、隐藏测试隔离），`--smoke` 单独跑，约 1 分钟。
 
 ### W3 新增任务
 
@@ -98,9 +121,13 @@ benchmark/tasks/task_001/
 | NLP 文本与概率 | 033 三条预处理统一、034 按原文分组拆分、035 概率融合 + 先验校正 |
 | MNIST 工程脚本 | 036 IDX 解析契约、037 训练集隔离的 PCA 卷积特征提取器、038 受控实验运行器与账本 |
 
+`task_039`–`task_050` 由外部交付的 DSA5208 子集合并而来（项目一分布式审计、项目二降雨预测、项目三并行周期元胞与性能分组），每题保留 `provenance`（来源归档、源文件 SHA256）与"人工注入缺陷"声明，任务是单文件 `task_impl.py` 微任务；合并时补强了公开/隐藏用例与任务描述，统一到 VARE 口径。
+
+`task_051`–`task_055` 由外部交付的 Twitter/CS5224 子集合并而来（有向边解析、关注关系聚合、原子化输出、分片 CSV 加载、图到 API 契约），`source` 字段记录上游仓库与 commit；这批自带 mutation 校验（把已知错误实现放回去，隐藏测试必须失败）。
+
 W2 的 18 个任务（`task_011`–`task_028`）重点仍是跨文件连锁修改、复杂依赖/图算法、连续失败可靠性与精确规格实现；W3 在此之上加并发、可恢复 checkpoint、泄漏隔离与账本审计这类真实工程约束。
 
-难度分布：easy 5 个、medium 18 个、hard 15 个；隐藏测试覆盖规格边界（异常类型、顺序、行号、注入式 clock/sleep），公开测试只覆盖主路径。
+难度分布：easy 5 个、medium 25 个、hard 25 个；隐藏测试覆盖规格边界（异常类型、顺序、行号、注入式 clock/sleep），公开测试只覆盖主路径。
 
 ## 目录
 
@@ -111,10 +138,11 @@ VARE/
     cli.py          python -m vare 入口
     trace.py        JSONL 轨迹与终态快照
     agent/          模型适配器、四工具、Agent Loop
-    runner/         任务schema、git 沙箱、pytest Verifier、任务编排
+    runner/         任务schema、git 沙箱、pytest Verifier、策略层（strategy.py）、任务编排
     evaluation/     指标汇总与报告
-  benchmark/        manifest.json + 38 个任务
-  configs/          default.yaml
+  benchmark/        manifest.json + 55 个任务
+  configs/          default.yaml、nim.yaml
+  scripts/          run_matrix.py 四策略对照
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json
   logs/             <run_id>/trajectory.jsonl、result.json、config.json
@@ -131,6 +159,8 @@ VARE/
 
 任务成功 = 公开测试通过 且 隐藏测试通过。汇总指标：`success_rate`、`public_pass_rate`、`hidden_pass_rate`、`invalid_call_rate`、`tool_call_accuracy`、`avg_steps`、`total_tokens`、`avg_tokens`、`total_cost_usd`、`avg_wall_clock_s`、`success_per_1m_tokens`、`success_per_usd`。
 
+`--repeat N`（N>1）时额外给：`task_count`（任务数）、`run_count`（运行数）、`success_rate_mean/median/std`、`wall_clock_median_s`、`wall_clock_within_task_std_s`、`tokens_median`、`tokens_within_task_std`、`rounds_median`。`_std` 为总体标准差，`within_task_std` 是各任务重复内波动的均值，用来区分"任务间难度差异"和"同任务重跑抖动"。
+
 ## 基线结果
 
 W1 基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度）：10/10 成功，58 次工具调用 0 无效，117126 Token，平均 6.6 步 / 24.5s，费用 $0。明细、缺陷修复与失败分析见 [REPORT-W1.md](REPORT-W1.md)。
@@ -140,6 +170,8 @@ W1 基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度）：10/10 成功�
 W2 补难度后实测（Nemotron 3.5 Lightning 30B A3B，免费额度，18 个新任务各跑 1 次）：**14 成功 / 4 失败 = 0.778**，失败任务为 015 缓存、016 模板默认值、021 链路、025 哈希连接（均为公开测试通过、隐藏测试未过）。任务集已不再是 1.00，但尚未压到 0.2–0.7 目标区间，见 [PLAN-W2.md](PLAN-W2.md)。该结果同时是分级依据：全对的 24 题记 L1，失败的 4 题记 L2。
 
 W3 新增 10 题（`task_029`–`task_038`，L3 8 题 / L4 2 题）已通过全部可解性校验（初始公开测试失败、参考解公开+隐藏全通过）。真实模型基线（同模型、各 1 次）：**4 成功 / 10 = 0.40**，通过 029/034/035/036，失败 030/031/032/033/037/038；`task_035` 首轮因 DNS 解析失败按基础设施故障剔除后重跑通过。数据见 `experiments/20261208-230350-w3/report.json`。
+
+合并进来的 `task_039`–`task_050`（DSA5208 子集，L3 5 题 / L4 7 题）与 `task_051`–`task_055`（Twitter 子集，L3 2 题 / L4 3 题）已补齐到同一口径并通过可解性校验，**真实模型基线尚未跑**。
 
 ## 环境约束
 

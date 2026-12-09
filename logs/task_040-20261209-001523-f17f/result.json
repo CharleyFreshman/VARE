@@ -1,0 +1,19 @@
+{
+  "run_id": "task_040-20261209-001523-f17f",
+  "task_id": "task_040",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 3,
+  "tool_calls": 2,
+  "invalid_tool_calls": 0,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 5119,
+    "completion_tokens": 1155,
+    "total_tokens": 6274
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 22.123,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

@@ -63,3 +63,36 @@ def list_tasks(benchmark_dir: Path) -> list[str]:
     if not tasks_dir.is_dir():
         return []
     return sorted(p.name for p in tasks_dir.iterdir() if (p / "task.json").exists())
+
+
+def load_manifest(benchmark_dir: Path) -> list[dict]:
+    path = Path(benchmark_dir) / "manifest.json"
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise TaskError(f"manifest.json 解析失败: {path}: {exc}") from exc
+    return list(data.get("tasks", []))
+
+
+def select_tasks(
+    benchmark_dir: Path,
+    levels: set[str] | None = None,
+    smoke: bool = False,
+) -> list[str]:
+    """按 manifest 的 level / smoke 标记选任务；无筛选条件时返回全部。"""
+    benchmark_dir = Path(benchmark_dir)
+    if levels is None and not smoke:
+        return list_tasks(benchmark_dir)
+    entries = load_manifest(benchmark_dir)
+    if not entries:
+        raise TaskError("缺少 manifest.json，无法按 level/smoke 筛选")
+    picked = [
+        e["id"]
+        for e in entries
+        if (levels is None or e.get("level") in levels) and (not smoke or e.get("smoke"))
+    ]
+    if not picked:
+        raise TaskError(f"筛选后没有任务: levels={sorted(levels) if levels else None} smoke={smoke}")
+    return picked

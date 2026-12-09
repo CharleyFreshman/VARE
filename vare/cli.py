@@ -10,7 +10,7 @@ import time
 from vare.agent.loop import AgentLoop, load_mock_script
 from vare.agent.model import ModelClient
 from vare.agent.tools import Workspace
-from vare.config import Config, ConfigError
+from vare.config import STRATEGIES, Config, ConfigError
 from vare.evaluation.metrics import TaskOutcome, write_report
 from vare.runner.harness import run_suite, run_task
 from vare.runner.task import Task, TaskError
@@ -38,11 +38,32 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--path", default=".", help="工作区路径，配合 --goal 使用")
     run.add_argument("--mock", default=None, help="JSON 脚本路径，用 MockModel 离线运行")
     run.add_argument("--keep", action="store_true", help="保留隔离工作区用于排查")
+    run.add_argument(
+        "--strategy",
+        default=None,
+        choices=STRATEGIES,
+        help="执行策略，默认取配置 runner.strategy",
+    )
+    run.add_argument("--rounds", type=int, default=None, help="多轮策略的最大轮数")
 
     evaluate = sub.add_parser("evaluate", help="运行任务集并汇总指标")
     evaluate.add_argument("--suite", default="w1", help="任务集名称，默认 w1")
     evaluate.add_argument("--tasks", default=None, help="逗号分隔的任务 ID 子集")
+    evaluate.add_argument(
+        "--levels",
+        default="L2,L3,L4",
+        help="按分级过滤，逗号分隔；all 表示全部（默认 L2,L3,L4，跳过已全过的 L1）",
+    )
+    evaluate.add_argument("--smoke", action="store_true", help="只跑 manifest 中标记 smoke 的冒烟题")
     evaluate.add_argument("--keep", action="store_true", help="保留隔离工作区用于排查")
+    evaluate.add_argument(
+        "--strategy",
+        default=None,
+        choices=STRATEGIES,
+        help="direct/retry/verifier/recovery，默认取配置",
+    )
+    evaluate.add_argument("--repeat", type=int, default=None, help="每个任务重复次数，报告给中位数与波动")
+    evaluate.add_argument("--rounds", type=int, default=None, help="多轮策略的最大轮数")
     return parser
 
 
@@ -72,6 +93,7 @@ def _build_model(cfg: Config, mock_path: str | None):
 def _print_outcome(outcome: TaskOutcome) -> None:
     print(f"task          {outcome.task_id}")
     print(f"run_id        {outcome.run_id}")
+    print(f"strategy      {outcome.strategy}（{outcome.rounds} 轮{'，已回滚' if outcome.rolled_back else ''}）")
     print(f"success       {'是' if outcome.success else '否'}")
     print(f"public/hidden {outcome.public_ok} / {outcome.hidden_ok}")
     print(f"stop_reason   {outcome.stop_reason}")
@@ -98,7 +120,14 @@ def cmd_run(cfg: Config, args: argparse.Namespace) -> int:
         except (OSError, ValueError, ConfigError) as exc:
             print(f"[run] 模型初始化失败: {exc}", file=sys.stderr)
             return EXIT_ERROR
-        outcome = run_task(cfg, task, model=model, keep=args.keep)
+        outcome = run_task(
+            cfg,
+            task,
+            model=model,
+            keep=args.keep,
+            strategy=args.strategy or cfg.runner.strategy,
+            max_rounds=args.rounds or cfg.runner.max_rounds,
+        )
         _print_outcome(outcome)
         return EXIT_OK if outcome.success else EXIT_ERROR
 
@@ -135,30 +164,70 @@ def _print_row(o: TaskOutcome) -> None:
         f"{o.task_id:<10} {'Y' if o.success else 'N':<4} {'Y' if o.public_ok else 'N':<4} "
         f"{'Y' if o.hidden_ok else 'N':<4} {o.steps:>5} "
         f"{o.tool_calls:>3}({o.invalid_tool_calls}) {o.total_tokens:>8} {o.cost_usd:>9.6f}  "
-        f"{o.wall_clock_s:>7.1f}s  {o.stop_reason}",
+        f"{o.wall_clock_s:>7.1f}s  {o.rounds}r{'+rollback' if o.rolled_back else ''}  {o.stop_reason}",
         flush=True,
     )
 
 
 def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
     task_ids = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
+    levels: set[str] | None = None
+    strategy = args.strategy or cfg.runner.strategy
+    repeat = max(1, args.repeat or cfg.runner.repeat)
+    max_rounds = max(1, args.rounds or cfg.runner.max_rounds)
+    suffix = f"-{strategy}" + (f"-x{repeat}" if repeat > 1 else "")
+    if not task_ids:
+        raw = (args.levels or "").strip()
+        levels = None if raw.lower() == "all" else {x.strip().upper() for x in raw.split(",") if x.strip()}
+        bad = sorted(levels - {"L1", "L2", "L3", "L4"}) if levels else []
+        if bad:
+            print(f"[evaluate] 非法分级: {', '.join(bad)}（可选 L1/L2/L3/L4/all）", file=sys.stderr)
+            return EXIT_ERROR
+        if args.smoke:
+            levels = None
+        suffix += "-smoke" if args.smoke else ("-" + "+".join(sorted(levels)) if levels else "")
+        print(
+            f"filter        levels={','.join(sorted(levels)) if levels else 'all'} smoke={args.smoke}",
+            flush=True,
+        )
+    print(f"strategy      {strategy}  轮数上限={max_rounds}  重复={repeat}", flush=True)
     print(
         f"{'task':<10} {'ok':<4} {'pub':<4} {'hid':<4} {'steps':>5} {'tools':>6} "
-        f"{'tokens':>8} {'cost$':>9}  {'wall':>8}  stop",
+        f"{'tokens':>8} {'cost$':>9}  {'wall':>8}  round  stop",
         flush=True,
     )
     try:
-        report = run_suite(cfg, suite=args.suite, task_ids=task_ids, keep=args.keep, on_result=_print_row)
+        report = run_suite(
+            cfg,
+            suite=args.suite,
+            task_ids=task_ids,
+            keep=args.keep,
+            on_result=_print_row,
+            levels=levels,
+            smoke=args.smoke,
+            strategy=strategy,
+            repeat=repeat,
+            max_rounds=max_rounds,
+        )
     except (TaskError, ConfigError) as exc:
         print(f"[evaluate] {exc}", file=sys.stderr)
         return EXIT_ERROR
 
     print("\n指标")
     for key, value in report.metrics.items():
-        print(f"{key:<22} {value}")
+        print(f"{key:<28} {value}")
+    if repeat > 1:
+        print("\n每任务中位数")
+        print(f"{'task':<10} {'runs':>4} {'ok':>3} {'rate':>6} {'wall_med':>9} {'wall_std':>8} {'tok_med':>9} {'rounds':>6}")
+        for item in report.per_task:
+            print(
+                f"{item.task_id:<10} {item.runs:>4} {item.success_count:>3} {item.success_rate:>6.2f} "
+                f"{item.wall_clock_median_s:>8.1f}s {item.wall_clock_std_s:>7.1f}s "
+                f"{item.tokens_median:>9.0f} {item.rounds_median:>6.1f}"
+            )
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    path = cfg.resolve(cfg.runner.experiments_dir) / f"{stamp}-{args.suite}" / "report.json"
+    path = cfg.resolve(cfg.runner.experiments_dir) / f"{stamp}-{args.suite}{suffix}" / "report.json"
     write_report(report, path)
     print(f"\n报告 {path}")
     return EXIT_OK

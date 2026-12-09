@@ -8,7 +8,7 @@
     "bugfix",
     "verification"
   ],
-  "description": "非整除分块必须正确计算余数造成的偏移。 仅修改task_impl.py；保留现有函数签名。",
+  "description": "实现 split(total, parts, index) 和 blocks(height, width, proc_rows, proc_cols)。split 把 total 切成 parts 份，返回 (length, offset)：base, extra = divmod(total, parts)，前 extra 份长度为 base+1，offset 必须累加前面所有分块的实际长度，即 offset = index*base + min(index, extra)，index 取 [0, parts)。blocks 返回按 row-major（rank = r*proc_cols + c）排列的 (row_offset, col_offset, rows, cols) 列表，行、列两侧都要用 split 的非整除偏移，保证所有分块互不重叠并恰好覆盖 height x width 整个区域。边界：total 小于 parts 时末尾若干块长度为 0 且 offset 相同；height 或 width 为 0 时全部为 0。异常：parts < 1、index 不在 [0, parts) 内抛 ValueError。仅修改task_impl.py；保留现有函数签名。",
   "provenance": {
     "archive": "DSA5208_Project3_final.zip",
     "archive_sha256": "d97ac8eb7069a0b9988f3e8ec4ab9a0a4421c1db7e0d61b69ac48f2c7ff7616b",

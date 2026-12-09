@@ -1,0 +1,54 @@
+{
+  "run_id": "task_044-20261209-001809-12da",
+  "task_id": "task_044",
+  "goal": "clean_rows(rows) 输入字典列表，返回二元组 (cleaned, qa)：cleaned 是按输入顺序保留的有效行浅拷贝列表（修改返回的 dict 不影响入参），qa 是 {'invalid': 丢弃的非法行数, 'duplicate': 被去重掉的行数}。必填字段 station_id、timestamp、rain：station_id 为假值（None、''、0）视为无效；timestamp 为 None 视为无效；rain 不是 int/float 或 rain<0 视为无效。去重键必须是 (station_id, timestamp) 二元组，而不是只有 timestamp：同一站点同一时间戳只保留首次出现的有效行，其余计入 duplicate；不同站点即使 timestamp 相同也都是不同记录，必须全部保留。非法行只计入 invalid，不再计入 duplicate，也不参与去重。空输入返回 ([], {'invalid': 0, 'duplicate': 0})。仅修改 task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

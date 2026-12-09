@@ -1,0 +1,19 @@
+{
+  "run_id": "task_053-20261209-002251-57f7",
+  "task_id": "task_053",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 14,
+  "tool_calls": 13,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the implementation in `task_impl.py`:\n\n- **Duplicate rejection**: Checks if `dest` exists before any writes and raises `FileExistsError`\n- **Atomic failure handling**: Writes are done inside a `try` block; on `RuntimeError` (at `after_stats` or `after_summary`), `shutil.rmtree` cleans up the partially-created directory, leaving no artifacts\n- **Deterministic writes**: `stats.csv` is written first (with header + rows), then `summary.json`, then `manifest.json` with `status=complete`\n- **On success**: returns the `dest` path; on failure: directory is fully removed and preexisting completed runs are preserved",
+  "usage": {
+    "prompt_tokens": 60801,
+    "completion_tokens": 3717,
+    "total_tokens": 64518
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 64.468,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

@@ -4,7 +4,9 @@ BASE=dict(W='10',H='10',steps='5',hardware='a',kernel_seconds='10',
           mode='serial',ranks='1',threads='1',decomp='1d',comm='blocking')
 
 def mpi(**kw):
-    return dict(BASE,mode='mpi',kernel_seconds='5',ranks='2',**kw)
+    row=dict(BASE,mode='mpi',kernel_seconds='5',ranks='2')
+    row.update(kw)
+    return row
 
 def test_comm_separated():
     d=speedups([dict(BASE),mpi(),mpi(comm='overlap',kernel_seconds='2')])

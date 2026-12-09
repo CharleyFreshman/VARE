@@ -8,7 +8,7 @@
     "bugfix",
     "verification"
   ],
-  "description": "任意阈值概率曲线必须满足单调性并保持合法输入。 仅修改task_impl.py；保留现有函数签名。",
+  "description": "实现 monotone_curve(thresholds, probabilities)：两个等长列表，返回按阈值升序排列的 [(threshold, prob), ...] 列表。prob 表示 P(R > threshold)，必须随阈值增大而单调不增，输入任意顺序都先按阈值排序再处理。校正方式是保守的向后累计最大值：对每一项 i，ps[i] = max(prob_j for j >= i)，即从尾部向前取累计最大值，首项同样必须参与校正（首项自身小于后项时也要被抬高）。边界：空输入返回 []；单元素原样返回；阈值允许为 0；概率允许取 0 或 1。异常：两列表长度不等、任一阈值小于 0、任一概率超出 [0,1]、排序后出现重复阈值，均抛 ValueError。仅修改task_impl.py；保留现有函数签名。",
   "provenance": {
     "archive": "DSA5208 Project2 final.zip",
     "archive_sha256": "9603f11c50ff6393e81eb836d28c324181c091b2709192fa2467074bdeb7e023",

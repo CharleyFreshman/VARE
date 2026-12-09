@@ -1,0 +1,16 @@
+{
+  "id": "task_051",
+  "title": "Strict directed-edge parser",
+  "description": "Implement parse_lines(lines) -> (edges, metrics). Each valid line contains exactly two ASCII decimal user IDs separated by whitespace. Preserve leading zeros. edges is a list of (src,dst) tuples including duplicates. metrics has total_lines, valid_lines, invalid_lines. Empty and malformed lines are invalid. No third-party dependencies.",
+  "difficulty": "medium",
+  "tags": [
+    "parsing",
+    "data-quality"
+  ],
+  "source": {
+    "repo": "https://github.com/CharleyFreshman/CS5224_Twitter",
+    "commit": "d25be18f00e9bd28e92fe69767d0ae1e5e57acea"
+  },
+  "environment": "local",
+  "type": "source-inspired independent implementation"
+}

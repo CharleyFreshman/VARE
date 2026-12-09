@@ -1,0 +1,54 @@
+{
+  "run_id": "task_043-20261209-001740-f65b",
+  "task_id": "task_043",
+  "goal": "future_rain(rows, steps=6) 输入元组列表，每个元素为 (station_id, aware_utc_datetime, rain_mm)，同一 (station_id, 时间戳) 重复出现时后出现的读数覆盖先出现的。返回列表，元素为三元组 (station_id, local_hour, total)：local_hour 是当前时刻 t 转成 UTC+8 后的小时数（0-23）；total 是 t 之后 steps 个连续 5 分钟读数（即 t+5min、t+10min…t+steps*5min）的降雨量之和。窗口必须完全位于 t 之后，禁止使用 t 当刻的读数：对 7 个连续 5 分钟读数 [0,1,2,3,4,5,6]（分钟 0 到 30），只有 t=分钟0 这一个时刻满足条件，结果为 [(station, 8, 21.0)]。任一窗口分钟缺失时该起始时刻不产生标签；读数不足时返回 []。多个站点、多个起始时刻的结果按 (station_id, local_hour, total) 升序排序，输入顺序不影响输出。空输入返回 []。仅修改 task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

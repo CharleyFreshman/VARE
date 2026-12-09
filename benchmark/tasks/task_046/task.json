@@ -8,7 +8,7 @@
     "bugfix",
     "verification"
   ],
-  "description": "训练样本的未来标签窗口不得跨越测试起点。 仅修改task_impl.py；保留现有函数签名。",
+  "description": "实现 purged_split(times, cutoff, horizon_minutes=30)：times 是 datetime 列表，返回 (train_indices, test_indices) 两个下标列表。训练集只收录满足 t + timedelta(minutes=horizon_minutes) < cutoff 的样本，即标签窗口必须严格早于 cutoff，恰好等于 cutoff 也算泄漏要剔除；测试集收录所有 t >= cutoff 的样本。两个列表都按下标升序、互不相交，位于二者之间被 purge 的样本两边都不出现。边界：历史不足时 train 为空列表；所有样本都早于 cutoff 时 test 为空列表；horizon_minutes 可以为 0，此时等价于按 cutoff 硬切。无异常分支。仅修改task_impl.py；保留现有函数签名。",
   "provenance": {
     "archive": "DSA5208 Project2 final.zip",
     "archive_sha256": "9603f11c50ff6393e81eb836d28c324181c091b2709192fa2467074bdeb7e023",

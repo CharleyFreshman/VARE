@@ -12,6 +12,19 @@ from vare.agent.schemas import Message, ModelResponse, ToolCall, Usage
 from vare.config import Config
 
 RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504}
+MAX_BACKOFF_S = 60.0
+RATE_LIMIT_BASE_S = 4.0
+
+
+def _rate_limit_delay(resp: httpx.Response, attempt: int) -> float:
+    """429 优先按 Retry-After 等待，没给就指数退避，上限 60s。"""
+    raw = resp.headers.get("retry-after", "").strip()
+    if raw:
+        try:
+            return min(MAX_BACKOFF_S, max(1.0, float(raw)))
+        except ValueError:
+            pass
+    return min(MAX_BACKOFF_S, RATE_LIMIT_BASE_S * (2**attempt))
 
 
 class ModelError(RuntimeError):
@@ -125,6 +138,7 @@ class ModelClient:
     def _post_with_retry(self, payload: dict[str, Any], max_retries: int) -> dict[str, Any]:
         last_error = ""
         for attempt in range(max_retries + 1):
+            delay = self._backoff_s * (2**attempt)
             try:
                 resp = self._http.post(self._url, json=payload)
             except httpx.TimeoutException as exc:
@@ -134,6 +148,8 @@ class ModelClient:
             else:
                 if resp.status_code in RETRY_STATUS:
                     last_error = f"HTTP {resp.status_code}: {resp.text[:500]}"
+                    if resp.status_code == 429:
+                        delay = max(delay, _rate_limit_delay(resp, attempt))
                 elif resp.status_code >= 400:
                     raise ModelError(f"HTTP {resp.status_code}: {resp.text[:500]}")
                 else:
@@ -142,7 +158,7 @@ class ModelClient:
                     except ValueError as exc:
                         raise ModelError(f"响应不是合法 JSON: {resp.text[:500]}") from exc
             if attempt < max_retries:
-                time.sleep(self._backoff_s * (2**attempt))
+                time.sleep(delay)
         raise ModelError(f"模型调用失败（已重试 {max_retries} 次）: {last_error}")
 
     def _parse(self, data: dict[str, Any], latency_s: float) -> ModelResponse:

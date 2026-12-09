@@ -90,6 +90,35 @@ def test_gives_up_after_retries():
     assert calls["n"] == 2
 
 
+def test_429_honors_retry_after(monkeypatch):
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(429, headers={"retry-after": "2"}, text="slow down")
+        return httpx.Response(200, json=TOOL_PAYLOAD)
+
+    sleeps: list[float] = []
+    monkeypatch.setattr("vare.agent.model.time.sleep", sleeps.append)
+    client = make_client(handler, backoff_s=0)
+    resp = client.chat([Message(role="user", content="hi")], max_retries=1)
+    assert resp.message.role == "assistant"
+    assert calls["n"] == 2 and sleeps == [2.0]
+
+
+def test_429_without_retry_after_backs_off(monkeypatch):
+    def handler(request):
+        return httpx.Response(429, text="slow down")
+
+    sleeps: list[float] = []
+    monkeypatch.setattr("vare.agent.model.time.sleep", sleeps.append)
+    client = make_client(handler, backoff_s=0)
+    with pytest.raises(ModelError, match="429"):
+        client.chat([Message(role="user", content="hi")], max_retries=1)
+    assert sleeps == [4.0]
+
+
 def test_client_error_not_retried():
     calls = {"n": 0}
 

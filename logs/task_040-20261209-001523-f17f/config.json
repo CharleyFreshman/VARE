@@ -1,0 +1,54 @@
+{
+  "run_id": "task_040-20261209-001523-f17f",
+  "task_id": "task_040",
+  "goal": "run_fault(ctx, scenario) 接收上下文对象 ctx（提供 inject(scenario)、verify()、recover() 三个方法），返回 bool：只有当 verify() 返回真值且 recover() 返回真值时才是 True，两者任一失败都必须返回 False。inject 与 verify 抛出的任何异常都应被吞掉并视为验证失败；无论前面是否发生异常，recover() 都必须在 finally 中恰好调用一次（inject 抛异常时不调用 verify，但仍要调用 recover，调用顺序为 inject→verify→recover 或 inject→recover）。recover() 返回假值或抛异常都视为恢复失败，此时即使 verify 成功也必须返回 False，且 recover 的异常不得向外传播。返回值要求是真正的 bool，truthy 的列表/字符串按真值处理。仅修改 task_impl.py；保留现有函数签名。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 2,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false
+    }
+  }
+}

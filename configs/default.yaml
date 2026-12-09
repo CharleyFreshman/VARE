@@ -37,3 +37,6 @@ runner:
   logs_dir: logs
   experiments_dir: experiments
   keep_workspaces: false
+  strategy: direct
+  max_rounds: 3
+  repeat: 1
