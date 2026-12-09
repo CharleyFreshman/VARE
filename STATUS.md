@@ -1,104 +1,81 @@
 # STATUS
 
-**当前阶段**：四策略对照（direct / retry / verifier / recovery）+ 重复评测落地，w3 55 题基线跑齐，待集群跑矩阵
+**当前阶段**：四策略矩阵在 Vanda 集群运行中（377 次），等待 verifier / recovery 结果
 **最近更新**：2026-12-09
+**计划**：[PLAN.md](PLAN.md)（W2，做完即删）　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
 
-## 四组策略与 Recovery
+## 能力落地（全部已实现并测试通过）
 
-`vare/runner/strategy.py` 新增策略层，`run_task` / `run_suite` / CLI 全部打通：
+- **策略层** `vare/runner/strategy.py`：`--strategy direct/retry/verifier/recovery`，同一套 harness、同一预算
+  - `retry`：失败重置到 git 基线重跑，最多 `max_rounds` 轮，不给反馈
+  - `verifier`：每轮跑公开测试，失败摘要回灌同工作区续修
+  - `recovery`：verifier + 最佳快照跟踪；公开通过数下降判退化，`git rollback` 回最佳快照并重诊断
+- **沙箱**：`Sandbox.commit()` / `rollback()`（git 快照锚点），diff 以 baseline 为基准
+- **重复评测**：`--repeat N`，`report.json` 的 `per_task` 输出中位数与标准差（成功率、墙钟、Token、轮数），实验目录名带策略与重复数
+- **集群矩阵**：`scripts/run_matrix.py`（默认只估算，`--execute` 才跑），结果落 `experiments/<时间戳>-matrix/<strategy>/`
+- **模型适配器**：429 按 `Retry-After` 感知退避（上限 60s），`max_retries` 提到 5
 
-| 策略 | 行为 |
-| --- | --- |
-| `direct` | 单轮 |
-| `retry` | 失败重置到 git 基线重跑，最多 `max_rounds` 轮，不给反馈 |
-| `verifier` | 每轮跑公开测试，失败摘要回灌同工作区续修 |
-| `recovery` | verifier + 最佳快照；公开通过数下降判退化，`git rollback` 回最佳快照并重诊断 |
+## 实测结果汇总（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度，$0）
 
-`Sandbox` 增加 `commit()` / `rollback()`，`TaskOutcome` 记录 `strategy / rounds / rolled_back`。`--repeat N` 让每任务跑 N 次，`report.json` 的 `per_task` 输出中位数与标准差（成功率、墙钟、Token、轮数），`experiments/` 目录名带策略与重复数。
+| 数据集 | 口径 | 成功率 | 位置 |
+| --- | --- | --- | --- |
+| W1 10 题 | 各 1 次 | 10/10 = 1.00（触顶） | `experiments/20261208-195845-w1/` |
+| W2 新 18 题 | 各 1 次 | 14/18 = 0.778 | `experiments/20261208-205308/205911/210711-w2/` |
+| W3 `029`–`038` | 各 1 次 | 4/10 = 0.40 | `experiments/20261208-230350-w3/` |
+| W3 `039`–`055`（DSA/Twitter） | 各 1 次 | 2/17 = 0.118 | `experiments/20261209-002513-w3/` |
+| **L2–L4 矩阵（Vanda）** | 4 策略 × 3 次 | direct 4/31 = 0.13、retry 中途 7/18 = 0.39，verifier/recovery 排队 | `vanda:~/vare/experiments/*-matrix/` |
 
-`scripts/run_matrix.py` 一键矩阵：默认只估算，`--execute` 才真正跑。
+分层口径：L1（24 题实测全对）恒过、零信息，`evaluate` 默认跳过；L2 4 题、L3 15 题、L4 12 题为正式对照集。L1 中 5 题标 `smoke` 验 harness 本身（集群冒烟 5/5）。
 
-## w3 全量基线（每任务 1 次，direct）
+**中期信号**：retry 0.39 vs direct 0.13 —— 纯重采样约 3 倍收益；direct 0.13 扣除 3 次 429 基础设施故障后 ≈0.14，与本地全量基线 0.167 一致，说明 L3/L4 对 30B 模型确实难，非环境问题。
 
-| 子集 | 结果 | 均值 |
-| --- | --- | --- |
-| `task_029`–`038`（10 题） | 4/10 = 0.40 | 48.7s |
-| `task_039`–`055`（17 题，DSA/Twitter 子集） | 2/17 = 0.118 | 27.0s，13.9k Token |
+## 阶段A：失败轨迹诊断（RQ1，2026-12-09）
 
-DSA 子集报告在 `experiments/20261209-002513-w3/report.json`：2 通过（`task_042`、`task_048`），另有 `task_053`、`task_054` 公开通过但隐藏未过，其余 13 题公开即失败。整体成功率 0.167（6/36），落在 0.2–0.7 目标下沿之外，说明 L3/L4 对当前 30B 模型偏难。
+10 道失败题逐条分析（RAG/NLP/MNIST 6 题 + DSA5208 4 题），画像脚本 `.tmp/diag_traces.py`：
 
-### `task_029`–`038` 批次
+| 失败模式 | 题目 | 数量 | 归因 |
+| --- | --- | --- | --- |
+| **空回复早停**：读完题返回空 content，旧 harness 误判 `completed` | 031/032/037/039/041/045 | 6/10 | 模型能力（回避型）+ harness 缺陷（已修） |
+| **测了不修完**：跑 1 次 run_tests 看到失败即结束 | 030/033 | 2/10 | 缺验证反馈循环，verifier 策略的目标场景 |
+| **修不闭环**：16 步、4 次无效调用、100k Token，最后测试仍挂 1 例 | 038 | 1/10 | 模型能力（多约束收敛差） |
+| **公开全过、隐藏挂**：3 次测试全绿，隐藏规格边界未覆盖 | 053 | 1/10 | 题目边界理解不足 |
 
-`evaluate --suite w3 --tasks task_029..task_038`（Nemotron 3.5 Lightning 30B A3B，免费额度，各 1 次）：L3 4/8、L4 0/2。
+**RQ1 初判**：主因是模型（6+1/10 不动手或修不完），harness 侧缺陷 1 个（空回复判完成）已修复——现在空回复会回灌"请给出结论或调用工具"并由 `max_steps` 兜底（`test_loop.py` 2 项新用例）。矩阵在集群按旧口径跑，四策略同口径配对仍公平；verifier 对"测了不修完"与空回复型失败理论上可救，是 RQ2 关键观察点。
 
-| 结果 | 任务 |
-| --- | --- |
-| 通过 | 029 BM25 文献排序、034 按原文分组拆分、035 概率融合、036 IDX 解析契约 |
-| 失败（公开+隐藏均未过） | 030 后端状态机 + 断点续跑、031 定位/标签解耦评测、032 RRF 混合检索、033 三条预处理统一、037 训练集隔离 PCA 特征、038 实验运行器账本 |
+## 集群执行记录
 
-`task_035` 首轮因 DNS `getaddrinfo failed` 终止（`model_error`，0 Token，基础设施故障），单题重跑通过，按"基础设施故障与模型能力失败分开统计"归类，不计入模型失败。数据在 `experiments/20261208-230350-w3/report.json` 与 `logs/task_029-*`…`task_038-*`；`task_035` 重跑轨迹在 `logs/task_035-20261208-230405-18fc/`。
-
-## W3 题集扩充结果
-
-新增 27 题：`task_029`–`task_038` 由 RAG 检索/判定链路、攻击文本预处理、MNIST 非神经网络实验脚本改造而来，去掉数据集与密钥；`task_039`–`task_050` 由外部 DSA5208 子集合并而来，保留 provenance 与"人工注入缺陷"声明，合并时统一目录结构，并把原本"初始公开测试就通过"的 10 题补到初始必失败、公开/隐藏用例各扩到 3+/5+、描述补全接口约束；`task_051`–`task_055` 由外部 Twitter/CS5224 子集合并而来，自带 mutation 校验。全部落成 `task.json + repo/ + hidden_tests/ + solution/`，逐题验证「初始公开测试失败 → 参考解公开+隐藏全通过」。
-
-分级把新旧任务放在同一把尺子上：`level` 字段写入 `benchmark/manifest.json`，L1 = 原 28 题中实测全对的 24 题，L2 = 隐藏测试未过的 `task_015/016/021/025`，L3 = 新增中等题 15 个，L4 = 新增较难题 12 个。`pytest tests/test_benchmark.py` 同时校验分级数量（24/4/15/12）。
-
-L1 实测恒过、对策略差异零信息，`evaluate` 默认只跑 `--levels L2,L3,L4`（31 题）；L1 中 5 道（`task_001/006/010/023/027`）标记 `smoke`，用 `--smoke` 单独跑，专门验证 harness 本身。
-
-## W2 第 1 步结果
-
-`w2` 套件扩到 **28 个任务**（W1 的 10 个 + 新增 18 个，`task_011`–`task_028`），难度 medium 8 / hard 10，全部通过"初始公开测试失败 → 参考解公开+隐藏全通过"校验。
-
-真实模型实测（Nemotron 3.5 Lightning 30B A3B，18 个新任务各 1 次）：**14 成功 / 4 失败 = 0.778**，失败为 `task_015` 缓存、`task_016` 模板默认值、`task_021` 链路、`task_025` 哈希连接，全部是"公开测试通过、隐藏测试未过"。数据在 `experiments/20261208-205308-w2/`、`20261208-205911-w2/`、`20261208-210711-w2/`。
-
-结论：成功率不再是 1.00，但仍在 0.2–0.7 目标区间之上。继续加任务已接近收益上限（同模型可稳定通过的通用编程题），进一步拉开差距应靠更长链路的任务与步数预算，而不是继续堆题。
-
-## W1 结论
-
-基线：`nvidia/nemotron-3.5-lightning-30b-a3b`（NIM 免费额度）× `w1` 10 任务 → **10/10 成功，无效工具调用 0/58，总 117126 Token，平均 6.6 步、24.5s，费用 $0**。
-
-报告与失败分析见 [REPORT-W1.md](REPORT-W1.md)，原始数据在 `experiments/20261208-195845-w1/report.json` 与 `logs/<run_id>/`。
-
-## 各日交付
-
-| Day | 交付 |
-| --- | --- |
-| 1 | 脚手架、统一配置、密钥分离、`doctor` |
-| 2 | OpenAI 兼容适配器（重试/超时/用量）、四工具与参数/边界校验 |
-| 3 | Agent Loop、四类终止、JSONL 轨迹、`run` |
-| 4 | git 隔离工作区、diff/reset、pytest 解析、隐藏测试隔离 |
-| 5 | 10 任务 benchmark + 参考解校验、指标汇总、`run --task` / `evaluate` |
-| 6 | 真实模型基线、4 处基础设施缺陷修复并重验、轨迹完整性核查 |
-| 7 | 清理、补齐测试（108 项全绿）、复现验证、README 与 W1 报告 |
+- Vanda：`~/vare/`（standalone Python 3.12 + 仓库 + `cluster.yaml` + `.env` 从 `~/rag/.env` 复制），PBS `vare_matrix.pbs` 按 STRATEGY 变量提 4 个作业，2 并发 + 依赖链防 429
+- Atlas：已验证联通（登录节点 Python 3.7、standalone 3.12 可装、计算节点可达 NIM），作大规模分片备选
+- 基础设施故障单独归类：首批 4 个并发作业因 429 作废（归档 `experiments/_failed_429/`），修复退避后重提
 
 ## 测试结果
 
 ```
-pytest  →  137 passed（含 38 任务初始失败/参考解通过的自动校验与分级数量校验）
+pytest  →  全绿（单元测试 + 55 任务初始失败/参考解通过校验 + 分级数量校验）
 ```
 
-## 关键缺陷记录
+## 关键缺陷记录（均已修复）
 
-1. `run_tests` 未指定目标 → pytest 逃逸到宿主 `pyproject.toml` 的 `testpaths`，单步 732s；已修为显式 `--rootdir` + `.` + 清 `PYTEST_ADDOPTS`
-2. Windows 只读 git 对象导致工作区清理失败；已修为 chmod 重试
-3. `__pycache__` 混入改动记录；已修为沙箱注入 `.gitignore`
-4. 模型超时×重试放大延迟；已修为 60s 超时、2 次重试、配置化 `model.max_retries`
+1. `run_tests` 未指定目标 → pytest 逃逸到宿主 `testpaths`（单步 732s）；修为显式 `--rootdir` + `.` + 清 `PYTEST_ADDOPTS`
+2. Windows 只读 git 对象导致清理失败；修为 chmod 重试
+3. `__pycache__` 混入改动记录；修为沙箱注入 `.gitignore`
+4. 模型超时×重试放大延迟；修为 60s 超时、配置化 `model.max_retries`
+5. 集群计算节点缺 git；PBS 里 `module load git/2.40.0`
+6. NIM 429 限流打崩并发作业；修为 Retry-After 感知退避 + 矩阵 2 并发
+7. **多轮策略预算不封顶**：每轮 `AgentLoop` 拿满额步数/Token/墙钟，retry/verifier/recovery 总预算 = 单轮 × N，与文档"额外消耗从总额度扣"不一致；修为 `Budget` 跨轮传递剩余预算、验证与回滚耗时入账、无进展提前终止、报告并列 ceiling 与实际消耗（`test_budget_caps_*` / `test_verification_time_counted` / `test_no_progress_early_stop`）
+8. **空回复误判完成**：模型返回空 content 且无 tool_calls 时直接 `completed`；修为回灌提示继续、`max_steps` 兜底（阶段 A 诊断发现）
 
 ## 已知局限与待办
 
 | 级别 | 项 | 说明 |
 | --- | --- | --- |
-| P0 | 隔离安全性不足 | 现为受限执行环境：git 副本 + 路径白名单 + 受限子进程，无内核级文件系统/网络/系统调用/CPU 内存隔离。Docker Desktop 已装（`C:\Users\SONG SIFAN\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe`），CLI 在 `...\DockerDesktop\resources\bin\docker.exe`，但守护进程未启动，容器后端尚未接入 |
-| P1 | 评测重复不足 | 已支持 `--repeat N` 与报告中位数/标准差；W1/W2/W3 现存基线仍是一任务一次，正式对照需重复 3 次 |
-| P1 | 文档不一致 | 已修：PLAN.md 与 STATUS.md 对齐，Day 4 标注为受限执行环境，plan-1.md 已并入 PLAN-W2.md |
-
-- **成功率分层**：L1 旧题仍全对；W2 新题 0.778；W3 `029`–`038` 为 0.40；W3 `039`–`055` 为 0.118
+| P0 | 隔离安全性不足 | 受限执行环境（git 副本 + 路径白名单 + 受限子进程），无内核级隔离；Docker 后端待接入 |
+| P1 | W1/W2/W3 存量基线均单次 | 正式对照以集群 `--repeat 3` 矩阵为准 |
+| P1 | 矩阵待完成 | verifier / recovery 作业排队中；完成后取回 report.json 出配对报告 |
 
 ## 下一步
 
-1. ~~扩充 Benchmark~~：55 任务就绪（L1 24 / L2 4 / L3 15 / L4 12）
-2. ~~四组对照与 Recovery 实现~~：`--strategy` 四值 + `Sandbox.commit/rollback` + 退化检测 + 错误重诊断已落地
-3. ~~统一评测器 + 重复~~：`--repeat`，`report.json` 带 `per_task` 中位数与波动
-4. 集群跑矩阵：`scripts/run_matrix.py --execute`（377 次运行，估算约 7.9h / 14M Token），本地只跑 mock 冒烟
-5. 失败案例库与配对实验报告，基础设施故障与模型能力失败分开统计
+1. 等待 Vanda 四策略矩阵完成，取回 `experiments/*-matrix/` 与 `summary.json`
+2. 配对分析：direct vs retry vs verifier vs recovery，成功率差值 + 三次重复波动，基础设施故障单独归类
+3. 失败案例库（L3/L4 公开即失败的题为主）
+4. 清理 `.tmp/` 与集群侧探针脚本，提交推送

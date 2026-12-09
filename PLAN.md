@@ -1,53 +1,61 @@
-# VARE W1 — 最小可验证 Coding Agent（已交付）
+# VARE W2 计划 — Verifier / Retry / Rollback / Recovery 配对实验
 
-目标：7 天内交付可运行、可复现、可评测的 Coding Agent，为后续 SFT/DPO/GRPO 提供统一执行环境与轨迹数据。
-原则：最小实现、测试驱动、控制成本；不引入 Agent 框架，不做模型训练。
+研究问题：在**相同计算预算**（模型、任务集、Token 上限、墙钟上限）下，Verifier 反馈与 Recovery 能否真正提升 Agent 的任务成功率？
 
-状态以 [STATUS.md](STATUS.md) 与 [REPORT-W1.md](REPORT-W1.md) 为准，本文件只记录计划与验收口径。W2 计划见 [PLAN-W2.md](PLAN-W2.md)。
+W1 基线 10/10 触顶、无区分度，补难度是前置条件。周计划只保留本文件，做完即删。
 
-## Day 进度
+## 四组策略
 
-| Day | 内容 | 验收 | 状态 |
-| --- | --- | --- | --- |
-| 1 | 仓库骨架、依赖、pytest、统一配置、STATUS 规范 | 环境一键安装，pytest 通过，配置与密钥分离 | 已完成 |
-| 2 | OpenAI 兼容适配器 + search/read/edit/run_tests 四工具 + 参数校验 + 单测 | 结构化工具调用可正确执行并返回结果 | 已完成 |
-| 3 | Agent Loop（Model→Tool→Observation）、多轮调用、四类终止、异常处理、轨迹保存 | 自主完成至少一个多步骤任务 | 已完成 |
-| 4 | 任务隔离工作区、环境重置、差异记录、**受限执行环境**、pytest 解析、隐藏测试隔离 | 可重复运行，不污染原始仓库，隐藏测试不可见 | 已完成（受限隔离，见下） |
-| 5 | 10 个任务 + Task/Trajectory Schema + JSONL 日志与汇总 | 任务可初始化/运行/验证/重置，统计自动生成 | 已完成 |
-| 6 | 固定配置跑基线，统计成功率、工具准确率、无效调用率、Token、延迟、成本 | 10 任务完整基线结果可复现 | 已完成 |
-| 7 | 清理、补齐测试、全新环境复现、README/报告、提交 | 他人可按 README 复现全部结果 | 已完成 |
+| 策略 | 定义 |
+| --- | --- |
+| Direct | W1 基线：一次执行到底，无额外反馈循环 |
+| Retry | 失败后整体重跑（重置到 git 基线），不区分失败原因 |
+| Verifier | 公开测试结果驱动 Retry，失败摘要回灌给模型 |
+| Verifier + Recovery | Verifier + 测试退化检测、git rollback 到最佳基线、失败重诊断 |
 
-## 任务清单（对应 PLAN.txt W1-01..09）
+预算口径：同一模型、同一任务集、同一 `max_steps` / `token_budget` / `wall_clock_s`；多轮策略的额外消耗从总额度里扣，不做总量放宽。**已实现**：`Budget` 跨轮传递剩余步数/Token/墙钟/费用，验证与回滚耗时计入墙钟，报告并列给 ceiling（预算上限）与实际消耗，连续两轮结果相同判无进展提前终止。集群矩阵按旧口径（每轮独立满预算）跑，完成后用新口径在 8–10 题上小规模复核（见下表阶段 B）。
 
-- [x] W1-01 检查现有仓库，列出可复用模块
-- [x] W1-02 目录、配置、依赖与测试框架
-- [x] W1-03 LLM 调用适配器（OpenAI 兼容）
-- [x] W1-04 search/read/edit/execute 工具与参数校验
-- [x] W1-05 Agent Loop 及步数/超时/预算限制
-- [x] W1-06 隔离工作区、Git 重置、pytest 执行
-- [x] W1-07 JSONL 轨迹与 Token/时间/成本统计
-- [x] W1-08 10 个带独立验收测试的 Python 任务
-- [x] W1-09 端到端基线，保存成功与失败轨迹
+## 执行顺序
 
-## Day 4 隔离能力的准确定位
+| 步骤 | 状态 |
+| --- | --- |
+| 1. 扩充 Benchmark：W2 新增 18 题（实测 0.778），W3 新增 27 题（DSA/Twitter 子集），55 题按实测分级 L1 24 / L2 4 / L3 15 / L4 12 | 已完成 |
+| 2. 四组对照实现：`--strategy direct/retry/verifier/recovery`，同模型同预算 | 已完成 |
+| 3. Recovery 组件：`Sandbox.commit/rollback`、公开通过数退化检测、失败摘要回灌重诊断 | 已完成 |
+| 4. 统一评测器：`--repeat N`，`report.json` 带 `per_task` 中位数与标准差 | 已完成 |
+| 5. 集群矩阵：Vanda 377 次运行（L1 冒烟 5 题 ×1 + L2–L4 31 题 × 4 策略 × 3 次），`scripts/run_matrix.py --execute`，估算 ≈7.9h / 14.2M Token | 进行中 |
+| 6. 失败库与配对实验报告：基础设施故障与模型能力失败分开统计 | 待矩阵完成 |
 
-当前是**受限执行环境，不是安全沙箱**：
+## 分阶段诊断与上限探测（RQ1–RQ3）
 
-- 有效防护：任务仓库复制到独立目录、独立 git 基线（可 diff / reset）、工具路径锁定在副本内、`denied_globs` 禁读、隐藏测试在工作区外执行、子进程超时与输出截断。
-- **没有**：内核级文件系统隔离、网络隔离、系统调用过滤、CPU/内存限额。
-- 适用边界：仅在运行**自有受控任务代码**时够用。执行不可信代码前必须补容器或等效的权限隔离（P0，见 W2 计划）。
+| 阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| A. 失败轨迹诊断 | RAG/NLP/MNIST 6 道失败题（030/031/032/033/037/038）+ DSA5208 4 道（039/041/045/053）逐条分析 | 已完成，归因见 STATUS |
+| B. 小规模四策略对照 | 已被全量矩阵覆盖（31 题 × 4 策略 × 3 次 ⊇ 8–10 题 × 4 × 3），等矩阵结果直接配对分析 RQ2 | 随步骤 5 |
+| C. 强模型上限探测 | 精选 8–10 道失败题（与小模型小规模同题目）跑更强 Coding 模型（nvidia/nemotron-3-ultra-550b-a55b）：强模型也失败→查题目/工具/测试；强模型成功→证据指向模型能力。不跑全 55 题 | 待人工确认模型与 key（付费须批准） |
+| D. 完整仓库任务 | 固定 RAG 项目历史版本造 task_056，测文件导航、跨模块理解、测试反馈；成功后扩展 NLP / DSA5208 仓库任务 | 待启动 |
+| E. RQ3 上下文成本 | 第 7 周 Context Engineering：Naive/BM25/Agentic/Repository-aware 检索消融 | 按周计划 |
 
-## 环境事实
+研究问题：RQ1 失败来自模型还是 Agent 系统；RQ2 Verifier/Recovery 提升多少成功率；RQ3 RAG 能否降低上下文成本。
 
-- Python 3.13.12（`D:\ANACONDA\python.exe`），Git 2.50.1，pydantic 2.12.4、httpx 0.28.1、pytest 9.1.1、PyYAML 已就绪
-- **Docker CLI 目前不在 PATH**（`docker --version` 报找不到命令）；若需容器隔离，先确认安装位置并加入 PATH
-- `RAG_NLP/` 存在，RAG 检索器留到 W7 复用，W1 不引入
+## 已知问题处置
 
-## 统一命令
+| 级别 | 问题 | 处置 |
+| --- | --- | --- |
+| P0 | 隔离安全性不足：git 副本 + 路径白名单 + 受限子进程，无内核级隔离 | 可插拔沙箱后端（`local` 现状 / `docker`：只读挂载、禁网、限额）。默认 `local` 跑自有任务，不可信代码强制 `docker`。Docker Desktop 已装未接入 |
+| P1 | 评测只跑一轮、NIM 延迟抖动 | `--repeat 3` + 中位数/标准差；集群矩阵按 2 并发提交避免 NIM 免费档 429（模型适配器已加 Retry-After 感知退避） |
+| P1 | 集群计算节点缺 git | PBS 脚本 `module load git/2.40.0` |
 
-```
-python -m vare doctor                              # 检查配置与密钥状态
-python -m vare -c configs/nim.yaml run --task task_001
-python -m vare -c configs/nim.yaml evaluate --suite w1
-pytest
-```
+## 验收标准
+
+- 新增任务全部具备"初始失败 → 参考解通过"自动校验（pytest 全绿）
+- 整体成功率显著低于 1.00（已达成：L2 0.25、L3/L4 贴地；0.2–0.7 区间复核结论须在报告如实标注，不得以调低预算粉饰）
+- 四组对照同一预算下一键复跑：`python -m vare evaluate --suite w3 --strategy <name> --repeat 3`
+- 报告给出三次重复的波动范围（中位数 + 标准差），结论可由 `logs/` + `experiments/` 复算
+- 基础设施故障（超时、429、DNS、pytest 逃逸）单独归类，不与模型能力失败混算
+
+## 算力与成本
+
+NIM 免费额度实测（每任务 1 次，direct）：L1 均值 24.5s / 1.2 万 Token，W2 新题约 33s，W3 `029`–`038` 均值 48.7s，W3 `039`–`055` 均值 27.0s / 1.4 万 Token，全量加权约 33s / 2 万 Token。
+
+矩阵 377 次运行，多轮策略按 2.2 倍轮数/验证开销折算 ≈7.9h / 14.2M Token（`python scripts/run_matrix.py` 可复算）。繁重长时任务走集群：Vanda（key 在 `~/rag/.env`、standalone Python 3.12、8 核/作业、credits 余量充足）为主，Atlas serial（1 核免费、单用户 40 作业）做大规模分片备选；本地只做 mock 冒烟与单题抽查。

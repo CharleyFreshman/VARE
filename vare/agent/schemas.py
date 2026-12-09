@@ -36,6 +36,7 @@ class ModelResponse(BaseModel):
     usage: Usage = Field(default_factory=Usage)
     latency_s: float = 0.0
     model: str = ""
+    response_id: str = ""
 
 
 def as_tool_message(call_id: str, name: str, content: str) -> Message:

@@ -16,6 +16,9 @@ class TaskOutcome(BaseModel):
     strategy: str = "direct"
     rounds: int = 1
     rolled_back: bool = False
+    budget_steps_ceiling: int = 0
+    budget_tokens_ceiling: int = 0
+    budget_wall_clock_s_ceiling: float = 0.0
     success: bool = False
     public_ok: bool = False
     hidden_ok: bool = False
@@ -100,6 +103,9 @@ def summarize(outcomes: Iterable[TaskOutcome]) -> dict[str, float]:
         "total_cost_usd": round(cost, 6),
         "avg_cost_usd": _safe_div(cost, total),
         "avg_wall_clock_s": _safe_div(sum(o.wall_clock_s for o in items), total),
+        "total_wall_clock_s": round(sum(o.wall_clock_s for o in items), 1),
+        "budget_tokens_ceiling": sum(o.budget_tokens_ceiling for o in items),
+        "budget_wall_clock_s_ceiling": round(sum(o.budget_wall_clock_s_ceiling for o in items), 1),
         "success_per_1m_tokens": _safe_div(success, tokens / 1_000_000),
         "success_per_usd": _safe_div(success, cost),
     }

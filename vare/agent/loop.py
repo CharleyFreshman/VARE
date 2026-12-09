@@ -27,6 +27,15 @@ DEFAULT_SYSTEM_PROMPT = (
 )
 
 
+class Budget(BaseModel):
+    """跨轮共享的剩余预算：多轮策略每轮开始前由策略层扣减已消耗。"""
+
+    steps_left: int = Field(default=10**9, ge=0)
+    tokens_left: int = Field(default=10**9, ge=0)
+    wall_s_left: float = Field(default=10**9, ge=0)
+    cost_left: float = Field(default=10**9, ge=0)
+
+
 class AgentResult(BaseModel):
     run_id: str
     task_id: str | None = None
@@ -60,7 +69,11 @@ class AgentLoop:
         self.tools = tool_definitions()
 
     def run(
-        self, goal: str, task_id: str | None = None, run_id: str | None = None
+        self,
+        goal: str,
+        task_id: str | None = None,
+        run_id: str | None = None,
+        budget: Budget | None = None,
     ) -> AgentResult:
         run_id = run_id or f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         tracer = Trajectory(self.log_dir / run_id / "trajectory.jsonl", run_id)
@@ -94,14 +107,23 @@ class AgentLoop:
         started = time.monotonic()
 
         try:
-            for step in range(1, self.cfg.agent.max_steps + 1):
-                if time.monotonic() - started > self.cfg.agent.wall_clock_s:
+            steps_cap = self.cfg.agent.max_steps
+            token_cap = self.cfg.agent.token_budget
+            wall_cap = self.cfg.agent.wall_clock_s
+            cost_cap = self.cfg.agent.cost_budget_usd
+            if budget is not None:
+                steps_cap = min(steps_cap, budget.steps_left)
+                token_cap = min(token_cap, budget.tokens_left)
+                wall_cap = min(wall_cap, budget.wall_s_left)
+                cost_cap = min(cost_cap, budget.cost_left)
+            for step in range(1, steps_cap + 1):
+                if time.monotonic() - started > wall_cap:
                     stop_reason = "wall_clock"
                     break
-                if usage.total_tokens >= self.cfg.agent.token_budget:
+                if usage.total_tokens >= token_cap:
                     stop_reason = "token_budget"
                     break
-                if cost >= self.cfg.agent.cost_budget_usd:
+                if cost >= cost_cap:
                     stop_reason = "cost_budget"
                     break
 
@@ -133,11 +155,22 @@ class AgentLoop:
                         "content": response.message.content,
                         "tool_calls": [c.model_dump() for c in response.message.tool_calls],
                         "usage": response.usage.model_dump(),
+                        "model_response_id": response.response_id,
                         "latency_s": response.latency_s,
                     }
                 )
 
                 if not response.message.tool_calls:
+                    if not (response.message.content or "").strip():
+                        # 空回复不算完成：回灌提示继续，由 max_steps 兜底
+                        tracer.write({"type": "empty_response", "step": step})
+                        messages.append(
+                            Message(
+                                role="user",
+                                content="（上一条回复为空）请直接给出结论，或继续调用工具。",
+                            )
+                        )
+                        continue
                     stop_reason = "completed"
                     final = response.message.content or ""
                     break

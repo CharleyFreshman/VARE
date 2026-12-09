@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from vare.agent.loop import AgentLoop, bundle_to_messages, load_mock_script
+from vare.agent.loop import AgentLoop, Budget, bundle_to_messages, load_mock_script
 from vare.agent.model import MockModel
 from vare.agent.schemas import Message, ModelResponse, ToolCall, Usage
 from vare.agent.tools import Workspace
@@ -158,6 +158,57 @@ def test_invalid_tool_and_bad_arguments_counted(cfg_factory, ws, tmp_path):
     observations = [r["observation"] for r in records if r["type"] == "tool"]
     assert observations[0].startswith("ERROR: 未知工具")
     assert observations[1].startswith("ERROR: 参数非法")
+
+
+def test_budget_caps_tokens_across_rounds(cfg_factory, ws, tmp_path):
+    resp = ModelResponse(
+        message=Message(
+            role="assistant",
+            content="继续查",
+            tool_calls=[ToolCall(id="c1", name="search_files", arguments={"pattern": "a"})],
+        ),
+        usage=Usage(prompt_tokens=8, completion_tokens=4, total_tokens=12),
+    )
+    budget = Budget(tokens_left=10, steps_left=3, wall_s_left=60.0, cost_left=1.0)
+    result = make_loop(cfg_factory(), StubModel([resp, resp]), ws, tmp_path).run("预算封顶", budget=budget)
+    assert result.stop_reason == "token_budget" and result.steps == 1
+    assert result.usage.total_tokens == 12  # 第 2 步前 12 >= 10 触发封顶
+
+
+def test_budget_caps_steps(cfg_factory, ws, tmp_path):
+    script = bundle_to_messages(
+        [{"tool_calls": [{"name": "search_files", "arguments": {"pattern": "x"}}]}] * 5
+    )
+    budget = Budget(steps_left=2)
+    result = make_loop(cfg_factory(), MockModel(script), ws, tmp_path).run("步数封顶", budget=budget)
+    assert result.stop_reason == "max_steps" and result.steps == 2
+
+
+def test_response_id_recorded_in_trace(cfg_factory, ws, tmp_path):
+    resp = ModelResponse(
+        message=Message(role="assistant", content="完成"),
+        response_id="resp-abc-123",
+    )
+    result = make_loop(cfg_factory(), StubModel([resp]), ws, tmp_path).run("记录ID")
+    records = list(read_trajectory(tmp_path / "logs" / result.run_id / "trajectory.jsonl"))
+    assistant = next(r for r in records if r["type"] == "assistant")
+    assert assistant["model_response_id"] == "resp-abc-123"
+
+
+def test_empty_reply_not_completed(cfg_factory, ws, tmp_path):
+    result = make_loop(cfg_factory(), MockModel(["", "现在给出结论"]), ws, tmp_path).run("空回复")
+    assert result.completed and result.steps == 2
+    assert result.final_content == "现在给出结论"
+    records = list(read_trajectory(tmp_path / "logs" / result.run_id / "trajectory.jsonl"))
+    assert [r["type"] for r in records].count("empty_response") == 1
+
+
+def test_empty_reply_repeats_until_max_steps(cfg_factory, ws, tmp_path):
+    cfg = cfg_factory()
+    cfg.agent.max_steps = 2
+    result = make_loop(cfg, MockModel(["", ""]), ws, tmp_path).run("连续空回复")
+    assert result.stop_reason == "max_steps" and not result.completed
+    assert result.steps == 2
 
 
 def test_goal_and_system_prompt_reach_model(cfg_factory, ws, tmp_path):

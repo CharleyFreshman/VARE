@@ -1,13 +1,17 @@
 import json
 import textwrap
+import time
 
 import pytest
 
 from helpers import build_task
 from vare.agent.loop import bundle_to_messages
 from vare.agent.model import MockModel
+from vare.agent.tools import Workspace
 from vare.config import Config, ConfigError
 from vare.runner.harness import run_suite, run_task
+from vare.runner.sandbox import Sandbox
+from vare.runner.strategy import execute
 from vare.runner.task import Task
 
 DO_NOTHING = "不动"
@@ -205,6 +209,69 @@ def test_strategy_config_validated():
     with pytest.raises(Exception):
         Config(runner={"strategy": "nope"})
     assert Config(runner={"strategy": "recovery"}).runner.strategy == "recovery"
+
+
+def test_total_steps_capped_across_rounds(tmp_path):
+    """总步数 = 单轮预算：第二轮只能用第一轮剩下的额度。"""
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    cfg.agent.max_steps = 4
+    model = MockModel(
+        script(
+            {"tool_calls": [{"name": "search_files", "arguments": {"pattern": "def"}}]},
+            {"tool_calls": [{"name": "read_file", "arguments": {"path": "calc.py"}}]},
+            {"content": "没改"},
+            {"tool_calls": [{"name": "search_files", "arguments": {"pattern": "x"}}]},
+            {"content": "不会被消费"},
+        )
+    )
+    outcome = run_task(cfg, _task(cfg), model=model, strategy="retry", max_rounds=2)
+    assert outcome.rounds == 2
+    assert outcome.steps == 4  # 第一轮 3 步 + 第二轮只剩 1 步额度
+
+
+def test_no_progress_early_stop(tmp_path):
+    """连续两轮公开测试结果完全相同 → 提前终止，不再烧第三轮。"""
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    model = MockModel(script({"content": "不动"}, {"content": "还是不动"}))
+    outcome = run_task(cfg, _task(cfg), model=model, strategy="verifier", max_rounds=3)
+    assert outcome.rounds == 2
+    assert not outcome.success
+
+
+class SlowVerifier:
+    """每次公开验证固定耗时 0.2s，用于验证耗时入账。"""
+
+    def run_public(self, repo):
+        from vare.runner.verifier import TestSummary, VerificationResult
+
+        time.sleep(0.2)
+        return VerificationResult(
+            ok=False,
+            exit_code=1,
+            summary=TestSummary(failed=1, failed_tests=["test_add"]),
+            output="FAILED test_add",
+        )
+
+
+def test_verification_time_counted(tmp_path):
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    task = _task(cfg)
+    sandbox = Sandbox.create(cfg.resolve(cfg.runner.workdir_root), "task_001", task.repo_dir, run_id="vtime-1")
+    try:
+        workspace = Workspace.from_config(cfg, sandbox.repo)
+        model = MockModel(script({"content": "不动"}, {"content": "不动"}))
+        result = execute(
+            cfg, task, sandbox, SlowVerifier(), model, workspace,
+            strategy="verifier", max_rounds=2,
+        )
+        # 两次验证各 0.2s 必须计入总消耗（AgentLoop 自身耗时另计）
+        assert result.wall_clock_s >= 0.4
+        assert result.rounds == 2
+    finally:
+        sandbox.cleanup()
 
 
 def test_repeat_reports_median_and_spread(tmp_path):

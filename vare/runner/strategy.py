@@ -8,11 +8,12 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from pydantic import BaseModel
 
-from vare.agent.loop import AgentLoop
+from vare.agent.loop import AgentLoop, Budget
 from vare.agent.tools import Workspace, truncate
 from vare.config import STRATEGIES, Config
 from vare.runner.sandbox import Sandbox
@@ -79,12 +80,24 @@ def execute(
     best_passed = -1
     best_sha = sandbox.baseline_sha
     goal = task.description
+    prev_sig: tuple | None = None
 
     for round_no in range(1, total_rounds + 1):
+        # 总预算 = 单轮预算：各轮共享同一份额度，已消耗的从下一轮扣减
+        budget = Budget(
+            steps_left=cfg.agent.max_steps - out.steps,
+            tokens_left=cfg.agent.token_budget - out.total_tokens,
+            wall_s_left=cfg.agent.wall_clock_s - out.wall_clock_s,
+            cost_left=cfg.agent.cost_budget_usd - out.cost_usd,
+        )
+        if budget.steps_left <= 0 or budget.tokens_left <= 0 or budget.wall_s_left <= 0:
+            break
         if round_no > 1 and strategy in RESET_EACH_ROUND:
             sandbox.reset()
         log_id = sandbox.workdir.name if round_no == 1 else f"{sandbox.workdir.name}-r{round_no}"
-        result = AgentLoop(cfg, model, workspace).run(goal, task_id=task.id, run_id=log_id)
+        result = AgentLoop(cfg, model, workspace).run(
+            goal, task_id=task.id, run_id=log_id, budget=budget
+        )
         out.rounds = round_no
         out.steps += result.steps
         out.tool_calls += result.tool_calls
@@ -101,10 +114,18 @@ def execute(
         if strategy == "direct":
             break
 
+        t_verify = time.monotonic()
         public = verifier.run_public(sandbox.repo)
+        out.wall_clock_s = round(out.wall_clock_s + (time.monotonic() - t_verify), 3)
         out.public = public
         if public.ok:
             break
+
+        # 无进展终止：与上一轮通过数和失败用例集合完全相同，提前停
+        sig = (public.summary.passed, tuple(sorted(public.summary.failed_tests)))
+        if prev_sig is not None and sig == prev_sig:
+            break
+        prev_sig = sig
 
         passed = public.summary.passed
         if round_no == total_rounds:

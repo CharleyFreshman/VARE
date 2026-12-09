@@ -161,17 +161,11 @@ VARE/
 
 `--repeat N`（N>1）时额外给：`task_count`（任务数）、`run_count`（运行数）、`success_rate_mean/median/std`、`wall_clock_median_s`、`wall_clock_within_task_std_s`、`tokens_median`、`tokens_within_task_std`、`rounds_median`。`_std` 为总体标准差，`within_task_std` 是各任务重复内波动的均值，用来区分"任务间难度差异"和"同任务重跑抖动"。
 
+**预算口径**：总预算 = 单轮预算（与 direct 相同份额度）。多轮策略每轮开始前扣减已消耗的步数 / Token / 墙钟 / 费用（`Budget` 传入 `AgentLoop`），验证与回滚耗时计入墙钟。报告中 `budget_tokens_ceiling`、`budget_wall_clock_s_ceiling` 是预算上限，与实际消耗 `total_tokens`、`total_wall_clock_s` 并列给出，分别回答"预算相同"与"消耗相同"。连续两轮公开测试结果（通过数 + 失败用例集合）完全相同时判定无进展，提前终止。
+
 ## 基线结果
 
-W1 基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度）：10/10 成功，58 次工具调用 0 无效，117126 Token，平均 6.6 步 / 24.5s，费用 $0。明细、缺陷修复与失败分析见 [REPORT-W1.md](REPORT-W1.md)。
-
-注意：成功率触顶 1.00 说明任务集偏易，不能用于区分策略差异；W2 需先补难度。
-
-W2 补难度后实测（Nemotron 3.5 Lightning 30B A3B，免费额度，18 个新任务各跑 1 次）：**14 成功 / 4 失败 = 0.778**，失败任务为 015 缓存、016 模板默认值、021 链路、025 哈希连接（均为公开测试通过、隐藏测试未过）。任务集已不再是 1.00，但尚未压到 0.2–0.7 目标区间，见 [PLAN-W2.md](PLAN-W2.md)。该结果同时是分级依据：全对的 24 题记 L1，失败的 4 题记 L2。
-
-W3 新增 10 题（`task_029`–`task_038`，L3 8 题 / L4 2 题）已通过全部可解性校验（初始公开测试失败、参考解公开+隐藏全通过）。真实模型基线（同模型、各 1 次）：**4 成功 / 10 = 0.40**，通过 029/034/035/036，失败 030/031/032/033/037/038；`task_035` 首轮因 DNS 解析失败按基础设施故障剔除后重跑通过。数据见 `experiments/20261208-230350-w3/report.json`。
-
-合并进来的 `task_039`–`task_050`（DSA5208 子集，L3 5 题 / L4 7 题）与 `task_051`–`task_055`（Twitter 子集，L3 2 题 / L4 3 题）已补齐到同一口径并通过可解性校验，**真实模型基线尚未跑**。
+W1：10/10 触顶（任务集偏易，详见 [report/REPORT-W1.md](report/REPORT-W1.md)）。W2 补难度后 0.778，W3 分批 0.40 / 0.118。分级与各批次明细、四策略矩阵进展统一记录在 [STATUS.md](STATUS.md)，不在本文件重复。
 
 ## 环境约束
 

@@ -182,6 +182,7 @@ class ModelClient:
             usage=usage,
             latency_s=round(latency_s, 4),
             model=str(data.get("model") or self.cfg.model.name),
+            response_id=str(data.get("id") or ""),
         )
 
 
