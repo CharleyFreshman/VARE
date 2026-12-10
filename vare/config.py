@@ -59,7 +59,7 @@ class ToolsConfig(BaseModel):
 
 
 class RunnerConfig(BaseModel):
-    python: str = "python"
+    python: str = ""  # 留空则用当前解释器（sys.executable），跨机器无需改配置
     pytest_args: list[str] = Field(default_factory=lambda: ["-q"])
     test_timeout_s: float = Field(default=300.0, gt=0)
     benchmark_dir: str = "benchmark"

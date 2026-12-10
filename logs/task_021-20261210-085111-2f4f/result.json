@@ -1,0 +1,19 @@
+{
+  "run_id": "task_021-20261210-085111-2f4f",
+  "task_id": "task_021",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 9,
+  "tool_calls": 8,
+  "invalid_tool_calls": 0,
+  "final_content": "Now I have a clear picture of all three files and the tests. Let me implement the fixes step by step.\n\n**Summary of required changes:**\n1. **parse_rows**: Convert qty to int, raise ValueError with line number on failure (1-indexed, including empty lines)\n2. **validate**: Check 1..limit range, merge same-name rows by summing quantities",
+  "usage": {
+    "prompt_tokens": 17958,
+    "completion_tokens": 1551,
+    "total_tokens": 19509
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 68.301,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

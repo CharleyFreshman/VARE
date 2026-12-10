@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -63,7 +64,7 @@ def parse_pytest_output(text: str, exit_code: int = 0) -> TestSummary:
 
 class Verifier:
     def __init__(self, cfg: Config, python: str | None = None, timeout_s: float | None = None) -> None:
-        self.python = python or cfg.runner.python
+        self.python = python or cfg.runner.python or sys.executable
         self.timeout_s = timeout_s or cfg.runner.test_timeout_s
         self.max_output_chars = cfg.tools.max_output_chars
 
@@ -94,9 +95,12 @@ class Verifier:
                 output=f"找不到 Python 可执行文件: {self.python}",
             )
         except subprocess.TimeoutExpired as exc:
-            partial = (exc.stdout or "") + (exc.stderr or "")
-            if isinstance(partial, bytes):
-                partial = partial.decode("utf-8", errors="replace")
+            parts = []
+            for chunk in (exc.stdout, exc.stderr):
+                if isinstance(chunk, bytes):
+                    chunk = chunk.decode("utf-8", errors="replace")
+                parts.append(chunk or "")
+            partial = "".join(parts)
             return VerificationResult(
                 ok=False,
                 exit_code=-1,

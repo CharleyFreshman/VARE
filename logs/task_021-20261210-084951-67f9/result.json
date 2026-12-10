@@ -1,0 +1,19 @@
+{
+  "run_id": "task_021-20261210-084951-67f9",
+  "task_id": "task_021",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 17,
+  "tool_calls": 16,
+  "invalid_tool_calls": 0,
+  "final_content": "所有测试通过。修改总结：\n\n1. **parser.py**: `parse_rows` 现在把数量转为 `int`，非法时抛 `ValueError` 并在消息中带上行号（1-based，含空行计数）。\n\n2. **validator.py**: `validate` 接受 1..limit（默认 100）的数量，否则抛 `ValueError`；同名行数量累加合并。\n\n3. **writer.py**: `dump` 按数量降序、同数量按名称升序输出 `name=qty`，用换行连接。",
+  "usage": {
+    "prompt_tokens": 44339,
+    "completion_tokens": 1592,
+    "total_tokens": 45931
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 61.077,
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "error": null
+}

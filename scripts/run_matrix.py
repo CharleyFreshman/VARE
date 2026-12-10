@@ -28,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--suite", default=None, help="套件名，默认读配置")
     p.add_argument("--strategies", default=",".join(STRATEGIES))
     p.add_argument("--levels", default="L2,L3,L4", help="主实验分级")
+    p.add_argument("--tasks", default=None, help="逗号分隔的任务子集，给出时忽略 --levels")
     p.add_argument("--smoke-count", type=int, default=5, help="L1 冒烟题数量（只跑 direct）")
     p.add_argument("--repeat", type=int, default=3)
     p.add_argument("--rounds", type=int, default=3, help="多轮策略最大轮数")
@@ -49,12 +50,19 @@ def parse_strategies(raw: str) -> list[str]:
     return picked
 
 
-def plan(cfg: Config, levels: set[str], smoke_count: int, strategies: list[str], repeat: int):
+def plan(cfg: Config, levels: set[str], smoke_count: int, strategies: list[str], repeat: int, tasks=None):
     entries = load_manifest(cfg.resolve(cfg.runner.benchmark_dir))
     if not entries:
         raise TaskError("缺少 manifest.json")
     smoke_ids = [e["id"] for e in entries if e.get("smoke")][: max(0, smoke_count)]
-    level_ids = [e["id"] for e in entries if e.get("level") in levels]
+    if tasks:
+        known = {e["id"] for e in entries}
+        unknown = [t for t in tasks if t not in known]
+        if unknown:
+            raise TaskError(f"未知任务: {', '.join(unknown)}")
+        level_ids = list(tasks)
+    else:
+        level_ids = [e["id"] for e in entries if e.get("level") in levels]
     runs = len(smoke_ids) + len(level_ids) * len(strategies) * repeat
     return smoke_ids, level_ids, runs
 
@@ -84,7 +92,10 @@ def main(argv: list[str] | None = None) -> int:
     if not suite:
         manifest = json.loads((benchmark / "manifest.json").read_text(encoding="utf-8"))
         suite = str(manifest.get("suite") or benchmark.name)
-    smoke_ids, level_ids, runs = plan(cfg, levels, args.smoke_count, strategies, args.repeat)
+    smoke_ids, level_ids, runs = plan(
+        cfg, levels, args.smoke_count, strategies, args.repeat,
+        [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None,
+    )
     seconds, tokens = estimate(
         len(smoke_ids),
         len(level_ids),
@@ -97,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     hours = seconds / 3600
 
     print(f"模型          {cfg.model.name}  ({cfg.model.base_url})")
-    print(f"任务          L1 冒烟 {len(smoke_ids)} 题 + {','.join(sorted(levels))} {len(level_ids)} 题")
+    print(f"任务          L1 冒烟 {len(smoke_ids)} 题 + {len(level_ids)} 题（{','.join(level_ids)}）" if args.tasks
+          else f"任务          L1 冒烟 {len(smoke_ids)} 题 + {','.join(sorted(levels))} {len(level_ids)} 题")
     print(f"策略          {', '.join(strategies)}；重复 {args.repeat}；轮数上限 {args.rounds}")
     print(f"运行次数      {runs}")
     print(f"预计时长      {hours:.1f} 小时（{seconds / 60:.0f} 分钟）")

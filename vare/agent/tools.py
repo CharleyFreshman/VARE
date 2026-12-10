@@ -9,6 +9,7 @@ import fnmatch
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -57,7 +58,7 @@ class Workspace:
         max_output_chars: int = 8000,
         max_search_results: int = 50,
         shell_timeout_s: float = 120.0,
-        python: str = "python",
+        python: str = "",
         pytest_args: list[str] | None = None,
         test_timeout_s: float = 300.0,
     ) -> None:
@@ -68,7 +69,7 @@ class Workspace:
         self.max_output_chars = max_output_chars
         self.max_search_results = max_search_results
         self.shell_timeout_s = shell_timeout_s
-        self.python = python
+        self.python = python or sys.executable
         self.pytest_args = list(pytest_args or ["-q"])
         self.test_timeout_s = test_timeout_s
 

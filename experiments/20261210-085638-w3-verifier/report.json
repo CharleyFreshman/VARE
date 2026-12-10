@@ -1,0 +1,79 @@
+{
+  "suite": "w3",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "started_at": "2026-12-10T08:51:11",
+  "finished_at": "2026-12-10T08:56:38",
+  "outcomes": [
+    {
+      "task_id": "task_021",
+      "run_id": "task_021-20261210-085111-2f4f",
+      "strategy": "verifier",
+      "rounds": 2,
+      "rolled_back": false,
+      "budget_steps_ceiling": 24,
+      "budget_tokens_ceiling": 300000,
+      "budget_wall_clock_s_ceiling": 900.0,
+      "success": true,
+      "public_ok": true,
+      "hidden_ok": true,
+      "stop_reason": "max_steps",
+      "steps": 24,
+      "tool_calls": 23,
+      "invalid_tool_calls": 0,
+      "prompt_tokens": 60931,
+      "completion_tokens": 3092,
+      "total_tokens": 64023,
+      "cost_usd": 0.0,
+      "wall_clock_s": 319.717,
+      "public_passed": 0,
+      "public_failed": 0,
+      "hidden_passed": 6,
+      "hidden_failed": 0,
+      "changed_files": [
+        "M\tparser.py",
+        "M\tvalidator.py",
+        "M\twriter.py"
+      ],
+      "diff_lines": 52,
+      "error": null
+    }
+  ],
+  "strategy": "verifier",
+  "repeat": 1,
+  "per_task": [
+    {
+      "task_id": "task_021",
+      "runs": 1,
+      "success_count": 1,
+      "success_rate": 1.0,
+      "wall_clock_median_s": 319.717,
+      "wall_clock_std_s": 0.0,
+      "tokens_median": 64023.0,
+      "tokens_std": 0.0,
+      "steps_median": 24.0,
+      "rounds_median": 2.0
+    }
+  ],
+  "metrics": {
+    "task_count": 1.0,
+    "success_count": 1.0,
+    "success_rate": 1.0,
+    "public_pass_rate": 1.0,
+    "hidden_pass_rate": 1.0,
+    "tool_call_count": 23.0,
+    "invalid_call_rate": 0.0,
+    "tool_call_accuracy": 1.0,
+    "avg_steps": 24.0,
+    "avg_tool_calls": 23.0,
+    "total_tokens": 64023.0,
+    "avg_tokens": 64023.0,
+    "total_cost_usd": 0.0,
+    "avg_cost_usd": 0.0,
+    "avg_wall_clock_s": 319.717,
+    "total_wall_clock_s": 319.7,
+    "budget_tokens_ceiling": 300000.0,
+    "budget_wall_clock_s_ceiling": 900.0,
+    "success_per_1m_tokens": 15.619387,
+    "success_per_usd": 0.0
+  }
+}

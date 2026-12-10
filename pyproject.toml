@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "numpy>=1.26"]  # numpy 供 benchmark task_036/037 的可解性校验
 
 [tool.setuptools.packages.find]
 include = ["vare*"]
