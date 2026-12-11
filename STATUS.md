@@ -1,7 +1,7 @@
 # STATUS
 
-**当前阶段**：四策略矩阵在 Vanda 集群运行中（377 次），等待 verifier / recovery 结果
-**最近更新**：2026-12-09
+**当前阶段**：新预算口径复核完成（弱模型 120 次），强模型 550B 上限探测运行中
+**最近更新**：2026-12-11
 **计划**：[PLAN.md](PLAN.md)（W2，做完即删）　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
 
 ## 能力落地（全部已实现并测试通过）
@@ -15,7 +15,7 @@
 - **集群矩阵**：`scripts/run_matrix.py`（默认只估算，`--execute` 才跑），结果落 `experiments/<时间戳>-matrix/<strategy>/`
 - **模型适配器**：429 按 `Retry-After` 感知退避（上限 60s），`max_retries` 提到 5
 
-## 实测结果汇总（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度，$0）
+## 存量基线（Nemotron 3.5 Lightning 30B A3B，NIM 免费额度，$0）
 
 | 数据集 | 口径 | 成功率 | 位置 |
 | --- | --- | --- | --- |
@@ -43,14 +43,35 @@
 - Token 效率与收益反向：direct 7.53 成功/M Token vs verifier 5.58
 - **口径限制**：旧口径多轮策略各拿 3 份预算，verifier 优势含多预算成分——已由新口径（`Budget` 跨轮扣减）实验补证中
 
-## 新口径复核 + 强模型上限探测（2026-12-10 提交）
+## 新口径复核（30B，10 题 × 4 策略 × 3 次 = 120 次，Vanda，2026-12-10 完成）
 
-10 题（021/030/037/038/039/040/042/045/048/050，覆盖 verifier 涨点与 recovery 退化点）× 4 策略 × 3 次 = **240 次**，两模型对照：
+题目：021/030/037/038/039/040/042/045/048/050（覆盖 verifier 涨点、recovery 退化点、两模型共同失败点）。预算跨轮共享（`Budget` 扣减），与 direct 等额。
 
-- 弱：`nvidia/nemotron-3.5-lightning-30b-a3b`（现有）
-- 强：`nvidia/nemotron-3-ultra-550b-a55b`（NIM 免费，阶段 C 上限探测，工具调用实测正常）
+| 策略 | 新口径 | 旧口径（同 10 题） | 变化 |
+| --- | --- | --- | --- |
+| direct | 0.333 | 0.100 | +0.233（含空回复修复，见下方警告） |
+| retry | 0.267 | 0.333 | −0.067 |
+| verifier | **0.400** | 0.567 | **−0.167** |
+| recovery | **0.400** | 0.200 | +0.200 |
 
-代码在 `~/vare2/`（含新预算口径），PBS `vare_r2.pbs` 8 个作业依赖链保持 2 并发：弱 1731289–1731292，强 1731293–1731296。估算 240 次 ≈ 4–6h（实测集群单次墙钟为本地 4 倍）。同时修掉两个部署问题：`runner.python` 留空改用 `sys.executable`（跨机器免改配置）、`TimeoutExpired` bytes/str 拼接 TypeError、task_036/037 补 numpy 依赖。
+**结论修正**：等预算口径下 verifier 与 recovery **并列最高（0.400）**，并非 verifier 独优；verifier 旧口径的 0.567 里有约 0.17 来自多拿的两轮预算。retry 收益归零（0.333→0.267），证实"重采样红利主要是预算红利"。recovery 从最差回到并列第一，说明旧口径下它被 rollback 拖坏的问题在额度受限后不再主导。
+
+**警告（不可直接对比）**：两批之间代码有变更（空回复误判完成已修），direct 的 +0.233 混入了修复收益与重跑抖动，不能全部归因于口径变化。要严格对比需用同一份代码重跑旧口径。
+
+## 强模型上限探测（550B，RQ1）
+
+`nvidia/nemotron-3-ultra-550b-a55b`（NIM 免费额度，工具调用正常），同 10 题 × 4 策略 × 3 次：
+
+| 策略 | 状态 | 成功率 |
+| --- | --- | --- |
+| direct | 完成 30 次 | **0.60**（18/30） |
+| retry / verifier / recovery | 运行中（作业 1736391–1736393） | — |
+
+同题 direct 对照：强 0.60 vs 弱 0.333，且强模型 1–2 轮即修好 task_042/045（弱模型全程 0）——**RQ1 证据指向模型能力为主要限制**。
+
+**公平性说明**：强模型每轮耗 19–24 万 Token（弱模型约 5 万），同一 30 万 Token 预算下多轮策略只能跑满 1 轮。预算相同但可用轮数不同，是等算力口径的必然结果，报告中需与成功率并列标注。
+
+两个部署问题同时修掉：`runner.python` 留空改用 `sys.executable`（跨机器免改配置，集群 3 个 verifier 用例因此可跑）；预算超支不再抛 pydantic 异常（见缺陷 9）。
 
 ## 阶段A：失败轨迹诊断（RQ1，2026-12-09）
 
@@ -74,7 +95,7 @@
 ## 测试结果
 
 ```
-pytest  →  全绿（单元测试 + 55 任务初始失败/参考解通过校验 + 分级数量校验）
+pytest  →  184 passed（单元测试 + 55 任务初始失败/参考解通过校验 + 分级数量校验）
 ```
 
 ## 关键缺陷记录（均已修复）
@@ -87,6 +108,9 @@ pytest  →  全绿（单元测试 + 55 任务初始失败/参考解通过校验
 6. NIM 429 限流打崩并发作业；修为 Retry-After 感知退避 + 矩阵 2 并发
 7. **多轮策略预算不封顶**：每轮 `AgentLoop` 拿满额步数/Token/墙钟，retry/verifier/recovery 总预算 = 单轮 × N，与文档"额外消耗从总额度扣"不一致；修为 `Budget` 跨轮传递剩余预算、验证与回滚耗时入账、无进展提前终止、报告并列 ceiling 与实际消耗（`test_budget_caps_*` / `test_verification_time_counted` / `test_no_progress_early_stop`）
 8. **空回复误判完成**：模型返回空 content 且无 tool_calls 时直接 `completed`；修为回灌提示继续、`max_steps` 兜底（阶段 A 诊断发现）
+9. **预算超支抛异常中断整批**：共享预算扣减后为负值，撞 `Budget` 的 `ge=0` 校验抛 `ValidationError`，强模型 3 个作业分别在第 10/6/7 次运行处崩掉且 report.json 全丢；修为 `max(0, limit-used)` 夹断 + 超支量单独记录（`budget_tokens_overrun`），并加 `test_budget_overdraft_stops_instead_of_crashing`
+10. **单任务异常中断整批**：`run_suite` 未捕获任务级异常；修为捕获后生成 `harness_error` 失败记录继续跑（`test_run_suite_continues_after_task_exception`）
+11. **集群计算节点默认 python 无 pytest**：`runner.python` 默认 `python` 解析到 `/usr/bin/python`；修为留空回退 `sys.executable`
 
 ## 已知局限与待办
 
@@ -94,12 +118,12 @@ pytest  →  全绿（单元测试 + 55 任务初始失败/参考解通过校验
 | --- | --- | --- |
 | P0 | 隔离安全性不足 | 受限执行环境（git 副本 + 路径白名单 + 受限子进程），无内核级隔离；Docker 后端待接入 |
 | P1 | W1/W2/W3 存量基线均单次 | 正式对照以集群 `--repeat 3` 矩阵为准 |
-| P1 | 新口径复核 + 强模型探测运行中 | 240 次（8 作业依赖链）跑完后出新旧口径配对报告；recovery rollback 修复待做 |
+| P1 | 强模型 3 策略运行中 | 作业 1736391–1736393，完成后出双模型配对报告 |
+| P1 | recovery rollback 条件未修 | 旧口径下 rollback 会丢弃当轮已修好部分；新口径下未再复现，仍待改"只在通过数严格下降时回滚" |
 
 ## 下一步
 
-1. 等待 240 次复核作业完成，取回弱/强双模型 × 4 策略 report.json
-2. 配对分析：新旧口径对比（预算封顶是否改变结论）+ 强模型上限（RQ1：强模型也失败 → 查题/工具；强模型成功 → 模型能力）
-3. recovery rollback 修复（只在通过数严格下降时回滚），重跑 021/039/042/045 验证
-4. `report/REPORT-W2.md` 配对实验报告 + 提交推送
-4. 清理 `.tmp/` 与集群侧探针脚本，提交推送
+1. 取回强模型 retry/verifier/recovery 结果，出双模型 × 4 策略配对表（含 CI），回答 RQ1/RQ2
+2. recovery rollback 条件修复 + 4 道退化题重跑验证
+3. `report/REPORT-W2.md` 配对实验报告（含预算口径、公平性说明、失败归因）
+4. 清理 `.tmp/`，提交推送

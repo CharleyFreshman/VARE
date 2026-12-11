@@ -94,6 +94,52 @@ def test_run_suite_rejects_unknown_task(tmp_path):
         run_suite(cfg, task_ids=["task_999"], model_factory=lambda: MockModel([]))
 
 
+def test_run_suite_continues_after_task_exception(tmp_path, monkeypatch):
+    """单任务抛异常只记失败记录，整批继续跑完。"""
+    build_task(tmp_path, "task_001")
+    build_task(tmp_path, "task_002")
+    cfg = make_cfg(tmp_path)
+    from vare.runner.harness import run_task as real_run
+
+    def broken(cfg_, task, **kwargs):
+        if task.id == "task_001":
+            raise RuntimeError("模拟崩溃")
+        return real_run(cfg_, task, **kwargs)
+
+    monkeypatch.setattr("vare.runner.harness.run_task", broken)
+    report = run_suite(cfg, model_factory=lambda: MockModel(FIX_SCRIPT))
+    assert [o.task_id for o in report.outcomes] == ["task_001", "task_002"]
+    failed = report.outcomes[0]
+    assert failed.stop_reason == "harness_error" and "模拟崩溃" in (failed.error or "")
+    assert report.outcomes[1].success
+    assert report.metrics["harness_error_tasks"] == 1
+    assert report.metrics["success_rate"] == pytest.approx(0.5)
+
+
+class _TokenBurner:
+    def chat(self, messages, tools=None, max_retries=0):
+        from vare.agent.schemas import Message, ModelResponse, Usage
+
+        return ModelResponse(
+            message=Message(role="assistant", content="完成"),
+            usage=Usage(prompt_tokens=300, completion_tokens=200, total_tokens=500),
+        )
+
+    def close(self):
+        pass
+
+
+def test_budget_overrun_recorded(tmp_path):
+    """实际消耗超过预算时保留真实用量，并单独记超支量。"""
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    cfg.agent.token_budget = 100
+    task = Task.load(tmp_path / "benchmark" / "tasks" / "task_001")
+    outcome = run_task(cfg, task, model=_TokenBurner())
+    assert outcome.total_tokens == 500
+    assert outcome.budget_tokens_overrun == 400
+
+
 def _write_manifest(tmp_path):
     (tmp_path / "benchmark" / "manifest.json").write_text(
         json.dumps(

@@ -66,6 +66,8 @@ def run_task(
             _close(model)
         sandbox.cleanup()
 
+    token_overrun = max(0, result.total_tokens - cfg.agent.token_budget)
+    wall_overrun = max(0.0, result.wall_clock_s - cfg.agent.wall_clock_s)
     return TaskOutcome(
         task_id=task.id,
         run_id=run_id,
@@ -75,6 +77,8 @@ def run_task(
         budget_steps_ceiling=cfg.agent.max_steps,
         budget_tokens_ceiling=cfg.agent.token_budget,
         budget_wall_clock_s_ceiling=cfg.agent.wall_clock_s,
+        budget_tokens_overrun=token_overrun,
+        budget_wall_clock_s_overrun=round(wall_overrun, 3),
         success=public.ok and hidden.ok,
         public_ok=public.ok,
         hidden_ok=hidden.ok,
@@ -128,8 +132,9 @@ def run_suite(
     for task_id in ids:
         task = Task.load(benchmark / "tasks" / task_id)
         for _ in range(max(1, repeat)):
-            model = factory()
+            model = None
             try:
+                model = factory()
                 outcome = run_task(
                     cfg,
                     task,
@@ -137,6 +142,18 @@ def run_suite(
                     keep=keep,
                     strategy=strategy,
                     max_rounds=max_rounds,
+                )
+            except Exception as exc:  # 单任务异常只记失败，不中断整批
+                outcome = TaskOutcome(
+                    task_id=task_id,
+                    run_id=f"{task_id}-{time.strftime('%Y%m%d-%H%M%S')}-err",
+                    strategy=strategy,
+                    stop_reason="harness_error",
+                    success=False,
+                    budget_steps_ceiling=cfg.agent.max_steps,
+                    budget_tokens_ceiling=cfg.agent.token_budget,
+                    budget_wall_clock_s_ceiling=cfg.agent.wall_clock_s,
+                    error=f"{type(exc).__name__}: {exc}",
                 )
             finally:
                 _close(model)

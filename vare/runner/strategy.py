@@ -85,10 +85,10 @@ def execute(
     for round_no in range(1, total_rounds + 1):
         # 总预算 = 单轮预算：各轮共享同一份额度，已消耗的从下一轮扣减
         budget = Budget(
-            steps_left=cfg.agent.max_steps - out.steps,
-            tokens_left=cfg.agent.token_budget - out.total_tokens,
-            wall_s_left=cfg.agent.wall_clock_s - out.wall_clock_s,
-            cost_left=cfg.agent.cost_budget_usd - out.cost_usd,
+            steps_left=max(0, cfg.agent.max_steps - out.steps),
+            tokens_left=max(0, cfg.agent.token_budget - out.total_tokens),
+            wall_s_left=max(0.0, cfg.agent.wall_clock_s - out.wall_clock_s),
+            cost_left=max(0.0, cfg.agent.cost_budget_usd - out.cost_usd),
         )
         if budget.steps_left <= 0 or budget.tokens_left <= 0 or budget.wall_s_left <= 0:
             break

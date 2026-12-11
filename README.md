@@ -161,11 +161,15 @@ VARE/
 
 `--repeat N`（N>1）时额外给：`task_count`（任务数）、`run_count`（运行数）、`success_rate_mean/median/std`、`wall_clock_median_s`、`wall_clock_within_task_std_s`、`tokens_median`、`tokens_within_task_std`、`rounds_median`。`_std` 为总体标准差，`within_task_std` 是各任务重复内波动的均值，用来区分"任务间难度差异"和"同任务重跑抖动"。
 
-**预算口径**：总预算 = 单轮预算（与 direct 相同份额度）。多轮策略每轮开始前扣减已消耗的步数 / Token / 墙钟 / 费用（`Budget` 传入 `AgentLoop`），验证与回滚耗时计入墙钟。报告中 `budget_tokens_ceiling`、`budget_wall_clock_s_ceiling` 是预算上限，与实际消耗 `total_tokens`、`total_wall_clock_s` 并列给出，分别回答"预算相同"与"消耗相同"。连续两轮公开测试结果（通过数 + 失败用例集合）完全相同时判定无进展，提前终止。
+**预算口径**：总预算 = 单轮预算（与 direct 相同份额度）。多轮策略每轮开始前扣减已消耗的步数 / Token / 墙钟 / 费用（`Budget` 传入 `AgentLoop`），验证与回滚耗时计入墙钟。报告中 `budget_tokens_ceiling`、`budget_wall_clock_s_ceiling` 是预算上限，与实际消耗 `total_tokens`、`total_wall_clock_s` 并列给出，分别回答"预算相同"与"消耗相同"。单轮超支属正常终止：额度夹到 0 后不再调用模型，实际用量与超支量分别记入 `budget_tokens_overrun` / `budget_wall_clock_s_overrun`（`budget_overrun_tasks` 统计超支任务数），不会因超支抛异常。连续两轮公开测试结果（通过数 + 失败用例集合）完全相同时判定无进展，提前终止。单任务抛异常只生成 `stop_reason="harness_error"` 的失败记录（`harness_error_tasks` 计数），不中断整批。
+
+`runner.python` 留空时使用当前解释器（`sys.executable`），跨机器无需改配置。
 
 ## 基线结果
 
-W1：10/10 触顶（任务集偏易，详见 [report/REPORT-W1.md](report/REPORT-W1.md)）。W2 补难度后 0.778，W3 分批 0.40 / 0.118。分级与各批次明细、四策略矩阵进展统一记录在 [STATUS.md](STATUS.md)，不在本文件重复。
+W1：10/10 触顶（任务集偏易，详见 [report/REPORT-W1.md](report/REPORT-W1.md)）。W2 补难度后 0.778，W3 分批 0.40 / 0.118。
+
+四策略对照（L2–L4 31 题 × 4 策略 × 3 次，Vanda 集群）：direct 0.140 / retry 0.301 / verifier 0.387 / recovery 0.269。新预算口径 10 题复核（30B）：0.333 / 0.267 / 0.400 / 0.400（verifier 与 recovery 并列）；同题强模型 550B direct 0.60。分级、配对 CI 与失败归因统一记录在 [STATUS.md](STATUS.md)，不在本文件重复。
 
 ## 环境约束
 

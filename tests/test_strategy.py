@@ -240,6 +240,31 @@ def test_no_progress_early_stop(tmp_path):
     assert not outcome.success
 
 
+class _TokenBurner:
+    """每次回复固定耗 200 Token，用来把单轮预算烧穿。"""
+
+    def chat(self, messages, tools=None, max_retries=0):
+        from vare.agent.schemas import Message, ModelResponse, Usage
+
+        return ModelResponse(
+            message=Message(role="assistant", content="不动"),
+            usage=Usage(prompt_tokens=100, completion_tokens=100, total_tokens=200),
+        )
+
+    def close(self):
+        pass
+
+
+def test_budget_overdraft_stops_instead_of_crashing(tmp_path):
+    """单轮就把预算烧穿时，下一轮额度为负 → 夹到 0 并停止，不抛异常。"""
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    cfg.agent.token_budget = 100
+    outcome = run_task(cfg, _task(cfg), model=_TokenBurner(), strategy="verifier", max_rounds=3)
+    assert outcome.rounds == 1
+    assert not outcome.success
+
+
 class SlowVerifier:
     """每次公开验证固定耗时 0.2s，用于验证耗时入账。"""
 
