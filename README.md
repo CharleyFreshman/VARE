@@ -48,6 +48,7 @@ python -m vare -c configs/nim.yaml evaluate --suite w3
 | runner | python / pytest_args / test_timeout_s | 测试执行方式 |
 | runner | benchmark_dir / workdir_root / logs_dir / experiments_dir | 任务、工作区、日志、实验汇总位置 |
 | runner | strategy / max_rounds / repeat | 默认策略、多轮策略轮数上限、每任务重复次数 |
+| runner | sandbox_backend / docker_image / docker_cpus / docker_memory / docker_pids_limit | 执行后端与容器限额；`docker` 后端禁网、根文件系统只读、`/tmp` 用 tmpfs |
 
 ## 运行
 
@@ -78,15 +79,31 @@ pytest                                         # 单元测试 + 55 任务可解�
 | `direct` | 单轮，Agent 自修自验 | 基线 |
 | `retry` | 失败即重置到基线重跑，最多 `max_rounds` 轮，不给反馈 | 隔离"重采样"收益 |
 | `verifier` | 每轮结束跑公开测试，失败摘要回灌，同工作区续修 | 验证反馈收益 |
-| `recovery` | verifier + 最佳快照跟踪；公开通过数下降判为退化，`git rollback` 到最佳快照并重诊断 | 抗退化 |
+| `recovery` | verifier + 最佳快照跟踪；公开通过数**严格下降**才判退化并 `git rollback` 到最佳快照，持平则保留当轮修改并更新快照 | 抗退化 |
 
-Recovery 状态点在 git 里：每轮公开通过数创最佳即 `commit` 快照，退化则 `reset --hard` 回滚，报告里 `rolled_back` 标记是否触发。`--repeat N` 让每任务跑 N 次，`report.json` 的 `per_task` 给出中位数与标准差（时长、Token、轮数、成功率）。
+Recovery 状态点在 git 里：每轮公开通过数创最佳或持平即 `commit` 快照，仅当通过数严格下降时 `reset --hard` 回滚并重新验证（回滚与重验耗时计入墙钟），报告里 `rolled_back` 标记是否触发。`--repeat N` 让每任务跑 N 次，`report.json` 的 `per_task` 给出中位数与标准差（时长、Token、轮数、成功率）。
+
+### 执行后端
+
+`runner.sandbox_backend` 二选一：
+
+| 后端 | 行为 |
+| --- | --- |
+| `local`（默认） | 本机直接跑 pytest，隔离靠独立目录 + git 基线 + 路径白名单 |
+| `docker` | 每次 pytest 包进 `docker run`：`--network none`、`--read-only` + tmpfs `/tmp`、`--cpus/--memory/--pids-limit`、`no-new-privileges`，工作区以可写方式挂到 `/workspace` |
+
+```bash
+docker build -t vare-sandbox:latest -f docker/sandbox.Dockerfile .   # 镜像内只装 pytest
+python -m vare -c configs/nim.yaml run --task task_001 --keep        # 配 sandbox_backend: docker 生效
+```
+
+daemon 不可用或镜像缺失时直接报错，不静默回退到 `local`。
 
 集群批量对照用 `scripts/run_matrix.py`：默认只打印估算（`L1 冒烟 5 题 + L2–L4 × 4 策略 × 3 次 = 377 次运行`），加 `--execute` 才真正跑，结果按策略落到 `experiments/<时间戳>-matrix/<strategy>/report.json` 与 `summary.json`。
 
 ## Benchmark
 
-`benchmark/manifest.json` 列出 `w3` 套件 55 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 27 个），每条带 `level` 分级，每个任务目录包含：
+`benchmark/manifest.json` 列出 `w3` 套件 56 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 27 个 + 真实仓库任务 1 个），每条带 `level` 分级，每个任务目录包含：
 
 ```
 benchmark/tasks/task_001/
@@ -107,7 +124,7 @@ benchmark/tasks/task_001/
 | L1 | 24 | `task_001`–`014`、`017`–`020`、`022`–`024`、`026`–`028` | 原 W1/W2 任务中实测全对 |
 | L2 | 4 | `task_015`、`016`、`021`、`025` | 原任务中隐藏测试未过（公开通过） |
 | L3 | 15 | `task_029`–`031`、`033`–`037`、`039`、`041`、`043`、`044`、`047`、`051`、`052` | 新增中等难度 |
-| L4 | 12 | `task_032`、`038`、`040`、`042`、`045`、`046`、`048`–`050`、`053`–`055` | 新增较难：接口设计 / 多阶段验收 / hard 难度 |
+| L4 | 13 | `task_032`、`038`、`040`、`042`、`045`、`046`、`048`–`050`、`053`–`056` | 新增较难：接口设计 / 多阶段验收 / hard 难度 + 真实仓库任务 |
 
 L1 全部实测通过、对策略差异零信息，默认不参与 `evaluate`（默认 `--levels L2,L3,L4`）。其中 5 道标记 `smoke`（`task_001` 单文件、`006` 跨文件、`010` 配置合并、`023` 并发、`027` 状态机），用来快速验证 harness 本身（工具调用、沙箱、pytest 解析、隐藏测试隔离），`--smoke` 单独跑，约 1 分钟。
 
@@ -125,6 +142,8 @@ L1 全部实测通过、对策略差异零信息，默认不参与 `evaluate`（
 
 `task_051`–`task_055` 由外部交付的 Twitter/CS5224 子集合并而来（有向边解析、关注关系聚合、原子化输出、分片 CSV 加载、图到 API 契约），`source` 字段记录上游仓库与 commit；这批自带 mutation 校验（把已知错误实现放回去，隐藏测试必须失败）。
 
+`task_056` 是从 RAG 事实核查项目冻结下来的多文件仓库任务（`parsing.py` / `bm25.py` / `locate.py` / `judge.py` / `pipeline.py` + 4 篇小型语料），三处缺陷跨模块：章节与段落错位、高频词 IDF 取负导致选错文献、判定只查陈述侧否定。纯标准库，可在 Docker 沙箱内离线运行。
+
 W2 的 18 个任务（`task_011`–`task_028`）重点仍是跨文件连锁修改、复杂依赖/图算法、连续失败可靠性与精确规格实现；W3 在此之上加并发、可恢复 checkpoint、泄漏隔离与账本审计这类真实工程约束。
 
 难度分布：easy 5 个、medium 25 个、hard 25 个；隐藏测试覆盖规格边界（异常类型、顺序、行号、注入式 clock/sleep），公开测试只覆盖主路径。
@@ -137,11 +156,13 @@ VARE/
     config.py       统一配置与密钥读取
     cli.py          python -m vare 入口
     trace.py        JSONL 轨迹与终态快照
+    execution.py    执行后端：local / docker
     agent/          模型适配器、四工具、Agent Loop
     runner/         任务schema、git 沙箱、pytest Verifier、策略层（strategy.py）、任务编排
     evaluation/     指标汇总与报告
-  benchmark/        manifest.json + 55 个任务
-  configs/          default.yaml、nim.yaml
+  benchmark/        manifest.json + 56 个任务
+  configs/          default.yaml、nim.yaml、nim-ultra.yaml
+  docker/           执行沙箱镜像 Dockerfile
   scripts/          run_matrix.py 四策略对照
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json
@@ -193,4 +214,6 @@ W1：10/10 触顶（任务集偏易，详见 [report/REPORT-W1.md](report/REPORT
 
 ## 环境约束
 
-本机未安装 Docker，隔离靠：任务仓库复制到独立目录 + 独立 git 基线（可 diff 可 reset）+ 工具路径边界与禁读 glob + 隐藏测试始终在工作区外执行。原始任务目录只读使用，Agent 改动只落在副本。
+默认 `local` 后端隔离靠：任务仓库复制到独立目录 + 独立 git 基线（可 diff 可 reset）+ 工具路径边界与禁读 glob + 隐藏测试始终在工作区外执行。原始任务目录只读使用，Agent 改动只落在副本。
+
+不可信代码（AI 生成任务、外部仓库）必须用 `sandbox_backend: docker`：容器内禁网、根文件系统只读、工作区可写挂载、CPU/内存/PID 限额，镜像 `vare-sandbox:latest` 由 `docker/sandbox.Dockerfile` 构建。无 daemon 时显式报错，不降级。

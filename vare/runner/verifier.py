@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from vare.agent.tools import truncate
 from vare.config import Config
+from vare.execution import CONTAINER_EXTRA, CONTAINER_ROOT, docker_command, ensure_docker
 
 COUNT_RE = re.compile(r"\b(\d+) (passed|failed|errors?|skipped|xpassed|xfailed)\b")
 FAILED_RE = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.MULTILINE)
@@ -67,19 +68,45 @@ class Verifier:
         self.python = python or cfg.runner.python or sys.executable
         self.timeout_s = timeout_s or cfg.runner.test_timeout_s
         self.max_output_chars = cfg.tools.max_output_chars
+        self.runner = cfg.runner
+        self.backend = cfg.runner.sandbox_backend
+        if self.backend == "docker":
+            ensure_docker()
+
+    def _command(self, workspace: Path, cwd: Path, targets: list[str]) -> tuple[list[str], str | None]:
+        if self.backend == "docker":
+            in_cwd = CONTAINER_ROOT if cwd == workspace else CONTAINER_EXTRA
+            mounts = {CONTAINER_ROOT: workspace}
+            if in_cwd != CONTAINER_ROOT:
+                mounts[in_cwd] = cwd
+            argv = [
+                "python", "-m", "pytest", *PYTEST_BASE_ARGS,
+                f"--rootdir={in_cwd}", *(targets or ["."]),
+            ]
+            env = {
+                "PYTHONPATH": CONTAINER_ROOT,
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONIOENCODING": "utf-8",
+            }
+            return docker_command(self.runner, argv, mounts, in_cwd, env), None
+        cmd = [self.python, "-m", "pytest", *PYTEST_BASE_ARGS, f"--rootdir={cwd}", *(targets or ["."])]
+        return cmd, str(cwd)
 
     def _run(self, workspace: Path, cwd: Path, targets: list[str]) -> VerificationResult:
-        cmd = [self.python, "-m", "pytest", *PYTEST_BASE_ARGS, f"--rootdir={cwd}", *(targets or ["."])]
+        workspace = Path(workspace).resolve()
+        cwd = Path(cwd).resolve()
+        cmd, run_cwd = self._command(workspace, cwd, targets)
         env = dict(os.environ)
         env.pop("PYTEST_ADDOPTS", None)
-        env["PYTHONPATH"] = str(Path(workspace).resolve()) + os.pathsep + env.get("PYTHONPATH", "")
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        env["PYTHONIOENCODING"] = "utf-8"
+        if self.backend != "docker":
+            env["PYTHONPATH"] = str(workspace) + os.pathsep + env.get("PYTHONPATH", "")
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            env["PYTHONIOENCODING"] = "utf-8"
         started = time.monotonic()
         try:
             proc = subprocess.run(
                 cmd,
-                cwd=cwd,
+                cwd=run_cwd,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -92,7 +119,7 @@ class Verifier:
                 ok=False,
                 exit_code=-1,
                 summary=TestSummary(errors=1),
-                output=f"找不到 Python 可执行文件: {self.python}",
+                output=f"找不到可执行文件（后端 {self.backend}）: {cmd[0]}",
             )
         except subprocess.TimeoutExpired as exc:
             parts = []

@@ -16,6 +16,7 @@ from typing import Any, Callable
 from pydantic import BaseModel, Field, ValidationError
 
 from vare.config import Config
+from vare.execution import CONTAINER_ROOT, docker_command, ensure_docker
 
 SKIP_DIRS = {
     ".git",
@@ -61,6 +62,7 @@ class Workspace:
         python: str = "",
         pytest_args: list[str] | None = None,
         test_timeout_s: float = 300.0,
+        runner_cfg: Any = None,
     ) -> None:
         self.root = Path(root).resolve()
         self.allow_write = allow_write
@@ -72,6 +74,8 @@ class Workspace:
         self.python = python or sys.executable
         self.pytest_args = list(pytest_args or ["-q"])
         self.test_timeout_s = test_timeout_s
+        self.runner_cfg = runner_cfg
+        self.backend = getattr(runner_cfg, "sandbox_backend", "local")
 
     @classmethod
     def from_config(cls, cfg: Config, root: Path | None = None) -> "Workspace":
@@ -86,6 +90,7 @@ class Workspace:
             python=cfg.runner.python,
             pytest_args=cfg.runner.pytest_args,
             test_timeout_s=cfg.runner.test_timeout_s,
+            runner_cfg=cfg.runner,
         )
 
     def rel(self, path: Path) -> str:
@@ -235,14 +240,27 @@ def edit_file(ws: Workspace, args: EditArgs) -> str:
 def run_tests(ws: Workspace, args: TestArgs) -> str:
     timeout = args.timeout_s or ws.test_timeout_s
     target = args.target or "."
-    cmd = [ws.python, "-m", "pytest", *ws.pytest_args, f"--rootdir={ws.root}", target]
+    if ws.backend == "docker":
+        ensure_docker()
+        argv = ["python", "-m", "pytest", *ws.pytest_args, f"--rootdir={CONTAINER_ROOT}", target]
+        cmd = docker_command(
+            ws.runner_cfg,
+            argv,
+            {CONTAINER_ROOT: ws.root},
+            CONTAINER_ROOT,
+            {"PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        cwd = None
+    else:
+        cmd = [ws.python, "-m", "pytest", *ws.pytest_args, f"--rootdir={ws.root}", target]
+        cwd = str(ws.root)
     env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         proc = subprocess.run(
             cmd,
-            cwd=ws.root,
+            cwd=cwd,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -251,7 +269,7 @@ def run_tests(ws: Workspace, args: TestArgs) -> str:
             env=env,
         )
     except FileNotFoundError as exc:
-        raise ToolError(f"找不到 Python 可执行文件: {ws.python}") from exc
+        raise ToolError(f"找不到可执行文件（后端 {ws.backend}）: {cmd[0]}") from exc
     except subprocess.TimeoutExpired as exc:
         partial = (exc.stdout or "") + (exc.stderr or "")
         if isinstance(partial, bytes):

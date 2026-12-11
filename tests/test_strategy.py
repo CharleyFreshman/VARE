@@ -198,6 +198,64 @@ def test_recovery_rolls_back_regression(tmp_path):
     assert "a * b" not in restored
 
 
+def test_recovery_keeps_changes_when_passed_ties(tmp_path):
+    """通过数持平不算退化：不回滚，保留本轮有效修改。"""
+    _build_dual_task(tmp_path)
+    cfg = make_cfg(tmp_path)
+    model = MockModel(
+        script(
+            {
+                "tool_calls": [
+                    {
+                        "name": "edit_file",
+                        "arguments": {
+                            "path": "calc.py",
+                            "old_string": "def add(a, b):\n    return a - b",
+                            "new_string": "def add(a, b):\n    return a + b",
+                        },
+                    }
+                ]
+            },
+            {"content": "修好 add"},
+            {
+                "tool_calls": [
+                    {
+                        "name": "edit_file",
+                        "arguments": {
+                            "path": "calc.py",
+                            "old_string": "def add(a, b):\n    return a + b",
+                            "new_string": "def add(a, b):\n    return a - b",
+                        },
+                    },
+                    {
+                        "name": "edit_file",
+                        "arguments": {
+                            "path": "calc.py",
+                            "old_string": "def sub(a, b):\n    return a + b",
+                            "new_string": "def sub(a, b):\n    return a - b",
+                        },
+                    },
+                ]
+            },
+            {"content": "换修 sub"},
+        )
+    )
+    outcome = run_task(
+        cfg,
+        _task(cfg, "task_777"),
+        model=model,
+        strategy="recovery",
+        max_rounds=2,
+        keep=True,
+        run_id="recovery-tie",
+    )
+    assert outcome.rounds == 2
+    assert not outcome.rolled_back
+    assert outcome.public_passed == 1
+    kept = (tmp_path / "ws" / "recovery-tie" / "repo" / "calc.py").read_text(encoding="utf-8")
+    assert "def sub(a, b):\n    return a - b" in kept  # 本轮修改保留，未被回滚
+
+
 def test_unknown_strategy_rejected(tmp_path):
     build_task(tmp_path, "task_001")
     cfg = make_cfg(tmp_path)

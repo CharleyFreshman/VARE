@@ -40,3 +40,9 @@ runner:
   strategy: direct
   max_rounds: 3
   repeat: 1
+  sandbox_backend: local   # local | docker；docker 需先构建 vare-sandbox 镜像
+  docker_image: vare-sandbox:latest
+  docker_cpus: 2.0
+  docker_memory: 1g
+  docker_pids_limit: 256
+  docker_user: ""

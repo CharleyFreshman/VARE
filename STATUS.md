@@ -1,15 +1,26 @@
 # STATUS
 
-**当前阶段**：W2 四策略 × 双模型实验全部跑完，报告待写
+**当前阶段**：W3 启动 — P0-1 Recovery 回滚修复、P0-2 Docker 后端、P0-3 真实仓库任务已完成，P0-4 轨迹数据管线待启动
 **最近更新**：2026-12-11
-**计划**：[PLAN.md](PLAN.md)（W2，做完即删）　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
+**计划**：[PLAN.md](PLAN.md)　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
+
+## W3 起步产出（2026-12-11）
+
+| 项 | 内容 | 证据 |
+| --- | --- | --- |
+| P0-1 Recovery 回滚条件 | 只在公开通过数**严格下降**时回滚；持平视为有效改动，保留并 `commit` tie 快照；回滚与回滚后重验耗时计入墙钟 | `tests/test_strategy.py::test_recovery_keeps_changes_when_passed_ties`、`test_recovery_rolls_back_regression` |
+| P0-2 Docker 执行后端 | 新增 [vare/execution.py](vare/execution.py) 与 [docker/sandbox.Dockerfile](docker/sandbox.Dockerfile)；`runner.sandbox_backend=local/docker`，容器内 `--network none`、`--read-only` + tmpfs `/tmp`、`--cpus/--memory/--pids-limit`、`no-new-privileges`；Verifier 与 `run_tests` 共用；daemon 缺失直接抛 `DockerError`，不降级 | `tests/test_execution.py`（含 daemon 可用时真跑容器）；docker 后端实跑 task_001：public 1 / hidden 2，success=true |
+| P0-3 真实仓库任务 | [task_056](benchmark/tasks/task_056/task.json)：RAG 事实核查项目冻结快照（parsing/bm25/locate/judge/pipeline 五模块 + 4 篇语料），三处跨模块缺陷；manifest 56 题，L4 13 题 | 初始公开测试失败、参考解公开+隐藏全过（`tests/test_benchmark.py`）；真实 30B direct 实跑：公开过、隐藏挂（只修了两处，未发现 BM25 IDF 无 `1+` 平滑），13 步 / 63.5k Token / 157s |
+
+**P0-1 遗留**：退化题 021/039/042/045 的 recovery 回归重跑未做（需集群），结论仍以修复前的矩阵为准。
+
 
 ## 能力落地（全部已实现并测试通过）
 
 - **策略层** `vare/runner/strategy.py`：`--strategy direct/retry/verifier/recovery`，同一套 harness、同一预算
   - `retry`：失败重置到 git 基线重跑，最多 `max_rounds` 轮，不给反馈
   - `verifier`：每轮跑公开测试，失败摘要回灌同工作区续修
-  - `recovery`：verifier + 最佳快照跟踪；公开通过数下降判退化，`git rollback` 回最佳快照并重诊断
+  - `recovery`：verifier + 最佳快照跟踪；公开通过数**严格下降**判退化，`git rollback` 回最佳快照并重诊断，持平保留改动
 - **沙箱**：`Sandbox.commit()` / `rollback()`（git 快照锚点），diff 以 baseline 为基准
 - **重复评测**：`--repeat N`，`report.json` 的 `per_task` 输出中位数与标准差（成功率、墙钟、Token、轮数），实验目录名带策略与重复数
 - **集群矩阵**：`scripts/run_matrix.py`（默认只估算，`--execute` 才跑），结果落 `experiments/<时间戳>-matrix/<strategy>/`
@@ -88,7 +99,7 @@
 ## 测试结果
 
 ```
-pytest  →  184 passed（单元测试 + 55 任务初始失败/参考解通过校验 + 分级数量校验）
+pytest  →  192 passed（单元测试 + 56 任务初始失败/参考解通过校验 + 分级数量校验 + Docker 后端命令构造）
 ```
 
 ## 关键缺陷记录（均已修复）
@@ -104,25 +115,22 @@ pytest  →  184 passed（单元测试 + 55 任务初始失败/参考解通过�
 9. **预算超支抛异常中断整批**：共享预算扣减后为负值，撞 `Budget` 的 `ge=0` 校验抛 `ValidationError`，强模型 3 个作业分别在第 10/6/7 次运行处崩掉且 report.json 全丢；修为 `max(0, limit-used)` 夹断 + 超支量单独记录（`budget_tokens_overrun`），并加 `test_budget_overdraft_stops_instead_of_crashing`
 10. **单任务异常中断整批**：`run_suite` 未捕获任务级异常；修为捕获后生成 `harness_error` 失败记录继续跑（`test_run_suite_continues_after_task_exception`）
 11. **集群计算节点默认 python 无 pytest**：`runner.python` 默认 `python` 解析到 `/usr/bin/python`；修为留空回退 `sys.executable`
+12. **Recovery 持平误判退化**：通过数持平（甚至换了另一题修好）也触发 rollback，丢掉当轮有效改动；修为仅严格下降才回滚，持平 `commit` 新快照保留改动（`test_recovery_keeps_changes_when_passed_ties`）
+13. **无内核级隔离**：只有目录 + git + 路径白名单；修为新增 Docker 后端（禁网、只读根、限额、非降级），默认仍 `local`
 
 ## 已知局限
 
 | 级别 | 项 | 说明 |
 | --- | --- | --- |
-| P0 | 隔离安全性不足 | 受限执行环境（git 副本 + 路径白名单 + 受限子进程），无内核级隔离；Docker 后端待接入 |
-| P1 | W1/W2/W3 存量基线均单次 | 正式对照以集群 `--repeat 3` 矩阵为准 |
-| P1 | recovery rollback 条件未修 | 旧口径下 rollback 会丢弃当轮已修好部分；新口径与强模型上未再主导 |
-| P2 | 强模型只跑了 10 题 | 结论推广到全 55 题需弱/强模型各跑全量（约 1000 次），当前 NIM 免费额度是否撑得住未验证 |
+| P1 | 存量基线均单次 | W1/W2/W3 基线为单次运行，正式对照以集群 `--repeat 3` 矩阵为准 |
+| P1 | 修复后 recovery 未重跑 | 回滚条件已修，但 021/039/042/045 的回归验证与全量矩阵重跑未做，旧结论不能直接当新结论用 |
+| P1 | Docker 后端仅本地验证 | 容器跑的是 `vare-sandbox`（只装 pytest），集群节点未接 Docker；任务依赖第三方库时不适用 |
+| P2 | 强模型只跑了 10 题 | 结论推广到全 56 题需弱/强模型各跑全量，NIM 免费额度是否撑得住未验证 |
+| P2 | Benchmark 仍偏小 | 只有 task_056 一道真实仓库任务，其余仍是单文件微任务 |
 
 ## 下一步
 
-1. 写 `REPORT-W2.md`：旧口径全量矩阵 + 新口径 10 题 + 双模型 10 题完整配对，回答 RQ1（模型主导）/ RQ2（策略收益）
-2. recovery rollback 条件修复（只在通过数严格下降时回滚）+ 退化题验证
-3. Git 提交推送，清理 `.tmp/`
-
-## 待办（下阶段）
-
-1. 写 `REPORT-W2.md`：旧口径全量 + 新口径 10 题 + 双模型 10 题完整配对
-2. recovery rollback 条件修复（只在严格下降时回滚）+ 退化题验证
-3. 强模型全 55 题是否值得跑取决于 NIM 免费额度（每轮 20 万 Token × 300 次 ≈ 60M）
-4. RQ3 Context Engineering 从第 7 周开始（Naive/BM25/Agentic/Repository-aware 检索消融）
+1. P0-4 轨迹数据管线：`logs/` + `experiments/` → SFT JSONL（清洗、去重、质量标注、按任务划分 train/val/test）
+2. P0-1 回归：集群重跑 021/039/042/045 × recovery，确认不再拖坏
+3. P1-5 SFT：成功轨迹转工具调用示范，0.5B–3B LoRA
+4. `REPORT-W2.md` 与 W3 报告合并到 P3-16 统一写，数据已在 STATUS 存档

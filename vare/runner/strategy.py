@@ -128,23 +128,29 @@ def execute(
         prev_sig = sig
 
         passed = public.summary.passed
-        if round_no == total_rounds:
-            if strategy in TRACK_BEST and best_passed > passed:
-                sandbox.rollback(best_sha)
-                out.rolled_back = True
-                out.public = None  # 回滚后需重验
-            break
-
+        last_round = round_no == total_rounds
         if strategy in TRACK_BEST:
             if passed > best_passed:
                 best_passed = passed
-                best_sha = sandbox.commit(f"round{round_no}-best")
+                if not last_round:
+                    best_sha = sandbox.commit(f"round{round_no}-best")
                 goal = task.description + _feedback(public)
-            else:
+            elif passed < best_passed:
+                # 只有通过数严格下降才回滚；持平说明改动无害，保留并更新快照
+                t_restore = time.monotonic()
                 sandbox.rollback(best_sha)
                 out.rolled_back = True
                 out.public = None
+                if last_round:
+                    out.public = verifier.run_public(sandbox.repo)
+                out.wall_clock_s = round(out.wall_clock_s + (time.monotonic() - t_restore), 3)
                 goal = task.description + ROLLBACK_TMPL.format(best=best_passed, now=passed)
+            else:
+                if not last_round:
+                    best_sha = sandbox.commit(f"round{round_no}-tie")
+                goal = task.description + _feedback(public)
+            if last_round:
+                break
         elif strategy in FEEDBACK:
             goal = task.description + _feedback(public)
 

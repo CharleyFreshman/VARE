@@ -627,6 +627,18 @@
         "graph",
         "data-contract"
       ]
+    },
+    {
+      "id": "task_056",
+      "title": "修复 RAG 事实核查流水线的定位与判定缺陷",
+      "difficulty": "hard",
+      "level": "L4",
+      "tags": [
+        "bugfix",
+        "cross-file",
+        "retrieval",
+        "data-processing"
+      ]
     }
   ]
 }

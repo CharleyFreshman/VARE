@@ -1,0 +1,8 @@
+{
+  "id": "task_056",
+  "title": "修复 RAG 事实核查流水线的定位与判定缺陷",
+  "description": "repo 是从 RAG 事实核查项目冻结下来的多文件快照（解析 parsing.py / 打分 bm25.py / 定位 locate.py / 判定 judge.py / 流水线 pipeline.py）。当前存在三处缺陷：章节与段落错位、高频词的 IDF 为负导致检索选错文献、判定只检查陈述侧的否定而漏掉原文否定。请先用 search_files 与 read_file 理清数据流，再逐个修复，最后跑 test_pipeline.py 验证。",
+  "difficulty": "hard",
+  "tags": ["bugfix", "cross-file", "retrieval", "data-processing"],
+  "source": "RAG 事实核查项目冻结快照（BM25 两阶段定位 + 规则判定），语料替换为 4 篇小型样本"
+}

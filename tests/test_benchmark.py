@@ -16,7 +16,7 @@ def test_manifest_matches_task_dirs():
     manifest = json.loads((BENCH / "manifest.json").read_text(encoding="utf-8"))
     ids = [entry["id"] for entry in manifest["tasks"]]
     assert ids == TASK_IDS
-    assert len(ids) == 55
+    assert len(ids) == 56
     assert manifest["suite"] == "w3"
 
 
@@ -40,7 +40,7 @@ def test_levels_split():
     assert levels.count("L1") == 24
     assert levels.count("L2") == 4
     assert levels.count("L3") == 15
-    assert levels.count("L4") == 12
+    assert levels.count("L4") == 13
 
 
 def test_smoke_subset():

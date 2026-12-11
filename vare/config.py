@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = ROOT / "configs" / "default.yaml"
 
 STRATEGIES = ("direct", "retry", "verifier", "recovery")
+SANDBOX_BACKENDS = ("local", "docker")
 
 
 class ConfigError(RuntimeError):
@@ -70,6 +71,12 @@ class RunnerConfig(BaseModel):
     strategy: str = "direct"
     max_rounds: int = Field(default=3, ge=1)
     repeat: int = Field(default=1, ge=1)
+    sandbox_backend: str = "local"
+    docker_image: str = "vare-sandbox:latest"
+    docker_cpus: float = Field(default=2.0, gt=0)
+    docker_memory: str = "1g"
+    docker_pids_limit: int = Field(default=256, ge=16)
+    docker_user: str = ""  # 留空用镜像默认用户
 
     @field_validator("strategy")
     @classmethod
@@ -77,6 +84,14 @@ class RunnerConfig(BaseModel):
         if v not in STRATEGIES:
             raise ValueError(f"未知策略: {v!r}，可选 {', '.join(STRATEGIES)}")
         return v
+
+    @field_validator("sandbox_backend")
+    @classmethod
+    def _check_backend(cls, v: str) -> str:
+        if v not in SANDBOX_BACKENDS:
+            raise ValueError(f"未知执行后端: {v!r}，可选 {', '.join(SANDBOX_BACKENDS)}")
+        return v
+
 
 
 class Config(BaseModel):
