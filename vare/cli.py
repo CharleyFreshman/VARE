@@ -11,6 +11,7 @@ from vare.agent.loop import AgentLoop, load_mock_script
 from vare.agent.model import ModelClient
 from vare.agent.tools import Workspace
 from vare.config import STRATEGIES, Config, ConfigError
+from vare.data.dataset import load_samples, write_dataset
 from vare.evaluation.metrics import TaskOutcome, write_report
 from vare.runner.harness import run_suite, run_task
 from vare.runner.task import Task, TaskError
@@ -64,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument("--repeat", type=int, default=None, help="每个任务重复次数，报告给中位数与波动")
     evaluate.add_argument("--rounds", type=int, default=None, help="多轮策略的最大轮数")
+
+    data = sub.add_parser("data", help="从 logs/experiments 构建轨迹数据集")
+    data.add_argument("--logs", default=None, help="轨迹目录，默认取 runner.logs_dir")
+    data.add_argument("--experiments", default=None, help="实验报告目录，默认取 runner.experiments_dir")
+    data.add_argument("--out", default="data", help="输出目录，默认 data/")
+    data.add_argument("--seed", type=int, default=0, help="任务划分种子")
     return parser
 
 
@@ -233,6 +240,29 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_data(cfg: Config, args: argparse.Namespace) -> int:
+    logs = cfg.resolve(args.logs or cfg.runner.logs_dir)
+    if not logs.is_dir():
+        print(f"[data] 轨迹目录不存在: {logs}", file=sys.stderr)
+        return EXIT_ERROR
+    experiments = cfg.resolve(args.experiments or cfg.runner.experiments_dir)
+    samples, stats = load_samples(
+        logs, experiments if experiments.is_dir() else None, seed=args.seed
+    )
+    out_dir = cfg.resolve(args.out)
+    write_dataset(samples, stats, out_dir)
+    print(f"scanned       {stats['runs_scanned']} runs")
+    print(f"samples       {stats['samples']}  丢弃 {stats['dropped'] or '无'}")
+    print(f"quality       {stats['quality'] or '无'}")
+    for split in ("train", "val", "test"):
+        print(
+            f"{split:<13} {stats['split_samples'].get(split, 0):>4} 样本 / "
+            f"{len(stats['split_tasks'][split])} 任务"
+        )
+    print(f"output        {out_dir}")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -247,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run(cfg, args)
     if args.command == "evaluate":
         return cmd_evaluate(cfg, args)
+    if args.command == "data":
+        return cmd_data(cfg, args)
     return EXIT_ERROR
 
 

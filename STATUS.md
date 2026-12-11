@@ -1,6 +1,6 @@
 # STATUS
 
-**当前阶段**：W3 启动 — P0-1 Recovery 回滚修复、P0-2 Docker 后端、P0-3 真实仓库任务已完成，P0-4 轨迹数据管线待启动
+**当前阶段**：W3 启动 — P0 全部完成（Recovery 修复 / Docker 后端 / 真实仓库任务 / 轨迹数据管线），P1-5 SFT 待启动
 **最近更新**：2026-12-11
 **计划**：[PLAN.md](PLAN.md)　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
 
@@ -11,6 +11,7 @@
 | P0-1 Recovery 回滚条件 | 只在公开通过数**严格下降**时回滚；持平视为有效改动，保留并 `commit` tie 快照；回滚与回滚后重验耗时计入墙钟 | `tests/test_strategy.py::test_recovery_keeps_changes_when_passed_ties`、`test_recovery_rolls_back_regression` |
 | P0-2 Docker 执行后端 | 新增 [vare/execution.py](vare/execution.py) 与 [docker/sandbox.Dockerfile](docker/sandbox.Dockerfile)；`runner.sandbox_backend=local/docker`，容器内 `--network none`、`--read-only` + tmpfs `/tmp`、`--cpus/--memory/--pids-limit`、`no-new-privileges`；Verifier 与 `run_tests` 共用；daemon 缺失直接抛 `DockerError`，不降级 | `tests/test_execution.py`（含 daemon 可用时真跑容器）；docker 后端实跑 task_001：public 1 / hidden 2，success=true |
 | P0-3 真实仓库任务 | [task_056](benchmark/tasks/task_056/task.json)：RAG 事实核查项目冻结快照（parsing/bm25/locate/judge/pipeline 五模块 + 4 篇语料），三处跨模块缺陷；manifest 56 题，L4 13 题 | 初始公开测试失败、参考解公开+隐藏全过（`tests/test_benchmark.py`）；真实 30B direct 实跑：公开过、隐藏挂（只修了两处，未发现 BM25 IDF 无 `1+` 平滑），13 步 / 63.5k Token / 157s |
+| P0-4 轨迹数据管线 | `python -m vare data`：trajectory.jsonl 还原 chat 消息（tool_call_id 对齐）→ 清洗（无工具调用 / harness_error / 全无效 / 轨迹残缺）→ 按任务内容去重 → 质量标注 success/partial/failure → 按任务哈希划 train/val/test | 本地 61 条真实轨迹产出 60 样本（success 30 / partial 7 / failure 19 / unknown 4），train 42 任务、val 7、test 7；`tests/test_dataset.py` 7 项全绿 |
 
 **P0-1 遗留**：退化题 021/039/042/045 的 recovery 回归重跑未做（需集群），结论仍以修复前的矩阵为准。
 
@@ -130,7 +131,7 @@ pytest  →  192 passed（单元测试 + 56 任务初始失败/参考解通过�
 
 ## 下一步
 
-1. P0-4 轨迹数据管线：`logs/` + `experiments/` → SFT JSONL（清洗、去重、质量标注、按任务划分 train/val/test）
-2. P0-1 回归：集群重跑 021/039/042/045 × recovery，确认不再拖坏
-3. P1-5 SFT：成功轨迹转工具调用示范，0.5B–3B LoRA
+1. P1-5 SFT：成功轨迹（30 条本地样本先跑通流程）× 0.5B–3B LoRA，工具调用示范 + loss masking
+2. P0-1 回归：集群重跑 021/039/042/045 × recovery，确认不再拖坏；顺带把集群轨迹拉回本地扩充数据集
+3. P1-6 SFT 评测：Base vs SFT 同预算配对
 4. `REPORT-W2.md` 与 W3 报告合并到 P3-16 统一写，数据已在 STATUS 存档

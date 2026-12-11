@@ -101,6 +101,23 @@ daemon 不可用或镜像缺失时直接报错，不静默回退到 `local`。
 
 集群批量对照用 `scripts/run_matrix.py`：默认只打印估算（`L1 冒烟 5 题 + L2–L4 × 4 策略 × 3 次 = 377 次运行`），加 `--execute` 才真正跑，结果按策略落到 `experiments/<时间戳>-matrix/<strategy>/report.json` 与 `summary.json`。
 
+### 轨迹数据集
+
+```bash
+python -m vare data                      # logs/ + experiments/ → data/
+python -m vare data --logs logs --out data --seed 7
+```
+
+每个 `logs/<run_id>/trajectory.jsonl` 还原成 chat 消息（system + 目标 + assistant 工具调用 + tool 结果 + 终答），再按 `experiments/*/report.json` 标注质量：
+
+| 字段 | 含义 |
+| --- | --- |
+| `quality` | `success` / `partial`（公开过隐藏挂）/ `failure` / `unknown`（无对应报告） |
+| `split` | 按任务哈希划分 train/val/test，同一任务不跨集合 |
+| `stats` | 步数、工具调用数、无效调用、Token、public/hidden 结果 |
+
+清洗规则：无工具调用、`harness_error`、全部调用无效、缺 `run_start`/`run_end` 的轨迹直接丢弃；消息序列完全相同的重复运行只留第一条。输出 `data/dataset.jsonl` + `train/val/test.jsonl` + `stats.json`，均不进版本库。
+
 ## Benchmark
 
 `benchmark/manifest.json` 列出 `w3` 套件 56 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 27 个 + 真实仓库任务 1 个），每条带 `level` 分级，每个任务目录包含：
@@ -164,6 +181,7 @@ VARE/
   configs/          default.yaml、nim.yaml、nim-ultra.yaml
   docker/           执行沙箱镜像 Dockerfile
   scripts/          run_matrix.py 四策略对照
+  data/             轨迹数据集输出（gitignore，`python -m vare data` 生成）
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json
   logs/             <run_id>/trajectory.jsonl、result.json、config.json

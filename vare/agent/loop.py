@@ -94,6 +94,7 @@ class AgentLoop:
                 "model": self.cfg.model.name,
                 "workspace": str(self.workspace.root),
                 "max_steps": self.cfg.agent.max_steps,
+                "system_prompt": self.system_prompt,
             }
         )
         messages: list[Message] = [
