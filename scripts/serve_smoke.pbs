@@ -1,0 +1,73 @@
+#!/bin/bash
+#PBS -N vare_smoke
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=4:ngpus=1:mem=16gb
+#PBS -l walltime=00:40:00
+#PBS -j oe
+
+cd "$HOME/vare2" || exit 1
+export HF_HOME="$HOME/.cache/huggingface"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+
+TRAIN_PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+PORT=8023
+
+echo "node=$(hostname) start=$(date)"
+"$TRAIN_PY" -m vare.serve --model Qwen/Qwen2.5-Coder-1.5B-Instruct --port "$PORT" > serve_smoke.log 2>&1 &
+pid=$!
+i=0
+while [ "$i" -lt 150 ]; do
+  "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/health',timeout=2)" >/dev/null 2>&1 && break
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 2
+  i=$((i + 1))
+done
+
+PORT="$PORT" "$EVAL_PY" - <<'EOF'
+import json, os, urllib.request
+
+payload = {
+    "model": "local",
+    "messages": [
+        {"role": "system", "content": "你是编程助手，需要工具时调用工具。"},
+        {"role": "user", "content": "读取 src/a.py 的内容"},
+    ],
+    "temperature": 0.0,
+    "max_tokens": 96,
+    "tools": [
+        {
+            "type": "function",
+            "function": {
+                "name": "read_file",
+                "description": "读取工作区文件",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"path": {"type": "string"}},
+                    "required": ["path"],
+                },
+            },
+        }
+    ],
+}
+url = f"http://127.0.0.1:{os.environ['PORT']}/v1/chat/completions"
+req = urllib.request.Request(
+    url, data=json.dumps(payload).encode(), headers={"content-type": "application/json"}
+)
+body = json.load(urllib.request.urlopen(req, timeout=600))
+message = body["choices"][0]["message"]
+print("content", repr((message.get("content") or "")[:300]))
+print("tool_calls", json.dumps(message.get("tool_calls") or [], ensure_ascii=False)[:400])
+print("usage", body["usage"])
+print("ok", bool(message.get("tool_calls")) or bool(message.get("content")))
+EOF
+
+rc=$?
+kill "$pid" 2>/dev/null
+wait "$pid" 2>/dev/null
+echo "serve log tail:"
+tail -5 serve_smoke.log
+echo "exit=$rc end=$(date)"
+exit "$rc"

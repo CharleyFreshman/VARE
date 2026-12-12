@@ -46,9 +46,9 @@ class Sample:
 
 
 def index_outcomes(experiments_dir: Path) -> dict[str, dict[str, Any]]:
-    """run_id → 任务结果（来自各次 evaluate 的 report.json）。"""
+    """run_id → 任务结果（来自各次 evaluate 的 report.json，兼容矩阵的多层子目录）。"""
     index: dict[str, dict[str, Any]] = {}
-    for report in sorted(Path(experiments_dir).glob("*/report.json")):
+    for report in sorted(Path(experiments_dir).rglob("report.json")):
         try:
             data = json.loads(report.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):

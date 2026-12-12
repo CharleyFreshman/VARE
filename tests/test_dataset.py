@@ -158,6 +158,16 @@ def test_write_dataset_outputs(tmp_path):
     assert json.loads(paths["stats"].read_text(encoding="utf-8"))["samples"] == 1
 
 
+def test_index_outcomes_reads_nested_matrix_reports(tmp_path):
+    d = tmp_path / "exp" / "20260101-matrix" / "verifier"
+    d.mkdir(parents=True)
+    (d / "report.json").write_text(
+        json.dumps({"outcomes": [{"run_id": "task_001-r1", "task_id": "task_001", "success": True}]}),
+        encoding="utf-8",
+    )
+    assert index_outcomes(tmp_path / "exp")["task_001-r1"]["success"] is True
+
+
 def test_index_outcomes_ignores_broken_reports(tmp_path):
     d = tmp_path / "exp" / "bad"
     d.mkdir(parents=True)

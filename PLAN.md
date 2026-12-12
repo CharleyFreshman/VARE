@@ -26,8 +26,8 @@
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
-| P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 待启动 |
-| P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 待启动 |
+| P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 已完成（作业 1742689：A40，61 条成功样本 × 3 epoch = 12 步，train_loss 1.065，adapter 94M，`--check` 加载生成通过） |
+| P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成（19 题 × 12 步配对：base 0/19、调用准确率 0.000；SFT 10ep 0/19、0.909；12/19 题 0 次调用 → 只学到格式未学到行为） |
 | P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 待启动 |
 | P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking | 真实 GRPO 参数更新 + 稳定性分析 | 待启动 |
 | P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集 | 权重、配置、原始结果齐备可复算 | 待启动 |

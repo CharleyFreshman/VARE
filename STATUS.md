@@ -1,6 +1,6 @@
 # STATUS
 
-**当前阶段**：W3 启动 — P0 全部完成（Recovery 修复 / Docker 后端 / 真实仓库任务 / 轨迹数据管线），P1-5 SFT 待启动
+**当前阶段**：W3 启动 — P0 全部完成，P1-5 SFT 与 P1-6 配对评测完成（1.5B 只学到格式），P1-7 DPO 待定方案
 **最近更新**：2026-12-11
 **计划**：[PLAN.md](PLAN.md)　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
 
@@ -14,6 +14,13 @@
 | P0-4 轨迹数据管线 | `python -m vare data`：trajectory.jsonl 还原 chat 消息（tool_call_id 对齐）→ 清洗（无工具调用 / harness_error / 全无效 / 轨迹残缺）→ 按任务内容去重 → 质量标注 success/partial/failure → 按任务哈希划 train/val/test | 本地 61 条真实轨迹产出 60 样本（success 30 / partial 7 / failure 19 / unknown 4），train 42 任务、val 7、test 7；`tests/test_dataset.py` 7 项全绿 |
 
 **P0-1 遗留**：退化题 021/039/042/045 的 recovery 回归重跑未做（需集群），结论仍以修复前的矩阵为准。
+
+## 后训练（P1，2026-12-12）
+
+| 项 | 内容 | 证据 |
+| --- | --- | --- |
+| P1-5 SFT 实跑 | 集群 `~/vare_train`（torch 2.14.1+cu126 / transformers 5.27.1 / peft 0.22.0），数据 `python -m vare data` 从 `~/vare/logs` 1196 条轨迹构建（784 样本，success 109），按 success 过滤训练 61 条 | 作业 1742689（A40）：12 步 / 3 epoch，train_loss 1.232→0.9355（均值 1.0653），156s，token 97,923（label 31,486）；adapter `~/vare2/adapters/qwen25-coder-1.5b-sft`（94M），`--check` 加载生成通过 |
+| P1-6 SFT 评测 | 本地 OpenAI 兼容服务（`vare/serve.py`，base / +LoRA 同一端口协议）+ L2+L3 共 19 题 × 12 步预算配对。3 epoch（12 步）与 10 epoch（40 步，loss 0.764）两档 | 10 epoch 配对：base 0/19、tool_call_accuracy 0.000（3 次调用全无效）、avg_steps 1.10、1564 Token/题；SFT 0/19、accuracy 0.909（11 次调用 10 次有效）、avg_steps 1.42、3068 Token/题。19 题里 12 题 0 次工具调用、`stop_reason` 全为 completed → SFT 学到格式，没学到「先查再改」的行为 |
 
 
 ## 能力落地（全部已实现并测试通过）
@@ -131,7 +138,7 @@ pytest  →  192 passed（单元测试 + 56 任务初始失败/参考解通过�
 
 ## 下一步
 
-1. P1-5 SFT：成功轨迹（30 条本地样本先跑通流程）× 0.5B–3B LoRA，工具调用示范 + loss masking
+1. P1-7/8：在 1.5B SFT 只学到格式的前提下，先定扩数据（更长示范）还是换大基座
 2. P0-1 回归：集群重跑 021/039/042/045 × recovery，确认不再拖坏；顺带把集群轨迹拉回本地扩充数据集
-3. P1-6 SFT 评测：Base vs SFT 同预算配对
+3. P1-6 已出结论：19 题配对 base 0/19（调用准确率 0.000）、SFT 0/19（0.909），12/19 题零工具调用
 4. `REPORT-W2.md` 与 W3 报告合并到 P3-16 统一写，数据已在 STATUS 存档

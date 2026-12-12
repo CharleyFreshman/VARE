@@ -118,6 +118,55 @@ python -m vare data --logs logs --out data --seed 7
 
 清洗规则：无工具调用、`harness_error`、全部调用无效、缺 `run_start`/`run_end` 的轨迹直接丢弃；消息序列完全相同的重复运行只留第一条。输出 `data/dataset.jsonl` + `train/val/test.jsonl` + `stats.json`，均不进版本库。
 
+### SFT 训练
+
+训练只在集群 GPU 上跑，本地不训练模型，只做数据校验与冒烟：
+
+```bash
+python -m vare train --dry-run            # 本地：只统计样本/Token 估算，不 import torch
+python -m vare train --limit 8 --epochs 1 # 本地或登录节点小样本冒烟（无 GPU 时会退化为 CPU）
+```
+
+基座 `Qwen/Qwen2.5-Coder-1.5B-Instruct`（默认），LoRA（r=16 / alpha=32 / dropout=0.05，全部线性层），bf16 + gradient checkpointing，per-device bs=2 × grad_accum=8，lr 1e-4，cosine + 3% warmup，3 epoch，单样本最长 8192 Token。换模型/预算用环境变量（3B 用 `MODEL=Qwen/Qwen2.5-Coder-3B-Instruct EPOCHS=10 OUT=adapters/qwen25-coder-3b-sft-e10`）。
+
+损失掩码：`vare/train/dataset.py` 用 `apply_chat_template` 逐轮渲染定位每条 assistant 消息（`head = 渲染到生成提示`、`turn = 渲染到本轮结束`，断言 `text` 以二者为前缀），按字符偏移把 assistant 段的 token 写入 labels，system/user/tool 段置 `-100`；工具调用轮的 `tool_calls` 结构也在监督范围内。截断为右侧硬截断。
+
+集群提单（`scripts/train_sft.pbs`，`gpu` 队列 1 卡 8 核 32G 24h）：
+
+```bash
+scp scripts/train_sft.pbs songsifan@vanda:~/
+ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct EPOCHS=10 LIMIT=40 OUT=adapters/qwen25-coder-3b-sft-e10 qsub ~/train_sft.pbs"
+```
+
+PBS 内先用 `~/vare` 里归档的 `logs/` + `experiments/` 生成数据集（`deploy2.sh` 会重建 `~/vare2`，历史轨迹必须显式 `--logs ~/vare/logs --experiments ~/vare/experiments`），再用 `~/vare_train` 训练。产物落在 `OUT`（默认 `adapters/qwen25-coder-1.5b-sft/`：adapter + tokenizer + `train_meta.json`，含 loss 曲线与样本/Token 统计）。`LIMIT` 非 0 时只取前 N 条样本，用于小预算对照。
+
+训练环境独立于评测环境：`~/vare_train`（torch 2.15 cu121 + transformers + peft + accelerate + datasets），`~/vare_py` 不动。训练 venv 只装训练依赖，因此集群上跑 `python -m vare.train.sft`（纯标准库入口），不经过 `vare.cli`。
+
+### SFT 评测
+
+集群没有 vLLM，`vare/serve.py` 用 transformers + peft 起一个 OpenAI 兼容的最小服务（HTTP 只用标准库，生成串行），`vare evaluate` 直接打本地端口做 Base/SFT 配对评测：
+
+```bash
+python -m vare.serve --dry-run                              # 本地：只校验消息转换与工具调用解析，不 import torch
+python -m vare.serve --port 8021                            # 基座
+python -m vare.serve --port 8021 --adapter adapters/qwen25-coder-1.5b-sft
+```
+
+- 请求：OpenAI 消息 → chat template，`tool_calls.function.arguments` 必须转 dict（Qwen 模板用 `arguments | tojson`，字符串会被转义成字面量），`tools` 原样交给 `apply_chat_template`。
+- 回复：把 `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` 拆成 OpenAI `tool_calls` 并返回 `usage`；非法块留在正文里当普通文本。`<tool_call>` 标记必认（工具名不校验）；json 代码块与裸 JSON 只有在工具名在本次 `tools` 里声明、且不含 `name/arguments/parameters` 之外的字段时才认，裸 JSON 还要求整段以 `{` 开头——小模型常省略标记，这条放宽但不把正文里的示例当调用。
+- 配对配置：`configs/local-base.yaml` / `configs/local-sft.yaml`，除 `model.name` 外完全一致（temperature 0、max_tokens 1024、16 步、600s 墙钟、direct 策略），`runner.python` 指向评测 venv。
+
+集群多阶段作业 `scripts/eval_sft.pbs`：先起基座服务跑 `--suite w3-base`，再换 adapter 重启跑 `--suite w3-sft`，`--levels L2,L3` 同任务集同预算，最后打印两组指标。
+
+```bash
+scp scripts/eval_sft.pbs songsifan@vanda:~
+ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct ADAPTER=adapters/qwen25-coder-3b-sft-e10 PORT=8021 qsub scripts/eval_sft.pbs"
+```
+
+`MODEL` / `ADAPTER` 必须成对（3B adapter 不能挂到 1.5B 上），`LEVELS` 默认 `L2,L3`（19 题）。作业结束会打印所有 `experiments/*-w3-{base,sft}-*/report.json` 的关键指标，多份历史报告按时间戳区分，取最新一对。
+
+`scripts/serve_smoke.pbs` 是单题冒烟：起服务 → 发一次带工具的请求 → 打印 content/tool_calls/usage → 退出，确认真模型上的模板与解析都成立，再烧长作业。
+
 ## Benchmark
 
 `benchmark/manifest.json` 列出 `w3` 套件 56 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 27 个 + 真实仓库任务 1 个），每条带 `level` 分级，每个任务目录包含：
@@ -174,13 +223,16 @@ VARE/
     cli.py          python -m vare 入口
     trace.py        JSONL 轨迹与终态快照
     execution.py    执行后端：local / docker
+    serve.py        OpenAI 兼容本地推理服务（transformers + LoRA，供配对评测）
     agent/          模型适配器、四工具、Agent Loop
     runner/         任务schema、git 沙箱、pytest Verifier、策略层（strategy.py）、任务编排
     evaluation/     指标汇总与报告
+    data/           轨迹数据管线（logs/experiments → SFT JSONL）
+    train/          SFT：chat template 损失掩码 + LoRA 训练
   benchmark/        manifest.json + 56 个任务
-  configs/          default.yaml、nim.yaml、nim-ultra.yaml
+  configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft.yaml（本地服务配对）
   docker/           执行沙箱镜像 Dockerfile
-  scripts/          run_matrix.py 四策略对照
+  scripts/          run_matrix.py 四策略对照、train_sft.pbs 集群 SFT 作业、serve_smoke.pbs + eval_sft.pbs 配对评测
   data/             轨迹数据集输出（gitignore，`python -m vare data` 生成）
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json

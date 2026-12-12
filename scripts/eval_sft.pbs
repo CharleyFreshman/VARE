@@ -1,0 +1,73 @@
+#!/bin/bash
+#PBS -N vare_eval
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="$HOME/.cache/huggingface"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+export VARE_LOCAL_KEY=local
+
+TRAIN_PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-1.5B-Instruct}"
+ADAPTER="${ADAPTER:-adapters/qwen25-coder-1.5b-sft}"
+PORT="${PORT:-8021}"
+LEVELS="${LEVELS:-L2,L3}"
+
+echo "node=$(hostname) port=$PORT levels=$LEVELS start=$(date)"
+nvidia-smi -L || exit 1
+
+"$EVAL_PY" -m vare data --logs "$HOME/vare/logs" --experiments "$HOME/vare/experiments" --out data || exit 1
+
+ready() {
+  "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/health',timeout=2)" >/dev/null 2>&1
+}
+
+run_one() {
+  local tag="$1" adapter="$2"
+  echo "== $tag adapter=${adapter:-none} start=$(date)"
+  "$TRAIN_PY" -m vare.serve --model "$MODEL" --adapter "$adapter" --port "$PORT" > "serve_$tag.log" 2>&1 &
+  local pid=$!
+  local i=0
+  while [ "$i" -lt 150 ]; do
+    ready && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 2
+    i=$((i + 1))
+  done
+  if ! ready; then
+    echo "server $tag 未就绪，日志尾部："
+    tail -40 "serve_$tag.log"
+    kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+    return 1
+  fi
+  "$EVAL_PY" -m vare -c "configs/local-$tag.yaml" evaluate --suite "w3-$tag" --levels "$LEVELS" --strategy direct
+  local rc=$?
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  echo "== $tag rc=$rc end=$(date)"
+  return "$rc"
+}
+
+run_one base "" || exit 1
+run_one sft "$ADAPTER" || exit 1
+
+"$EVAL_PY" - <<'EOF'
+import glob, json
+
+keys = ("task_count", "success_count", "success_rate", "public_pass_rate", "hidden_pass_rate",
+        "tool_call_accuracy", "invalid_call_rate", "avg_steps", "avg_tool_calls",
+        "avg_tokens", "total_tokens", "avg_wall_clock_s", "harness_error_tasks")
+for path in sorted(glob.glob("experiments/*-w3-base-*/report.json") + glob.glob("experiments/*-w3-sft-*/report.json")):
+    metrics = json.load(open(path, encoding="utf-8"))["metrics"]
+    print(path)
+    for key in keys:
+        if key in metrics:
+            print(f"  {key:<20} {metrics[key]}")
+EOF
+echo "exit=$? end=$(date)"

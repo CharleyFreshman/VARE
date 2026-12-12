@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N vare_sft
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="$HOME/.cache/huggingface"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+
+PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+EPOCHS="${EPOCHS:-3}"
+LIMIT="${LIMIT:-0}"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-1.5B-Instruct}"
+OUT="${OUT:-adapters/qwen25-coder-1.5b-sft}"
+
+echo "node=$(hostname) model=$MODEL epochs=$EPOCHS limit=$LIMIT out=$OUT start=$(date)"
+nvidia-smi -L || exit 1
+"$PY" -c "import torch,transformers,peft;print('torch',torch.__version__,'tf',transformers.__version__,'peft',peft.__version__,'cuda',torch.cuda.is_available(),torch.cuda.get_device_name(0))" || exit 1
+
+# 训练数据在集群侧从 logs/ + experiments/ 生成（含全部矩阵轨迹）
+# 注意：deploy2.sh 会重建 ~/vare2，历史轨迹与报告在 ~/vare 里，必须显式指定
+"$EVAL_PY" -m vare data --logs "$HOME/vare/logs" --experiments "$HOME/vare/experiments" --out data || exit 1
+
+"$PY" -m vare.train.sft \
+  --data data/train.jsonl \
+  --out "$OUT" \
+  --model "$MODEL" \
+  --quality success \
+  --epochs "$EPOCHS" --lr 1e-4 --batch-size 2 --grad-accum 8 --max-len 8192 --limit "$LIMIT"
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  "$PY" -m vare.train.sft --check --model "$MODEL" --out "$OUT" --data data/test.jsonl
+  rc=$?
+fi
+echo "exit=$rc end=$(date)"
+exit "$rc"

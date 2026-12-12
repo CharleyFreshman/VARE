@@ -15,6 +15,7 @@ from vare.data.dataset import load_samples, write_dataset
 from vare.evaluation.metrics import TaskOutcome, write_report
 from vare.runner.harness import run_suite, run_task
 from vare.runner.task import Task, TaskError
+from vare.train.sft import TrainConfig, run as run_sft
 
 EXIT_OK = 0
 EXIT_ERROR = 2
@@ -71,6 +72,19 @@ def build_parser() -> argparse.ArgumentParser:
     data.add_argument("--experiments", default=None, help="实验报告目录，默认取 runner.experiments_dir")
     data.add_argument("--out", default="data", help="输出目录，默认 data/")
     data.add_argument("--seed", type=int, default=0, help="任务划分种子")
+
+    train = sub.add_parser("train", help="LoRA SFT 微调（需 GPU；--dry-run 只校验数据）")
+    train.add_argument("--data", default="data/train.jsonl", help="训练集 JSONL")
+    train.add_argument("--out", default="adapters/qwen25-coder-1.5b-sft", help="adapter 输出目录")
+    train.add_argument("--model", default=None, help="基座模型，默认 Qwen2.5-Coder-1.5B-Instruct")
+    train.add_argument("--quality", default="success", help="逗号分隔的质量过滤，all 表示全收")
+    train.add_argument("--max-len", type=int, default=8192, help="单样本最大 Token")
+    train.add_argument("--epochs", type=float, default=3.0)
+    train.add_argument("--lr", type=float, default=1e-4)
+    train.add_argument("--batch-size", type=int, default=2)
+    train.add_argument("--grad-accum", type=int, default=8)
+    train.add_argument("--limit", type=int, default=0, help="只取前 N 条（冒烟用）")
+    train.add_argument("--dry-run", action="store_true", help="只打印数据统计，不加载 torch")
     return parser
 
 
@@ -263,6 +277,36 @@ def cmd_data(cfg: Config, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_train(cfg: Config, args: argparse.Namespace) -> int:
+    quality = (
+        ()
+        if args.quality.strip().lower() == "all"
+        else tuple(x.strip() for x in args.quality.split(",") if x.strip())
+    )
+    tc = TrainConfig(
+        data=str(cfg.resolve(args.data)),
+        out=str(cfg.resolve(args.out)),
+        quality=quality,
+        max_len=args.max_len,
+        epochs=args.epochs,
+        lr=args.lr,
+        batch_size=args.batch_size,
+        grad_accum=args.grad_accum,
+        limit=args.limit,
+        dry_run=args.dry_run,
+    )
+    if args.model:
+        tc.model = args.model
+    try:
+        summary = run_sft(tc)
+    except (OSError, ValueError) as exc:
+        print(f"[train] {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    for key, value in summary.items():
+        print(f"{key:<20} {value}")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -279,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_evaluate(cfg, args)
     if args.command == "data":
         return cmd_data(cfg, args)
+    if args.command == "train":
+        return cmd_train(cfg, args)
     return EXIT_ERROR
 
 
