@@ -142,6 +142,20 @@ def build_parser() -> argparse.ArgumentParser:
     dpo.add_argument("--max-len", type=int, default=4096)
     dpo.add_argument("--limit", type=int, default=0, help="只取前 N 对（冒烟用）")
     dpo.add_argument("--dry-run", action="store_true", help="只打印数据统计，不加载 torch")
+
+    grpo = sub.add_parser("grpo", help="单步代码修复 + 公开测试可验证奖励的 GRPO")
+    grpo.add_argument("--data", default="benchmark/generated", help="任务目录（含 tasks/）")
+    grpo.add_argument("--out", default="adapters/qwen25-coder-3b-grpo", help="adapter 输出目录")
+    grpo.add_argument("--model", default=None, help="基座模型")
+    grpo.add_argument("--lr", type=float, default=1e-5)
+    grpo.add_argument("--epochs", type=float, default=1.0)
+    grpo.add_argument("--max-steps", type=int, default=-1, help="总优化步数上限（-1 用 epochs）")
+    grpo.add_argument("--num-generations", type=int, default=8, help="每题采样条数")
+    grpo.add_argument("--max-completion-length", type=int, default=768)
+    grpo.add_argument("--batch-size", type=int, default=8)
+    grpo.add_argument("--grad-accum", type=int, default=2)
+    grpo.add_argument("--limit", type=int, default=0, help="只用前 N 个任务（冒烟用）")
+    grpo.add_argument("--timeout", type=float, default=120.0, help="单次测试超时秒数")
     return parser
 
 
@@ -481,6 +495,33 @@ def cmd_dpo(cfg: Config, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_grpo(cfg: Config, args: argparse.Namespace) -> int:
+    from vare.train.grpo import run as run_grpo
+
+    model = args.model or cfg.model.name
+    try:
+        summary = run_grpo(
+            data=str(cfg.resolve(args.data)),
+            out=str(cfg.resolve(args.out)),
+            model=model,
+            epochs=args.epochs,
+            max_steps=args.max_steps,
+            lr=args.lr,
+            num_generations=args.num_generations,
+            max_completion_length=args.max_completion_length,
+            batch_size=args.batch_size,
+            grad_accum=args.grad_accum,
+            limit=args.limit,
+            timeout=args.timeout,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[grpo] {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    for key, value in summary.items():
+        print(f"{key:<20} {value}")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -507,6 +548,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_pref(cfg, args)
     if args.command == "dpo":
         return cmd_dpo(cfg, args)
+    if args.command == "grpo":
+        return cmd_grpo(cfg, args)
     return EXIT_ERROR
 
 

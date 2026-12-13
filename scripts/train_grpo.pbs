@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N vare_grpo
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+
+# 单步代码修复 GRPO：奖励 = 公开测试通过比例（无需成功轨迹）
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+
+PY="$HOME/vare_train/bin/python"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-3B-Instruct}"
+OUT="${OUT:-adapters/qwen25-coder-3b-grpo}"
+DATA="${DATA:-benchmark/generated}"
+EPOCHS="${EPOCHS:-1}"
+MAX_STEPS="${MAX_STEPS:--1}"
+LIMIT="${LIMIT:-0}"
+NUM_GEN="${NUM_GEN:-8}"
+LR="${LR:-1e-5}"
+TIMEOUT="${TIMEOUT:-120}"
+
+echo "node=$(hostname) model=$MODEL out=$OUT data=$DATA epochs=$EPOCHS max_steps=$MAX_STEPS limit=$LIMIT num_gen=$NUM_GEN lr=$LR start=$(date)"
+nvidia-smi -L || exit 1
+"$PY" -c "import torch,transformers,peft,trl,datasets;print('torch',torch.__version__,'tf',transformers.__version__,'trl',trl.__version__)" || exit 1
+
+"$PY" -m vare -c configs/local-gen.yaml grpo \
+  --data "$DATA" --out "$OUT" --model "$MODEL" \
+  --epochs "$EPOCHS" --max-steps "$MAX_STEPS" --limit "$LIMIT" \
+  --num-generations "$NUM_GEN" --lr "$LR" --timeout "$TIMEOUT"
+rc=$?
+echo "exit=$rc end=$(date)"
+exit "$rc"

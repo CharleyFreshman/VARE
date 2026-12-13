@@ -1,0 +1,215 @@
+"""GRPO：单步代码修复 + 可验证奖励（公开测试通过率）。
+
+训练形态：给定任务描述与缺陷实现文件全文，模型输出修复后的完整文件；
+奖励 = 公开测试通过比例（全过加满），失败/无法解析代码块计 0。
+这样不需要「成功轨迹」就能拿到梯度信号，适合小模型成功样本稀疏的场景。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+CODE_RE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.S)
+COUNT_RE = re.compile(r"(\d+) (passed|failed|errors?)")
+PROMPT = (
+    "你是代码修复助手。下面给出一个 Python 实现文件与它的 bug 现象，"
+    "请输出修复后的完整文件内容，放在一个 ```python 代码块里，不要解释。\n\n"
+    "任务：{description}\n\n文件 {name}：\n```python\n{code}\n```"
+)
+
+
+@dataclass
+class StepTask:
+    task_id: str
+    description: str
+    impl_name: str
+    files: dict[str, str]
+    tests: list[str] = field(default_factory=list)
+
+
+def extract_code(text: str) -> str | None:
+    match = CODE_RE.search(text or "")
+    if match:
+        return match.group(1)
+    stripped = (text or "").strip()
+    return stripped if stripped.startswith(("def ", "class ", "import ", "from ")) else None
+
+
+def load_step_tasks(benchmark_dir: Path, task_ids: list[str] | None = None) -> list[StepTask]:
+    tasks: list[StepTask] = []
+    base = Path(benchmark_dir) / "tasks"
+    for task_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+        if task_ids and task_dir.name not in task_ids:
+            continue
+        meta = json.loads((task_dir / "task.json").read_text(encoding="utf-8"))
+        repo = task_dir / "repo"
+        files = {
+            p.name: p.read_text(encoding="utf-8")
+            for p in sorted(repo.iterdir())
+            if p.is_file() and p.suffix == ".py"
+        }
+        impls = [name for name in files if not name.startswith("test_")]
+        tests = [name for name in files if name.startswith("test_")]
+        if len(impls) != 1 or not tests:
+            continue
+        tasks.append(
+            StepTask(
+                task_id=task_dir.name,
+                description=meta.get("description", ""),
+                impl_name=impls[0],
+                files=files,
+                tests=tests,
+            )
+        )
+    return tasks
+
+
+def _parse_counts(output: str) -> tuple[int, int]:
+    passed = failed = 0
+    for num, kind in COUNT_RE.findall(output):
+        if kind == "passed":
+            passed += int(num)
+        else:
+            failed += int(num)
+    return passed, failed
+
+
+def score_code(task_files: dict[str, str], tests: list[str], impl_name: str, code: str, timeout: float = 120.0) -> float:
+    """把生成的文件写进临时工作区跑公开测试，返回通过比例。"""
+    files = dict(task_files)
+    files[impl_name] = code
+    with tempfile.TemporaryDirectory(prefix="vare-grpo-") as tmp:
+        root = Path(tmp)
+        for name, text in files.items():
+            (root / name).write_text(text, encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                ["python", "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider", *tests],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return 0.0
+        passed, failed = _parse_counts(proc.stdout + proc.stderr)
+    total = passed + failed
+    if total == 0:
+        return 0.0
+    return round(passed / total, 4) if failed else 1.0
+
+
+def build_rows(tasks: list[StepTask], system_prompt: str = "") -> list[dict[str, Any]]:
+    rows = []
+    for task in tasks:
+        rows.append(
+            {
+                "prompt": [
+                    {"role": "system", "content": system_prompt} if system_prompt else None,
+                    {
+                        "role": "user",
+                        "content": PROMPT.format(
+                            description=task.description,
+                            name=task.impl_name,
+                            code=task.files[task.impl_name],
+                        ),
+                    },
+                ],
+                "task_id": task.task_id,
+                "files": json.dumps(task.files, ensure_ascii=False),
+                "tests": json.dumps(task.tests),
+                "impl_name": task.impl_name,
+            }
+        )
+        rows[-1]["prompt"] = [m for m in rows[-1]["prompt"] if m]
+    return rows
+
+
+def make_reward(timeout: float = 120.0):
+    """TRL 奖励函数：靠数据集列还原工作区，逐条 completion 跑公开测试。"""
+
+    def reward_public_tests(completions, files=None, tests=None, impl_name=None, **kwargs):
+        rewards: list[float] = []
+        for i, completion in enumerate(completions):
+            text = completion if isinstance(completion, str) else (
+                completion[-1].get("content", "") if completion else ""
+            )
+            code = extract_code(text)
+            if code is None:
+                rewards.append(0.0)
+                continue
+            task_files = json.loads(files[i])
+            tests_list = json.loads(tests[i])
+            rewards.append(score_code(task_files, tests_list, impl_name[i], code, timeout=timeout))
+        return rewards
+
+    return reward_public_tests
+
+
+def run(
+    data: str,
+    out: str,
+    model: str,
+    epochs: float = 1.0,
+    max_steps: int = -1,
+    lr: float = 1e-5,
+    num_generations: int = 8,
+    max_completion_length: int = 768,
+    batch_size: int = 8,
+    grad_accum: int = 2,
+    limit: int = 0,
+    seed: int = 0,
+    timeout: float = 120.0,
+) -> dict[str, Any]:
+    import torch
+    from datasets import Dataset
+    from peft import LoraConfig
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from trl import GRPOConfig, GRPOTrainer
+
+    tasks = load_step_tasks(Path(data))
+    if limit:
+        tasks = tasks[:limit]
+    rows = build_rows(tasks)
+    tokenizer = AutoTokenizer.from_pretrained(model, trust_remote_code=True)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    net = AutoModelForCausalLM.from_pretrained(
+        model, torch_dtype=torch.bfloat16, device_map="cuda"
+    )
+    cfg = GRPOConfig(
+        output_dir=out,
+        learning_rate=lr,
+        per_device_train_batch_size=batch_size,
+        gradient_accumulation_steps=grad_accum,
+        num_generations=num_generations,
+        max_completion_length=max_completion_length,
+        num_train_epochs=epochs,
+        max_steps=max_steps,
+        logging_steps=1,
+        save_strategy="no",
+        report_to="none",
+        beta=0.04,
+        temperature=0.9,
+        seed=seed,
+    )
+    trainer = GRPOTrainer(
+        model=net,
+        reward_funcs=make_reward(timeout=timeout),
+        args=cfg,
+        train_dataset=Dataset.from_list(rows),
+        peft_config=LoraConfig(
+            r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
+            target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
+        ),
+    )
+    trainer.train()
+    trainer.save_model(out)
+    tokenizer.save_pretrained(out)
+    return {"tasks": len(tasks), "steps": trainer.state.global_step, "out": out}
