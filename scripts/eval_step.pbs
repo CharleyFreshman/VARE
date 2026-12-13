@@ -1,0 +1,53 @@
+#!/bin/bash
+#PBS -N vare_step_eval
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+
+# 单步修复评测：起服务 → 每题生成整份修复文件 → 公开测试通过率
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+export VARE_LOCAL_KEY=local
+
+TRAIN_PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-3B-Instruct}"
+ADAPTER="${ADAPTER:-}"
+PORT="${PORT:-8061}"
+TAG="${TAG:-step-base}"
+REPEAT="${REPEAT:-2}"
+TASKS="${TASKS:-}"
+
+echo "node=$(hostname) model=$MODEL adapter=$ADAPTER tag=$TAG start=$(date)"
+nvidia-smi -L || exit 1
+
+ADAPTER_ARG=""
+[ -n "$ADAPTER" ] && ADAPTER_ARG="--adapter $ADAPTER"
+"$TRAIN_PY" -m vare.serve --model "$MODEL" $ADAPTER_ARG --port "$PORT" > "serve_step_$PORT.log" 2>&1 &
+pid=$!
+for i in $(seq 1 200); do
+  "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/health',timeout=2)" >/dev/null 2>&1 && break
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 2
+done
+if ! "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/health',timeout=2)" >/dev/null 2>&1; then
+  echo "server 未就绪"; tail -40 "serve_step_$PORT.log"; kill "$pid" 2>/dev/null; exit 1
+fi
+
+CFG="cfg_step_$PORT.yaml"
+sed -e "s|^  base_url: .*|  base_url: http://127.0.0.1:$PORT/v1|" configs/local-gen.yaml > "$CFG" || exit 1
+TASK_ARG=""
+[ -n "$TASKS" ] && TASK_ARG="--tasks $TASKS"
+
+"$EVAL_PY" -m vare -c "$CFG" step-eval --dir benchmark/generated --repeat "$REPEAT" \
+  --out "experiments/$(date +%Y%m%d-%H%M%S)-$TAG" $TASK_ARG
+rc=$?
+kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+rm -f "$CFG"
+echo "exit=$rc end=$(date)"
+exit "$rc"

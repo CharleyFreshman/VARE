@@ -21,6 +21,8 @@ EPOCHS="${EPOCHS:-1}"
 MAX_STEPS="${MAX_STEPS:--1}"
 LIMIT="${LIMIT:-0}"
 NUM_GEN="${NUM_GEN:-8}"
+BATCH="${BATCH:-8}"
+GRAD_ACCUM="${GRAD_ACCUM:-2}"
 LR="${LR:-1e-5}"
 TIMEOUT="${TIMEOUT:-120}"
 
@@ -31,7 +33,8 @@ nvidia-smi -L || exit 1
 "$PY" -m vare -c configs/local-gen.yaml grpo \
   --data "$DATA" --out "$OUT" --model "$MODEL" \
   --epochs "$EPOCHS" --max-steps "$MAX_STEPS" --limit "$LIMIT" \
-  --num-generations "$NUM_GEN" --lr "$LR" --timeout "$TIMEOUT"
+  --num-generations "$NUM_GEN" --batch-size "$BATCH" --grad-accum "$GRAD_ACCUM" \
+  --lr "$LR" --timeout "$TIMEOUT"
 rc=$?
 echo "exit=$rc end=$(date)"
 exit "$rc"

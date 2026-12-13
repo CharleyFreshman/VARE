@@ -186,6 +186,26 @@ ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct ADAPTER=
 
 评测复用 `scripts/eval_sft.pbs`，用 `TAG=dpo` + `ADAPTER=<DPO adapter>` + `configs/local-dpo.yaml`，与原 base/sft 同题同预算配对比较。
 
+### GRPO（单步修复 + 可验证奖励）
+
+拒绝采样 SFT 需要成功轨迹，而 3B/7B 在 AI 生成题上的成功率只有 1.5–6%（见 STATUS），拿不到足量正样本。GRPO 不需要成功轨迹：把任务压成单步决策，奖励直接来自公开测试。
+
+```bash
+python -m vare grpo --data benchmark/generated --model Qwen/Qwen2.5-Coder-3B-Instruct \
+  --out adapters/qwen25-coder-3b-grpo --limit 8 --max-steps 2 --num-generations 2 --batch-size 2
+ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct LIMIT=8 MAX_STEPS=2 NUM_GEN=2 BATCH=2 qsub scripts/train_grpo.pbs"
+```
+
+数据形态（[vare/train/grpo.py](vare/train/grpo.py)）：每题 input = 任务描述 + 缺陷实现文件全文，输出 = 修复后的整份文件（`python` 代码块）。奖励 = 在临时工作区跑公开测试的通过比例（全过为 1，解析不出代码块为 0），逐条 completion 计算，因此奖励天然稠密。
+
+两个已知坑：训练 venv 需要 `httpx`（`vare` 包导入链会用到）；`per_device_train_batch_size` 必须 ≤ 数据行数且能被 `num_generations` 整除，否则 TRL 丢掉整批、训练 0 步——`clamp_batching` 已自动夹取。
+
+单步能力单独评测（不经过 Agent 循环）：
+
+```bash
+python -m vare step-eval --dir benchmark/generated --repeat 2 --out experiments/step-base
+```
+
 ## Benchmark
 
 `benchmark/manifest.json` 列出 `w3` 套件 56 个任务（W1 的 10 个 + W2 新增 18 个 + W3 新增 27 个 + 真实仓库任务 1 个），每条带 `level` 分级，每个任务目录包含：

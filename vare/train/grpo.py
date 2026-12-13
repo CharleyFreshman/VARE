@@ -81,7 +81,11 @@ def _parse_counts(output: str) -> tuple[int, int]:
 
 
 def score_code(task_files: dict[str, str], tests: list[str], impl_name: str, code: str, timeout: float = 120.0) -> float:
-    """把生成的文件写进临时工作区跑公开测试，返回通过比例。"""
+    """把生成的文件写进临时工作区跑公开测试，返回通过比例。
+
+    全挂时给 0.05 的「能编译」兜底分：GRPO 需要组内奖励有方差，
+    否则整批全 0（frac_reward_zero_std=1）梯度恒为 0。
+    """
     files = dict(task_files)
     files[impl_name] = code
     with tempfile.TemporaryDirectory(prefix="vare-grpo-") as tmp:
@@ -100,9 +104,13 @@ def score_code(task_files: dict[str, str], tests: list[str], impl_name: str, cod
             return 0.0
         passed, failed = _parse_counts(proc.stdout + proc.stderr)
     total = passed + failed
-    if total == 0:
+    if passed and total:
+        return round(passed / total, 4) if failed else 1.0
+    try:
+        compile(code, impl_name, "exec")
+    except SyntaxError:
         return 0.0
-    return round(passed / total, 4) if failed else 1.0
+    return 0.05
 
 
 def build_rows(tasks: list[StepTask], system_prompt: str = "") -> list[dict[str, Any]]:
@@ -152,6 +160,14 @@ def make_reward(timeout: float = 120.0):
     return reward_public_tests
 
 
+def clamp_batching(n_rows: int, batch_size: int, num_generations: int) -> tuple[int, int]:
+    """batch 必须能被 num_generations 整除且不超过数据量，否则 TRL 会丢掉整批、训练 0 步。"""
+    gens = max(2, min(num_generations, batch_size, max(2, n_rows)))
+    batch = max(gens, min(batch_size, n_rows))
+    batch -= batch % gens
+    return batch, gens
+
+
 def run(
     data: str,
     out: str,
@@ -177,11 +193,15 @@ def run(
     if limit:
         tasks = tasks[:limit]
     rows = build_rows(tasks)
+    batch_size, num_generations = clamp_batching(len(rows), batch_size, num_generations)
+    grad_accum = max(1, min(grad_accum, max(1, len(rows) // batch_size)))
     tokenizer = AutoTokenizer.from_pretrained(model, trust_remote_code=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     net = AutoModelForCausalLM.from_pretrained(
-        model, torch_dtype=torch.bfloat16, device_map="cuda"
+        model,
+        torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+        device_map="auto",
     )
     cfg = GRPOConfig(
         output_dir=out,
