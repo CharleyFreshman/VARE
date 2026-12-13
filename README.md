@@ -224,6 +224,8 @@ python -m vare generate --count 10 --out benchmark/generated
 
 L1 全部实测通过、对策略差异零信息，默认不参与 `evaluate`（默认 `--levels L2,L3,L4`）。其中 5 道标记 `smoke`（`task_001` 单文件、`006` 跨文件、`010` 配置合并、`023` 并发、`027` 状态机），用来快速验证 harness 本身（工具调用、沙箱、pytest 解析、隐藏测试隔离），`--smoke` 单独跑，约 1 分钟。
 
+小模型后训练对照反过来要用 L1：3B base 只能解 4/24，L2–L4 对它是全 0，只有 L1 能区分 base / SFT / DPO。命令：`LEVELS=L1 TAG=sft ADAPTER=adapters/<tag> qsub scripts/eval_sft.pbs`。
+
 ### W3 新增任务
 
 `task_029`–`task_038` 从真实工程代码改造而来（BM25 定位、LLM 判定链路、攻击文本预处理、MNIST 非神经网络实验脚本），去掉数据集与密钥，只保留可离线验证的接口：

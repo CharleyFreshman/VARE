@@ -27,16 +27,16 @@
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
 | P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 已完成（作业 1742689：A40，61 条成功样本 × 3 epoch = 12 步，train_loss 1.065，adapter 94M，`--check` 加载生成通过） |
-| P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成（1.5B 19 题 × 12 步：base 0/19、调用准确率 0.000；SFT 10ep 0/19、0.909；12/19 题 0 次调用 → 只学到格式。3B 同题（作业 1744664，新解析器）：base 0/19、0.623、4.05 调用/题；SFT 0/19、0.622、11.42 调用/题、13.5k Token/题 → 3B 不缺工具格式，缺「改对代码」，且冗余调用增加；修复渲染后 SFT 学到的是「更频繁地调工具」有效调用率掉到 0.453，Token 翻两倍） |
-| P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 已完成但**负向**（`vare/data/preference.py` 45 对 / 9 任务；TRL DPO 12 步 train_loss 0.3959、preference accuracy 0.625–0.875；同 19 题评测 0/19，0/19 写文件、6 题撞 max_steps。原因：chosen 来自 30B 长轨迹、学生只学到「多轮不停」，且评测集对 3B 全难。待 L1 校准集复核） |
+| P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成（1.5B 19 题 × 12 步：base 0/19、调用准确率 0.000；SFT 10ep 0/19、0.909；12/19 题 0 次调用 → 只学到格式。3B 同题（作业 1744664，新解析器）：base 0/19、0.623、4.05 调用/题；SFT 0/19、0.622、11.42 调用/题、13.5k Token/题 → 3B 不缺工具格式，缺「改对代码」，且冗余调用增加；修复渲染后 SFT 学到的是「更频繁地调工具」有效调用率掉到 0.453，Token 翻两倍。L1 校准（2026-12-13）：base 4/24 → SFT 0/24，base 能解的 002/006/010/011 全丢且 SFT 一次都没写文件） |
+| P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 已完成但**负向**（`vare/data/preference.py` 45 对 / 9 任务；TRL DPO 12 步 train_loss 0.3959、preference accuracy 0.625–0.875；同 19 题评测 0/19，0/19 写文件、6 题撞 max_steps。原因：chosen 来自 30B 长轨迹、学生只学到「多轮不停」，且评测集对 3B 全难。L1 校准复核：DPO 1/24 vs 自己的 base 3/24，丢 007/022，仍 0 落盘。修正方向：在线采样 + chosen 长度 ≤1.3× rejected） |
 | P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking | 真实 GRPO 参数更新 + 稳定性分析 | 待启动 |
-| P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集 | 权重、配置、原始结果齐备可复算 | 待启动 |
+| P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集；先用 L1（3B base 4/24）做校准 | 权重、配置、原始结果齐备可复算 | 进行中（L1 校准已跑：base 4/24、SFT 0/24、DPO base 3/24、DPO 1/24，见 STATUS） |
 
 ### P2 — Benchmark 与上下文
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
-| P2-10 | AI 生成 Benchmark：强模型生成任务/初始代码/参考解/测试，自动执行 + Mutation Testing + 去重 + 人工抽样 | ≥30 个有效任务，答案不泄漏 | 进行中（生成器已可稳定出题：初始缺陷由参考解单点变异构造，首批 10 题收 7 题、`check-tasks` 复核 7/7 通过、无重复；落 `benchmark/generated/`，不进 manifest。距离 30 题还差扩充批次） |
+| P2-10 | AI 生成 Benchmark：强模型生成任务/初始代码/参考解/测试，自动执行 + Mutation Testing + 去重 + 人工抽样 | ≥30 个有效任务，答案不泄漏 | 已完成（30 题，`check-tasks` 30/30 `ok=True`、重复对 0；落 `benchmark/generated/`，不进 manifest。局限：单函数小题、部分题面提示偏强） |
 | P2-11 | Context Engineering：Naive / BM25 / Agentic / Repository-aware 检索消融，统一上下文 Token 预算 | 召回率、成功率、Token、成本四维对比 | 待启动 |
 | P2-12 | Adaptive Compute：何时 Verify / Retry / Rollback / Escalate / Stop | 固定预算下成功率与成本不劣于静态策略 | 待启动 |
 | P2-13 | 跨模型泛化：不同规模模型同 Benchmark 的策略收益与能力关系 | 至少 3 个规模档配对 | 待启动 |
