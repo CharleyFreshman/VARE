@@ -17,6 +17,8 @@ from vare.agent.loop import DEFAULT_SYSTEM_PROMPT
 from vare.trace import read_trajectory
 
 DROP_STOP_REASONS = {"harness_error"}
+# 闭环轨迹必须同时出现「改」与「跑测试」：只读型成功轨迹教不出落盘行为
+CLOSED_LOOP_TOOLS = frozenset({"edit_file", "run_tests"})
 
 
 @dataclass
@@ -132,6 +134,15 @@ def assign_split(task_id: str, seed: int, train: float = 0.7, val: float = 0.15)
     return "test"
 
 
+def _tool_names(messages: list[dict[str, Any]]) -> set[str]:
+    return {
+        call["function"]["name"]
+        for msg in messages
+        for call in msg.get("tool_calls") or ()
+        if call.get("function", {}).get("name")
+    }
+
+
 def load_samples(
     logs_dir: Path,
     experiments_dir: Path | None = None,
@@ -139,6 +150,8 @@ def load_samples(
     seed: int = 0,
     train: float = 0.7,
     val: float = 0.15,
+    max_steps: int = 0,
+    closed_loop: bool = False,
 ) -> tuple[list[Sample], dict[str, Any]]:
     logs_dir = Path(logs_dir)
     outcomes = index_outcomes(experiments_dir) if experiments_dir else {}
@@ -174,6 +187,12 @@ def load_samples(
         )
         if not any(m.get("role") == "tool" for m in messages):
             dropped["no_tool_result"] += 1
+            continue
+        if max_steps and (end.get("steps") or 0) > max_steps:
+            dropped["too_many_steps"] += 1
+            continue
+        if closed_loop and not CLOSED_LOOP_TOOLS <= _tool_names(messages):
+            dropped["not_closed_loop"] += 1
             continue
 
         run_id = run_dir.name

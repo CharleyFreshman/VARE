@@ -83,6 +83,10 @@ def build_parser() -> argparse.ArgumentParser:
     data.add_argument("--experiments", default=None, help="实验报告目录，默认取 runner.experiments_dir")
     data.add_argument("--out", default="data", help="输出目录，默认 data/")
     data.add_argument("--seed", type=int, default=0, help="任务划分种子")
+    data.add_argument("--max-steps", type=int, default=0, help="丢弃步数超过 N 的轨迹（0 不过滤）")
+    data.add_argument(
+        "--closed-loop", action="store_true", help="只保留同时调用 edit_file 与 run_tests 的轨迹"
+    )
 
     train = sub.add_parser("train", help="LoRA SFT 微调（需 GPU；--dry-run 只校验数据）")
     train.add_argument("--data", default="data/train.jsonl", help="训练集 JSONL")
@@ -324,7 +328,11 @@ def cmd_data(cfg: Config, args: argparse.Namespace) -> int:
         return EXIT_ERROR
     experiments = cfg.resolve(args.experiments or cfg.runner.experiments_dir)
     samples, stats = load_samples(
-        logs, experiments if experiments.is_dir() else None, seed=args.seed
+        logs,
+        experiments if experiments.is_dir() else None,
+        seed=args.seed,
+        max_steps=args.max_steps,
+        closed_loop=args.closed_loop,
     )
     out_dir = cfg.resolve(args.out)
     write_dataset(samples, stats, out_dir)

@@ -16,10 +16,12 @@ def _write_run(
     stop: str = "completed",
     final: str = "已修好",
     observation: str = "def add(a, b):\n    return a - b",
+    tools: tuple[str, ...] = ("read_file",),
+    steps: int = 2,
 ) -> None:
     d = logs / run_id
     d.mkdir(parents=True)
-    events = [
+    events: list[dict] = [
         {
             "type": "run_start",
             "run_id": run_id,
@@ -27,40 +29,47 @@ def _write_run(
             "goal": goal,
             "model": model,
         },
-        {
-            "type": "assistant",
-            "step": 1,
-            "content": None,
-            "tool_calls": [
-                {
-                    "id": "call_1",
-                    "name": "read_file",
-                    "arguments": {"path": "calc.py"},
-                    "raw_arguments": '{"path": "calc.py"}',
-                }
-            ],
-        },
-        {
-            "type": "tool",
-            "step": 1,
-            "name": "read_file",
-            "arguments": {"path": "calc.py"},
-            "observation": observation,
-            "ok": True,
-        },
-        {"type": "assistant", "step": 2, "content": final, "tool_calls": []},
+    ]
+    for index, name in enumerate(tools, start=1):
+        events.append(
+            {
+                "type": "assistant",
+                "step": index,
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": f"call_{index}",
+                        "name": name,
+                        "arguments": {"path": "calc.py"},
+                        "raw_arguments": '{"path": "calc.py"}',
+                    }
+                ],
+            }
+        )
+        events.append(
+            {
+                "type": "tool",
+                "step": index,
+                "name": name,
+                "arguments": {"path": "calc.py"},
+                "observation": observation,
+                "ok": True,
+            }
+        )
+    events.append({"type": "assistant", "step": len(tools) + 1, "content": final, "tool_calls": []})
+    events.append(
         {
             "type": "run_end",
             "run_id": run_id,
             "task_id": task_id,
             "stop_reason": stop,
             "completed": stop == "completed",
-            "steps": 2,
+            "steps": steps,
             "tool_calls": tool_calls,
             "invalid_tool_calls": invalid,
             "usage": {"prompt_tokens": 100, "completion_tokens": 34, "total_tokens": 134},
-        },
-    ]
+        }
+    )
     (d / "trajectory.jsonl").write_text(
         "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n", encoding="utf-8"
     )
@@ -143,6 +152,24 @@ def test_split_is_by_task_and_deterministic(tmp_path):
     assert [s.split for s in again] == [s.split for s in samples]
     assert sum(stats["split_samples"].values()) == 12
     assert assign_split("task_001", 7) == assign_split("task_001", 7)
+
+
+def test_max_steps_filter_drops_long_runs(tmp_path):
+    logs = tmp_path / "logs"
+    _write_run(logs, "task_001-r1", "task_001", steps=8)
+    _write_run(logs, "task_002-r1", "task_002", steps=4, final="短轨迹")
+    samples, stats = load_samples(logs, None, max_steps=6)
+    assert [s.task_id for s in samples] == ["task_002"]
+    assert stats["dropped"] == {"too_many_steps": 1}
+
+
+def test_closed_loop_filter_requires_edit_and_tests(tmp_path):
+    logs = tmp_path / "logs"
+    _write_run(logs, "task_001-r1", "task_001", tools=("read_file",))
+    _write_run(logs, "task_002-r1", "task_002", tools=("read_file", "edit_file", "run_tests"))
+    samples, stats = load_samples(logs, None, closed_loop=True)
+    assert [s.task_id for s in samples] == ["task_002"]
+    assert stats["dropped"] == {"not_closed_loop": 1}
 
 
 def test_write_dataset_outputs(tmp_path):
