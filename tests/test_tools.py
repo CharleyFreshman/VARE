@@ -24,6 +24,14 @@ def test_tool_definitions_shape():
     assert defs["search_files"]["type"] == "function"
 
 
+def test_missing_file_error_lists_workspace_files(ws):
+    """猜错文件名时要直接给出真实文件，减少「文件不存在」的无效循环。"""
+    out = run_tool(ws, "read_file", {"path": "cache.py"})
+    assert "文件不存在" in out and "pkg/calc.py" in out
+    out = run_tool(ws, "edit_file", {"path": "cache.py", "old_string": "x", "new_string": "y"})
+    assert "pkg/test_calc.py" in out
+
+
 def test_search_finds_and_formats(ws):
     out = run_tool(ws, "search_files", {"pattern": r"def (add|test_add)"})
     assert "pkg/calc.py:1:" in out

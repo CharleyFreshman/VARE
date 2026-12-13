@@ -21,6 +21,7 @@ MODEL="${MODEL:-Qwen/Qwen2.5-Coder-3B-Instruct}"
 PORT="${PORT:-8051}"
 SUITE="${SUITE:-gen-pool}"
 CONFIG="${CONFIG:-configs/local-gen.yaml}"
+LEVELS="${LEVELS:-all}"
 TASKS="${TASKS:-}"
 TASKS="${TASKS//;/ }"
 TASKS="${TASKS// /,}"
@@ -41,8 +42,13 @@ if ! "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0
   echo "server 未就绪"; tail -40 "serve_sample_$PORT.log"; kill "$pid" 2>/dev/null; exit 1
 fi
 
-"$EVAL_PY" -m vare -c "$CONFIG" evaluate --suite "$SUITE" --levels all $TASK_ARG
+# 端口写回临时配置：多个采样/评测作业并行时互不抢端口
+CFG_TMP="cfg_sample_$PORT.yaml"
+sed -e "s|^  base_url: .*|  base_url: http://127.0.0.1:$PORT/v1|" "$CONFIG" > "$CFG_TMP" || exit 1
+
+"$EVAL_PY" -m vare -c "$CFG_TMP" evaluate --suite "$SUITE" --levels "$LEVELS" $TASK_ARG
 rc=$?
+rm -f "$CFG_TMP"
 kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
 echo "exit=$rc end=$(date)"
 exit "$rc"

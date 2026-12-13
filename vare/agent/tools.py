@@ -130,6 +130,12 @@ class Workspace:
         return files
 
 
+def _file_listing(ws: Workspace, limit: int = 12) -> str:
+    """报错时附带工作区文件清单：小模型常凭空猜文件名，直接给真实路径比让它再猜有用。"""
+    files = [ws.rel(path) for path in ws.iter_files(ws.root)[:limit]]
+    return "，".join(files) if files else "（空）"
+
+
 class SearchArgs(BaseModel):
     pattern: str = Field(description="Python 正则，逐行匹配文件内容")
     path: str = Field(default=".", description="相对工作区的目录或文件路径")
@@ -162,7 +168,7 @@ def search_files(ws: Workspace, args: SearchArgs) -> str:
         raise ToolError(f"正则非法: {exc}") from exc
     base = ws.resolve(args.path)
     if not base.exists():
-        raise ToolError(f"路径不存在: {args.path}")
+        raise ToolError(f"路径不存在: {args.path}；工作区文件: {_file_listing(ws)}")
     limit = args.max_results or ws.max_search_results
     hits: list[str] = []
     for file in ws.iter_files(base):
@@ -187,7 +193,7 @@ def search_files(ws: Workspace, args: SearchArgs) -> str:
 def read_file(ws: Workspace, args: ReadArgs) -> str:
     path = ws.resolve(args.path)
     if not path.exists():
-        raise ToolError(f"文件不存在: {args.path}")
+        raise ToolError(f"文件不存在: {args.path}；工作区文件: {_file_listing(ws)}")
     if not path.is_file():
         raise ToolError(f"不是文件: {args.path}")
     size = path.stat().st_size
@@ -222,7 +228,7 @@ def edit_file(ws: Workspace, args: EditArgs) -> str:
         path.write_text(args.new_string, encoding="utf-8")
         return f"已新建 {args.path}（{len(args.new_string)} 字符）"
     if not path.is_file():
-        raise ToolError(f"文件不存在: {args.path}")
+        raise ToolError(f"文件不存在: {args.path}；工作区文件: {_file_listing(ws)}")
     if path.stat().st_size > ws.max_file_chars:
         raise ToolError(f"文件过大 {path.stat().st_size} 字节，禁止整体编辑")
     text = path.read_text(encoding="utf-8")
