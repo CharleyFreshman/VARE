@@ -87,6 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     data.add_argument(
         "--closed-loop", action="store_true", help="只保留同时调用 edit_file 与 run_tests 的轨迹"
     )
+    data.add_argument("--task-prefix", default="", help="只保留 task_id 以此前缀开头的轨迹（如 gen_）")
 
     train = sub.add_parser("train", help="LoRA SFT 微调（需 GPU；--dry-run 只校验数据）")
     train.add_argument("--data", default="data/train.jsonl", help="训练集 JSONL")
@@ -333,6 +334,7 @@ def cmd_data(cfg: Config, args: argparse.Namespace) -> int:
         seed=args.seed,
         max_steps=args.max_steps,
         closed_loop=args.closed_loop,
+        task_prefix=args.task_prefix,
     )
     out_dir = cfg.resolve(args.out)
     write_dataset(samples, stats, out_dir)

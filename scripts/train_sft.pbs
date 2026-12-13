@@ -17,6 +17,7 @@ EVAL_PY="$HOME/vare_py/bin/python"
 EPOCHS="${EPOCHS:-3}"
 LIMIT="${LIMIT:-0}"
 MODEL="${MODEL:-Qwen/Qwen2.5-Coder-1.5B-Instruct}"
+QUALITY="${QUALITY:-success}"
 OUT="${OUT:-adapters/qwen25-coder-1.5b-sft}"
 DATA_DIR="${DATA_DIR:-data}"
 MAX_STEPS="${MAX_STEPS:-0}"
@@ -37,7 +38,7 @@ nvidia-smi -L || exit 1
   --data "$DATA_DIR/train.jsonl" \
   --out "$OUT" \
   --model "$MODEL" \
-  --quality success \
+  --quality "$QUALITY" \
   --epochs "$EPOCHS" --lr 1e-4 --batch-size 2 --grad-accum 8 --max-len 8192 --limit "$LIMIT"
 rc=$?
 if [ "$rc" -eq 0 ]; then

@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N vare_sample
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+
+# on-policy 采样：3B base 在 benchmark/generated 的 30 题上自采 4 次
+# 产物：logs/ 里的轨迹 + experiments/ 的报告，之后用 vare data --task-prefix gen_ 建训练集
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="$HOME/.cache/huggingface"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+export VARE_LOCAL_KEY=local
+
+TRAIN_PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-3B-Instruct}"
+PORT="${PORT:-8051}"
+SUITE="${SUITE:-gen-pool}"
+
+echo "node=$(hostname) model=$MODEL port=$PORT suite=$SUITE start=$(date)"
+nvidia-smi -L || exit 1
+
+"$TRAIN_PY" -m vare.serve --model "$MODEL" --port "$PORT" > "serve_sample_$PORT.log" 2>&1 &
+pid=$!
+for i in $(seq 1 150); do
+  "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/health',timeout=2)" >/dev/null 2>&1 && break
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 2
+done
+if ! "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/health',timeout=2)" >/dev/null 2>&1; then
+  echo "server 未就绪"; tail -40 "serve_sample_$PORT.log"; kill "$pid" 2>/dev/null; exit 1
+fi
+
+"$EVAL_PY" -m vare -c configs/local-gen.yaml evaluate --suite "$SUITE" --levels all
+rc=$?
+kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+echo "exit=$rc end=$(date)"
+exit "$rc"

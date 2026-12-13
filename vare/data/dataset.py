@@ -152,6 +152,7 @@ def load_samples(
     val: float = 0.15,
     max_steps: int = 0,
     closed_loop: bool = False,
+    task_prefix: str = "",
 ) -> tuple[list[Sample], dict[str, Any]]:
     logs_dir = Path(logs_dir)
     outcomes = index_outcomes(experiments_dir) if experiments_dir else {}
@@ -169,6 +170,10 @@ def load_samples(
         end = next((e for e in reversed(events) if e.get("type") == "run_end"), None)
         if not start or not end:
             dropped["incomplete_run"] += 1
+            continue
+        task_id = start.get("task_id") or run_dir.name.split("-")[0]
+        if task_prefix and not task_id.startswith(task_prefix):
+            dropped["task_prefix"] += 1
             continue
         if end.get("stop_reason") in DROP_STOP_REASONS:
             dropped["harness_error"] += 1
@@ -199,7 +204,7 @@ def load_samples(
         outcome = outcomes.get(run_id)
         sample = Sample(
             sample_id=run_id,
-            task_id=start.get("task_id") or run_id.split("-")[0],
+            task_id=task_id,
             run_id=run_id,
             model=start.get("model") or "",
             strategy=(outcome or {}).get("strategy", ""),

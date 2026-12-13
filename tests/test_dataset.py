@@ -172,6 +172,15 @@ def test_closed_loop_filter_requires_edit_and_tests(tmp_path):
     assert stats["dropped"] == {"not_closed_loop": 1}
 
 
+def test_task_prefix_filter_keeps_only_matching_tasks(tmp_path):
+    logs = tmp_path / "logs"
+    _write_run(logs, "task_001-r1", "task_001")
+    _write_run(logs, "gen_100_00_0-r1", "gen_100_00_0", final="生成的题")
+    samples, stats = load_samples(logs, None, task_prefix="gen_")
+    assert [s.task_id for s in samples] == ["gen_100_00_0"]
+    assert stats["dropped"] == {"task_prefix": 1}
+
+
 def test_write_dataset_outputs(tmp_path):
     logs = tmp_path / "logs"
     _write_run(logs, "task_001-r1", "task_001")
