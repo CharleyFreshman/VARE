@@ -29,7 +29,7 @@
 | P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 已完成（作业 1742689：A40，61 条成功样本 × 3 epoch = 12 步，train_loss 1.065，adapter 94M，`--check` 加载生成通过） |
 | P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成（1.5B 19 题 × 12 步：base 0/19、调用准确率 0.000；SFT 10ep 0/19、0.909；12/19 题 0 次调用 → 只学到格式。3B 同题（作业 1744664，新解析器）：base 0/19、0.623、4.05 调用/题；SFT 0/19、0.622、11.42 调用/题、13.5k Token/题 → 3B 不缺工具格式，缺「改对代码」，且冗余调用增加；修复渲染后 SFT 学到的是「更频繁地调工具」有效调用率掉到 0.453，Token 翻两倍。L1 校准（2026-12-13）：base 4/24 → SFT 0/24，base 能解的 002/006/010/011 全丢且 SFT 一次都没写文件。闭环过滤数据（22 条 success、≤12 步、含 edit+run_tests）重训后仍 0/24，in-sample 题也不落盘 → 结论：3B 上离线教师轨迹 SFT 不可行） |
 | P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 已完成但**负向**（`vare/data/preference.py` 45 对 / 9 任务；TRL DPO 12 步 train_loss 0.3959、preference accuracy 0.625–0.875；同 19 题评测 0/19，0/19 写文件、6 题撞 max_steps。原因：chosen 来自 30B 长轨迹、学生只学到「多轮不停」，且评测集对 3B 全难。L1 校准复核：DPO 1/24 vs 自己的 base 3/24，丢 007/022，仍 0 落盘。修正方向：在线采样 + chosen 长度 ≤1.3× rejected） |
-| P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking；先做 on-policy rejection sampling（学生自采成功轨迹再 SFT） | 真实 GRPO 参数更新 + 稳定性分析 | 待启动（离线 SFT/DPO 已负向，下一步转 on-policy） |
+| P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking；先做 on-policy rejection sampling（学生自采成功轨迹再 SFT） | 真实 GRPO 参数更新 + 稳定性分析 | 进行中（拒绝采样：3B 在 41 道生成题上 180 次采样仅 5 成功、6 题 2/24 探测；已改为单步修复 GRPO：`vare/train/grpo.py` + `scripts/train_grpo.pbs`，奖励=公开测试通过比例，冒烟作业 1749545） |
 | P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集；先用 L1（3B base 4/24）做校准 | 权重、配置、原始结果齐备可复算 | 进行中（L1 校准已跑：base 4/24、SFT 0/24、DPO base 3/24、DPO 1/24，见 STATUS） |
 
 ### P2 — Benchmark 与上下文
@@ -48,6 +48,16 @@
 | P3-14 | 可复现流水线：SFT/DPO/GRPO 训练 + Agent 评测一键复跑 | 干净环境按 README 复现 | 待启动 |
 | P3-15 | 整理 Benchmark、训练数据、配置、Adapter、运行指南 | 仓库自洽，无缺失引用 | 待启动 |
 | P3-16 | 消融、置信区间、失败案例（≥3 例）、技术报告（含 W2 实验归档） | 报告数据可回溯到 `experiments/` | 待启动 |
+
+## 最后 3 天（HPC GPU 到期前）冲刺协议
+
+目标不是把指标调好，而是把「训练-评测-产物」闭环跑完并留下可复算证据。
+
+1. **并行支路**：3B 继续攒采样样本；7B（`Qwen2.5-Coder-7B-Instruct`，HF 缓存放 `/scratch/songsifan/hf`）跑同一套 easy 题做能力对照。
+2. **判据**：7B 在 easy 题上成功率 ≥15% → 走 RFT（成功轨迹 SFT）；<5% → 直接 GRPO，不再做拒绝采样 SFT。
+3. **GRPO 定位为兜底主线**：单步修复（给定缺陷文件全文，输出整份修复文件），奖励 = 公开测试通过比例，不需要成功样本也能拿到梯度。
+4. **必须有交付**：无论指标正负，最后一天固定用来做统一口径评测（base/7B/RFT/GRPO）、Adapter 与训练配置存档、失败案例（≥3 例）与报告数据表。
+5. **不做的**：不再为 3B 调温度/提示；不再追加 DPO；不换评测集凑数字。
 
 ## 执行顺序
 
