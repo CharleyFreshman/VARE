@@ -129,7 +129,7 @@ python -m vare train --limit 8 --epochs 1 # 本地或登录节点小样本冒烟
 
 基座 `Qwen/Qwen2.5-Coder-1.5B-Instruct`（默认），LoRA（r=16 / alpha=32 / dropout=0.05，全部线性层），bf16 + gradient checkpointing，per-device bs=2 × grad_accum=8，lr 1e-4，cosine + 3% warmup，3 epoch，单样本最长 8192 Token。换模型/预算用环境变量（3B 用 `MODEL=Qwen/Qwen2.5-Coder-3B-Instruct EPOCHS=10 OUT=adapters/qwen25-coder-3b-sft-e10`）。
 
-损失掩码：`vare/train/dataset.py` 用 `apply_chat_template` 逐轮渲染定位每条 assistant 消息（`head = 渲染到生成提示`、`turn = 渲染到本轮结束`，断言 `text` 以二者为前缀），按字符偏移把 assistant 段的 token 写入 labels，system/user/tool 段置 `-100`；工具调用轮的 `tool_calls` 结构也在监督范围内。截断为右侧硬截断。
+损失掩码：`vare/train/dataset.py` 用 `apply_chat_template` 逐轮渲染定位每条 assistant 消息（`head = 渲染到生成提示`、`turn = 渲染到本轮结束`，断言 `text` 以二者为前缀），按字符偏移把 assistant 段的 token 写入 labels，system/user/tool 段置 `-100`；工具调用轮的 `tool_calls` 结构也在监督范围内。截断为右侧硬截断。训练前先过 `vare/chatml.py` 的 `openai_to_hf`：数据里 `arguments` 是字符串，不转 dict 会被模板二次转义，与推理服务看到的格式不一致。
 
 集群提单（`scripts/train_sft.pbs`，`gpu` 队列 1 卡 8 核 32G 24h）：
 
@@ -152,8 +152,8 @@ python -m vare.serve --port 8021                            # 基座
 python -m vare.serve --port 8021 --adapter adapters/qwen25-coder-1.5b-sft
 ```
 
-- 请求：OpenAI 消息 → chat template，`tool_calls.function.arguments` 必须转 dict（Qwen 模板用 `arguments | tojson`，字符串会被转义成字面量），`tools` 原样交给 `apply_chat_template`。
-- 回复：把 `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` 拆成 OpenAI `tool_calls` 并返回 `usage`；非法块留在正文里当普通文本。`<tool_call>` 标记必认（工具名不校验）；json 代码块与裸 JSON 只有在工具名在本次 `tools` 里声明、且不含 `name/arguments/parameters` 之外的字段时才认，裸 JSON 还要求整段以 `{` 开头——小模型常省略标记，这条放宽但不把正文里的示例当调用。
+- 请求：OpenAI 消息 → chat template，`tool_calls.function.arguments` 必须转 dict（Qwen 模板用 `arguments | tojson`，字符串会被转义成字面量），`tools` 原样交给 `apply_chat_template`；这一层在 [vare/chatml.py](vare/chatml.py)，训练与推理共用，避免两侧渲染不一致。
+- 回复：把 `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` 拆成 OpenAI `tool_calls` 并返回 `usage`；非法块留在正文里当普通文本。`<tool_call>` 标记必认（工具名不校验）；json 代码块与裸 JSON 只有在工具名在本次 `tools` 里声明、且不含 `name/arguments/parameters` 之外的字段时才认，裸 JSON 还要求整段以 `{` 开头。JSON 解析用 `strict=False`：小模型把多行代码直接写进 `new_string` 时会产生裸换行，不算调用失败。
 - 配对配置：`configs/local-base.yaml` / `configs/local-sft.yaml`，除 `model.name` 外完全一致（temperature 0、max_tokens 1024、16 步、600s 墙钟、direct 策略），`runner.python` 指向评测 venv。
 
 集群多阶段作业 `scripts/eval_sft.pbs`：先起基座服务跑 `--suite w3-base`，再换 adapter 重启跑 `--suite w3-sft`，`--levels L2,L3` 同任务集同预算，最后打印两组指标。
@@ -165,7 +165,26 @@ ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct ADAPTER=
 
 `MODEL` / `ADAPTER` 必须成对（3B adapter 不能挂到 1.5B 上），`LEVELS` 默认 `L2,L3`（19 题）。作业结束会打印所有 `experiments/*-w3-{base,sft}-*/report.json` 的关键指标，多份历史报告按时间戳区分，取最新一对。
 
-`scripts/serve_smoke.pbs` 是单题冒烟：起服务 → 发一次带工具的请求 → 打印 content/tool_calls/usage → 退出，确认真模型上的模板与解析都成立，再烧长作业。
+`scripts/serve_smoke.pbs` 是单题冒烟：起服务 → 发一次带工具的请求 → 打印 content/tool_calls/usage → 退出，确认真模型上的模板与解析都正常，再烧长作业。
+
+### DPO 偏好数据与训练
+
+偏好对从同一任务的成功/失败轨迹里构造，不引入新采样：
+
+```bash
+python -m vare pref                                                # data/dataset.jsonl → data/dpo/train.jsonl + train.stats.json
+python -m vare dpo --dry-run                                       # 只统计 pair 数 / 字符数 / Token 估算
+```
+
+配对规则（[vare/data/preference.py](vare/data/preference.py)）：只用指定划分（默认 `train`）的任务；`chosen` 取 `success` 且优先 Token 少的（离当前策略近、可学），`rejected` 取 `partial` 优先、其次 `failure`；每对的 `prompt`（system + user）必须逐字一致，否则丢弃；单对字符数超过 `--max-chars`（默认 12000）或重复的直接剔除；每任务最多 `--max-pairs` 对。统计会打印丢弃原因（`other_split` / `no_positive_task` / `prompt_mismatch` / `too_long` / `duplicate`）。
+
+训练走 TRL `DPOTrainer`（[vare/train/dpo.py](vare/train/dpo.py)）：LoRA（r=16）在已训好的 SFT adapter 上继续，`ref_model=None` 由 PEFT 关闭 adapter 隐式给出参考模型；`beta=0.1`、lr 5e-5、bs=1 × grad_accum=8、`max_length` 4096。数据在训练前用 chat template 渲染成 `prompt` / `chosen` / `rejected` 三段字符串，chosen/rejected 只保留 prompt 之后的部分，与推理服务的渲染路径一致（同样过 `openai_to_hf`）。
+
+```bash
+ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct ADAPTER=adapters/qwen25-coder-3b-sft-fix-e10 OUT=adapters/qwen25-coder-3b-dpo qsub scripts/train_dpo.pbs"
+```
+
+评测复用 `scripts/eval_sft.pbs`，用 `TAG=dpo` + `ADAPTER=<DPO adapter>` + `configs/local-dpo.yaml`，与原 base/sft 同题同预算配对比较。
 
 ## Benchmark
 
@@ -180,6 +199,17 @@ benchmark/tasks/task_001/
 ```
 
 覆盖类型：bug 修复、函数/类实现、数据处理、跨文件修改。`pytest tests/test_benchmark.py` 会验证每个任务初始公开测试失败、套用参考解后公开与隐藏测试全部通过。
+
+### AI 生成任务（P2-10）
+
+```bash
+python -m vare check-tasks                      # 全量校验：初始失败 / 参考解通过 / 变异杀死 / 去重
+python -m vare generate --count 10 --out benchmark/generated
+```
+
+生成流程（[vare/generator.py](vare/generator.py)）：强模型给出 JSON 规格（实现 + 公开测试 + 隐藏测试 + 参考解）→ 落盘成任务目录 → **用参考解的单点变异构造初始缺陷代码**（[vare/generate.py](vare/generate.py) 的 `mutated_variants`），要求公开测试至少一条失败 → 再跑 `validate_task`：初始失败、参考解公开+隐藏全过、变异被隐藏测试杀死、任务间 Jaccard 去重。校验失败把 pytest 输出回灌给模型重试，3 次仍失败则移入 `_rejected/`。
+
+初始缺陷由变异构造而不是模型自述，是因为小模型经常写出「能过自己公开测试的缺陷代码」（实测接受率约 1/3，主因 `initial_fail=False`）；改成构造后初始失败是确定性的。生成题只落 `benchmark/generated/`，不进 `manifest.json`，不参与正式评测。
 
 ### 分级
 
@@ -227,13 +257,13 @@ VARE/
     agent/          模型适配器、四工具、Agent Loop
     runner/         任务schema、git 沙箱、pytest Verifier、策略层（strategy.py）、任务编排
     evaluation/     指标汇总与报告
-    data/           轨迹数据管线（logs/experiments → SFT JSONL）
-    train/          SFT：chat template 损失掩码 + LoRA 训练
+    data/           轨迹数据管线（logs/experiments → SFT JSONL；同任务成功/失败 → DPO 偏好对）
+    train/          SFT（chat template 损失掩码 + LoRA）与 DPO（TRL DPOTrainer）
   benchmark/        manifest.json + 56 个任务
-  configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft.yaml（本地服务配对）
+  configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft/local-dpo.yaml（本地服务配对）
   docker/           执行沙箱镜像 Dockerfile
-  scripts/          run_matrix.py 四策略对照、train_sft.pbs 集群 SFT 作业、serve_smoke.pbs + eval_sft.pbs 配对评测
-  data/             轨迹数据集输出（gitignore，`python -m vare data` 生成）
+  scripts/          run_matrix.py 四策略对照、train_sft.pbs / train_dpo.pbs 集群训练作业、serve_smoke.pbs + eval_sft.pbs 配对评测
+  data/             轨迹数据集与偏好对输出（gitignore，`python -m vare data` / `pref` 生成）
   tests/            单元测试
   experiments/      每次 evaluate 的 report.json
   logs/             <run_id>/trajectory.jsonl、result.json、config.json

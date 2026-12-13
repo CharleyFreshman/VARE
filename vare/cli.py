@@ -12,9 +12,15 @@ from vare.agent.model import ModelClient
 from vare.agent.tools import Workspace
 from vare.config import STRATEGIES, Config, ConfigError
 from vare.data.dataset import load_samples, write_dataset
+from vare.data.preference import build_pairs, load_rows, write_pairs
 from vare.evaluation.metrics import TaskOutcome, write_report
+from vare.generate import duplicate_pairs, validate_task
+from vare.generator import generate_tasks
 from vare.runner.harness import run_suite, run_task
-from vare.runner.task import Task, TaskError
+from vare.runner.task import Task, TaskError, list_tasks, select_tasks
+from vare.runner.verifier import Verifier
+from vare.train.dpo import DPOConfig
+from vare.train.dpo import run as run_dpo
 from vare.train.sft import TrainConfig, run as run_sft
 
 EXIT_OK = 0
@@ -66,6 +72,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument("--repeat", type=int, default=None, help="每个任务重复次数，报告给中位数与波动")
     evaluate.add_argument("--rounds", type=int, default=None, help="多轮策略的最大轮数")
+    evaluate.add_argument(
+        "--exclude-split",
+        default=None,
+        help="从 data/stats.json 排除指定划分的任务（如 train,val），用于训练/测试隔离",
+    )
 
     data = sub.add_parser("data", help="从 logs/experiments 构建轨迹数据集")
     data.add_argument("--logs", default=None, help="轨迹目录，默认取 runner.logs_dir")
@@ -85,6 +96,41 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--grad-accum", type=int, default=8)
     train.add_argument("--limit", type=int, default=0, help="只取前 N 条（冒烟用）")
     train.add_argument("--dry-run", action="store_true", help="只打印数据统计，不加载 torch")
+
+    check = sub.add_parser("check-tasks", help="校验任务：初始失败、参考解通过、变异检测、去重")
+    check.add_argument("--dir", default=None, help="benchmark 目录，默认取 runner.benchmark_dir")
+    check.add_argument("--tasks", default=None, help="逗号分隔任务 ID，默认全部")
+    check.add_argument("--no-mutation", action="store_true", help="跳过变异检测（只验参考解）")
+    check.add_argument("--json", action="store_true", help="以 JSON 输出")
+
+    gen = sub.add_parser("generate", help="用强模型生成 benchmark 任务（初始失败 + 参考解 + 变异校验）")
+    gen.add_argument("--out", default="benchmark/generated", help="输出目录")
+    gen.add_argument("--count", type=int, default=10, help="要生成的任务数")
+    gen.add_argument("--attempts", type=int, default=3, help="每题最大重试次数")
+    gen.add_argument("--json", action="store_true", help="以 JSON 输出")
+
+    pref = sub.add_parser("pref", help="从轨迹数据集构建 DPO 偏好对（同任务成功 vs 失败）")
+    pref.add_argument("--data", default="data/dataset.jsonl", help="轨迹数据集 JSONL")
+    pref.add_argument("--out", default="data/dpo", help="输出目录")
+    pref.add_argument("--splits", default="train", help="只用哪些划分，逗号分隔")
+    pref.add_argument("--max-pairs", type=int, default=4, help="每任务最多几对")
+    pref.add_argument("--max-chars", type=int, default=12000, help="单对序列字符上限")
+    pref.add_argument("--name", default="train", help="输出文件名（不含扩展名）")
+    pref.add_argument("--json", action="store_true", help="以 JSON 输出统计")
+
+    dpo = sub.add_parser("dpo", help="LoRA DPO 偏好优化（需 GPU；--dry-run 只校验数据）")
+    dpo.add_argument("--data", default="data/dpo/train.jsonl", help="偏好对 JSONL")
+    dpo.add_argument("--out", default="adapters/qwen25-coder-1.5b-dpo", help="adapter 输出目录")
+    dpo.add_argument("--model", default=None, help="基座模型")
+    dpo.add_argument("--adapter", default="", help="在已有 SFT adapter 上继续训练")
+    dpo.add_argument("--beta", type=float, default=0.1)
+    dpo.add_argument("--lr", type=float, default=5e-5)
+    dpo.add_argument("--epochs", type=float, default=1.0)
+    dpo.add_argument("--batch-size", type=int, default=1)
+    dpo.add_argument("--grad-accum", type=int, default=8)
+    dpo.add_argument("--max-len", type=int, default=4096)
+    dpo.add_argument("--limit", type=int, default=0, help="只取前 N 对（冒烟用）")
+    dpo.add_argument("--dry-run", action="store_true", help="只打印数据统计，不加载 torch")
     return parser
 
 
@@ -192,6 +238,15 @@ def _print_row(o: TaskOutcome) -> None:
 
 def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
     task_ids = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else None
+    excluded: set[str] = set()
+    if args.exclude_split:
+        stats_path = cfg.resolve("data") / "stats.json"
+        if not stats_path.exists():
+            print(f"[evaluate] 缺少 {stats_path}，先跑 python -m vare data", file=sys.stderr)
+            return EXIT_ERROR
+        stats = json.loads(stats_path.read_text(encoding="utf-8"))
+        for split in args.exclude_split.split(","):
+            excluded |= set(stats.get("split_tasks", {}).get(split.strip(), []))
     levels: set[str] | None = None
     strategy = args.strategy or cfg.runner.strategy
     repeat = max(1, args.repeat or cfg.runner.repeat)
@@ -207,10 +262,18 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
         if args.smoke:
             levels = None
         suffix += "-smoke" if args.smoke else ("-" + "+".join(sorted(levels)) if levels else "")
+        task_ids = select_tasks(cfg.resolve(cfg.runner.benchmark_dir), levels=levels, smoke=args.smoke)
         print(
             f"filter        levels={','.join(sorted(levels)) if levels else 'all'} smoke={args.smoke}",
             flush=True,
         )
+    if excluded:
+        kept = [t for t in task_ids if t not in excluded]
+        print(f"exclude       {len(task_ids) - len(kept)} 题（{args.exclude_split}）", flush=True)
+        task_ids = kept
+        if not task_ids:
+            print("[evaluate] 排除后没有任务", file=sys.stderr)
+            return EXIT_ERROR
     print(f"strategy      {strategy}  轮数上限={max_rounds}  重复={repeat}", flush=True)
     print(
         f"{'task':<10} {'ok':<4} {'pub':<4} {'hid':<4} {'steps':>5} {'tools':>6} "
@@ -307,6 +370,99 @@ def cmd_train(cfg: Config, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_check_tasks(cfg: Config, args: argparse.Namespace) -> int:
+    root = cfg.resolve(args.dir or cfg.runner.benchmark_dir)
+    ids = [t.strip() for t in args.tasks.split(",") if t.strip()] if args.tasks else list_tasks(root)
+    if not ids:
+        print(f"[check-tasks] 没有任务: {root}", file=sys.stderr)
+        return EXIT_ERROR
+    verifier = Verifier(cfg)
+    rows = []
+    for task_id in ids:
+        row = validate_task(root / "tasks" / task_id, verifier, 0 if args.no_mutation else 4)
+        rows.append(row)
+        if not args.json:
+            print(
+                f"{row['task']:<10} initial_fail={row['initial_fail']!s:<5} solution_ok={row['solution_ok']!s:<5} "
+                f"killed={row['killed']}/{row['mutations_total']} ok={row['ok']}",
+                flush=True,
+            )
+            if not row["ok"] and row.get("detail"):
+                print(row["detail"][-400:])
+    pairs = duplicate_pairs([root / "tasks" / t for t in ids])
+    if args.json:
+        print(json.dumps({"tasks": rows, "duplicates": pairs}, ensure_ascii=False, indent=2))
+    else:
+        print("\n重复任务对（Jaccard >= 0.8）:", pairs or "无")
+    return EXIT_OK if all(r["ok"] for r in rows) and not pairs else EXIT_ERROR
+
+
+def cmd_generate(cfg: Config, args: argparse.Namespace) -> int:
+    out = cfg.resolve(args.out)
+    result = generate_tasks(cfg, out, count=args.count, attempts=args.attempts)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"accepted  {len(result['accepted'])}: {', '.join(result['accepted']) or '无'}")
+        print(f"rejected  {len(result['rejected'])}")
+        for item in result["rejected"]:
+            print(f"  {item['task']}  {item['reason'][:200]}")
+        print(f"duplicates {result['duplicates'] or '无'}")
+        print(f"output    {out}")
+    return EXIT_OK if result["accepted"] and not result["duplicates"] else EXIT_ERROR
+
+
+def cmd_pref(cfg: Config, args: argparse.Namespace) -> int:
+    path = cfg.resolve(args.data)
+    if not path.is_file():
+        print(f"[pref] 数据集不存在: {path}，先跑 python -m vare data", file=sys.stderr)
+        return EXIT_ERROR
+    splits = tuple(x.strip() for x in args.splits.split(",") if x.strip())
+    pairs, stats = build_pairs(
+        load_rows(path), splits=splits, max_pairs=args.max_pairs, max_chars=args.max_chars
+    )
+    if not pairs:
+        print(f"[pref] 没有可用偏好对（划分 {splits}）：{stats['dropped']}", file=sys.stderr)
+        return EXIT_ERROR
+    paths = write_pairs(pairs, stats, cfg.resolve(args.out), args.name)
+    if args.json:
+        print(json.dumps({"stats": stats, "paths": {k: str(v) for k, v in paths.items()}}, ensure_ascii=False, indent=2))
+        return EXIT_OK
+    print(f"pairs         {stats['pairs']} 对 / {stats['tasks']} 任务（划分 {','.join(splits)}）")
+    print(f"rejected      {stats['rejected_quality']}")
+    print(f"avg messages  chosen {stats['avg_chosen_messages']} / rejected {stats['avg_rejected_messages']}")
+    print(f"avg chars     chosen {stats['avg_chosen_chars']} / rejected {stats['avg_rejected_chars']}")
+    print(f"dropped       {stats['dropped'] or '无'}")
+    print(f"output        {paths['pairs']}")
+    return EXIT_OK
+
+
+def cmd_dpo(cfg: Config, args: argparse.Namespace) -> int:
+    dc = DPOConfig(
+        data=str(cfg.resolve(args.data)),
+        out=str(cfg.resolve(args.out)),
+        adapter=args.adapter,
+        beta=args.beta,
+        lr=args.lr,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        grad_accum=args.grad_accum,
+        max_len=args.max_len,
+        limit=args.limit,
+        dry_run=args.dry_run,
+    )
+    if args.model:
+        dc.model = args.model
+    try:
+        summary = run_dpo(dc)
+    except (OSError, ValueError) as exc:
+        print(f"[dpo] {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    for key, value in summary.items():
+        print(f"{key:<20} {value}")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -325,6 +481,14 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_data(cfg, args)
     if args.command == "train":
         return cmd_train(cfg, args)
+    if args.command == "check-tasks":
+        return cmd_check_tasks(cfg, args)
+    if args.command == "generate":
+        return cmd_generate(cfg, args)
+    if args.command == "pref":
+        return cmd_pref(cfg, args)
+    if args.command == "dpo":
+        return cmd_dpo(cfg, args)
     return EXIT_ERROR
 
 

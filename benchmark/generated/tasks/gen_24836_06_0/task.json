@@ -1,0 +1,13 @@
+{
+  "id": "gen_24836_06_0",
+  "title": "URL 查询参数编解码函数处理空值缺陷",
+  "description": "现有的 `encode_params` 函数在编码查询参数时，若遇到值为 `None` 的键值对，应该跳过该键值对而不是抛出异常或写入 'None' 字符串。`decode_params` 函数在解码时，如果遇到值为空字符串，应该返回 `None` 而不是空字符串。当前实现未能正确处理这些情况。请修复上述缺陷，使得编码和解码行为符合预期。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "params"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

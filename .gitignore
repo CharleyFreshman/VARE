@@ -12,6 +12,7 @@ logs/*.json
 experiments/**/raw/
 data/*.jsonl
 data/stats.json
+data/dpo/
 
 # temp scratch
 .tmp/

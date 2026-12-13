@@ -1,0 +1,12 @@
+{
+  "id": "gen_26453_18_2",
+  "title": "CSV 解析器类型推断函数处理布尔值缺陷",
+  "description": "现有的 CSV 类型推断函数在解析布尔值时存在缺陷。当单元格内容为 'True'、'False'、'true'、'false' 等时，函数未能正确识别为布尔类型，导致返回的数值为字符串类型。请修复该缺陷，使得函数能够正确识别并返回相应的布尔类型。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "csv",
+    "type-inference"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

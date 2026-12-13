@@ -1,0 +1,13 @@
+{
+  "id": "gen_24754_04_1",
+  "title": "分页游标计算边界错误",
+  "description": "分页系统中，calculate_cursor函数在计算游标时存在边界错误。当前实现在请求最后一页时返回错误的游标值，导致数据分页不完整。任务是修复这个边界计算问题，使得分页游标能够正确处理各种边界情况，包括最后一页的精确边界。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "pagination",
+    "cursor",
+    "boundary"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

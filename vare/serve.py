@@ -16,48 +16,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Sequence
 
+from vare.chatml import CALL_KEYS, openai_to_hf
 from vare.train.sft import HF_MODEL
 
 TOOL_CALL_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.S)
 FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
-CALL_KEYS = {"name", "arguments", "parameters"}
-
-
-def _arguments_to_dict(raw: Any) -> dict[str, Any]:
-    """Qwen 模板用 `arguments | tojson` 渲染，字符串会被转义成字面量，必须先转 dict。"""
-    if isinstance(raw, dict):
-        return raw
-    text = "" if raw is None else str(raw)
-    try:
-        parsed = json.loads(text or "{}")
-    except json.JSONDecodeError:
-        return {"_raw": text}
-    return parsed if isinstance(parsed, dict) else {"_value": parsed}
-
-
-def openai_to_hf(messages: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for msg in messages:
-        item: dict[str, Any] = {"role": msg.get("role", ""), "content": msg.get("content") or ""}
-        calls = msg.get("tool_calls") or []
-        if calls:
-            item["tool_calls"] = [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": (call.get("function") or {}).get("name") or "",
-                        "arguments": _arguments_to_dict((call.get("function") or {}).get("arguments")),
-                    },
-                }
-                for call in calls
-            ]
-        out.append(item)
-    return out
 
 
 def _load(raw: str) -> Any:
+    # 小模型常把多行代码直接写进字符串，裸换行不是合法 JSON，但对齐 Qwen 官方解析器时容忍
     try:
-        return json.loads(raw)
+        return json.loads(raw, strict=False)
     except json.JSONDecodeError:
         return None
 

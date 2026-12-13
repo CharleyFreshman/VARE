@@ -1,0 +1,12 @@
+{
+  "id": "gen_24804_05_0",
+  "title": "滑动窗口统计中窗口大小为零时崩溃",
+  "description": "实现文件中的 SlidingWindowStats 类用于计算滑动窗口的均值、方差和总和。当前实现在窗口大小为零时会抛出 ZeroDivisionError 异常，而根据预期，当窗口大小为零时，所有统计方法应返回 0 或相应的默认值。请修复使其能正确处理窗口大小为零的边界情况。",
+  "difficulty": "hard",
+  "tags": [
+    "bugfix",
+    "sliding-window",
+    "statistics"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

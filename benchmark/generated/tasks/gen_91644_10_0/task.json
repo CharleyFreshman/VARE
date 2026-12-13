@@ -1,0 +1,12 @@
+{
+  "id": "gen_91644_10_0",
+  "title": "指数退避重试时间表计算缺陷",
+  "description": "现有的 `retry_backoff_time` 函数在计算指数退避时间时存在缺陷。函数接收重试次数 `attempt`（从 0 开始）和基数 `base` 参数，应返回退避时间。当前实现在 `attempt=0` 时返回错误值，导致首次重试无需等待却返回非零值。请修复函数，使得：\n- 当 `attempt=0` 时返回 0（首次重试无需退避）\n- 当 `attempt=1` 时返回 `base^1 = base`\n- 当 `attempt=2` 时返回 `base^2`\n- 以此类推\n\n公开测试已验证基本行为，Agent 需确保所有测试通过。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "math",
+    "exponential"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

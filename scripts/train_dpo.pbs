@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N vare_dpo
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="$HOME/.cache/huggingface"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+
+PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-3B-Instruct}"
+ADAPTER="${ADAPTER:-adapters/qwen25-coder-3b-sft-fix-e10}"
+OUT="${OUT:-adapters/qwen25-coder-3b-dpo}"
+EPOCHS="${EPOCHS:-2}"
+BETA="${BETA:-0.1}"
+MAX_PAIRS="${MAX_PAIRS:-8}"
+
+echo "node=$(hostname) model=$MODEL adapter=$ADAPTER out=$OUT epochs=$EPOCHS beta=$BETA start=$(date)"
+nvidia-smi -L || exit 1
+"$PY" -c "import torch,transformers,peft,trl;print('torch',torch.__version__,'tf',transformers.__version__,'peft',peft.__version__,'trl',trl.__version__,'cuda',torch.cuda.is_available())" || exit 1
+
+# 轨迹来自 ~/vare（deploy 会重建 ~/vare2，历史轨迹不在新仓库里）
+"$EVAL_PY" -m vare data --logs "$HOME/vare/logs" --experiments "$HOME/vare/experiments" --out data || exit 1
+"$EVAL_PY" -m vare pref --data data/dataset.jsonl --out data/dpo --splits train --max-pairs "$MAX_PAIRS" || exit 1
+
+"$PY" -m vare.train.dpo \
+  --data data/dpo/train.jsonl \
+  --out "$OUT" \
+  --model "$MODEL" \
+  --adapter "$ADAPTER" \
+  --beta "$BETA" --lr 5e-5 --epochs "$EPOCHS" --batch-size 1 --grad-accum 8 --max-len 4096
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  "$PY" -m vare.train.sft --check --model "$MODEL" --out "$OUT" --data data/test.jsonl
+  rc=$?
+fi
+echo "exit=$rc end=$(date)"
+exit "$rc"

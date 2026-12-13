@@ -1,0 +1,13 @@
+{
+  "id": "gen_28513_10_1",
+  "title": "指数退避重试函数在零延迟和最大重试次数边界行为错误",
+  "description": "现有的 retry_with_backoff 函数在零延迟初始值和最大重试次数边界情况下的行为不符预期。具体表现为：当 initial_delay 为 0 时，退避时间计算不正确；当 max_retries 为 0 时，函数应立即返回默认值但实际不会；当调用次数等于 max_retries 时，退避时间计算不准确。请修复这些边界情况，使得函数在所有输入下都能正确实现指数退避重试机制。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "retry",
+    "backoff",
+    "exponential"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

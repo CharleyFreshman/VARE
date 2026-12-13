@@ -1,0 +1,12 @@
+{
+  "id": "gen_25164_11_0",
+  "title": "区间树查找返回错误区间",
+  "description": "现有的区间树实现在查找区间时返回了不在查询范围内的区间。请修复查找逻辑，使得 `query(start, end)` 方法只返回所有完全包含在区间 [start, end] 内的区间。",
+  "difficulty": "hard",
+  "tags": [
+    "bugfix",
+    "interval-tree",
+    "search"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

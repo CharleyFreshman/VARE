@@ -1,0 +1,13 @@
+{
+  "id": "gen_91016_06_0",
+  "title": "URL查询参数编解码函数的字符编码缺陷",
+  "description": "现有的 `encode_params` 和 `decode_params` 函数在处理 Unicode 字符和特殊字符时行为不符预期。`encode_params` 应该将字典参数编码为符合 RFC 3986 标准的查询字符串，保留 `~` 字符不编码；`decode_params` 应该将查询字符串解码回字典，正确处理 `+` 代表空格。现有实现在编码 `~` 时会错误地进行百分号编码，在解码时未正确处理 `+` 号。请修复这些缺陷，使得编码和解码过程能够正确 round-trip，同时满足 RFC 3986 标准。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "rfc3986"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

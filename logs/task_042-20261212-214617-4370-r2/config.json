@@ -1,0 +1,63 @@
+{
+  "run_id": "task_042-20261212-214617-4370-r2",
+  "task_id": "task_042",
+  "goal": "resume_plan(manifest, current_hash, modules) 返回需要执行的模块名列表（list[str]，按 modules 的原始顺序、不排序，已完成的模块被剔除）。manifest 是 dict 且必含 source_sha256：它与 current_hash 不一致时抛 ValueError('source mismatch')，该校验优先级最高，源文件变化后一律拒绝续跑。manifest 可选 completed_modules（缺失视为空列表）；其中出现不在 modules 内的模块名时抛 ValueError('unknown completed module')。manifest 缺少 source_sha256 键时抛 KeyError。函数不得修改入参 manifest 与 modules，返回值必须是新列表而不是 modules 本身；当所有模块都已完成时返回 []。校验通过且无需执行任何模块时同样返回 []。仅修改 task_impl.py；保留现有函数签名。\n\n【验证反馈】上一轮修改后公开测试仍未通过：0 passed / 1 failed。\n失败用例：test_public.py::test_source_hash_mismatch_rejected, test_public.py::test_unknown_completed_module_and_missing_key\n输出摘要：\n.FF                                                                      [100%]\n================================== FAILURES ===================================\n_____________________ test_source_hash_mismatch_rejected ______________________\ntest_public.py:10: in test_source_hash_mismatch_rejected\n    with pytest.raises(ValueError): resume_plan({'source_sha256':'abc','completed_modules':[]},'def',['a'])\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE ValueError\n________________ test_unknown_completed_module_and_missing_key ________________\ntest_public.py:15: in test_unknown_completed_module_and_missing_key\n    with pytest.raises(KeyError): resume_plan({'completed_modules':[]},'a',['a'])\n         ^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE KeyError\n=========================== short test summary info ===========================\nFAILED test_public.py::test_source_hash_mismatch_rejected - Failed: DID NOT RAISE ValueError\nFAILED test_public.py::test_unknown_completed_module_and_missing_key - Failed: DID NOT RAISE KeyError\n请先定位根因再改，不要重复上一轮失败的做法。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

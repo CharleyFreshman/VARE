@@ -1,0 +1,13 @@
+{
+  "id": "gen_28278_06_1",
+  "title": "URL查询参数编解码函数在特殊字符和空值处理不当",
+  "description": "现有的 `encode_params` 和 `decode_params` 函数在处理 URL 查询参数时存在缺陷。具体表现为：\n1. `encode_params` 函数在值为 `None` 时应返回空字符串，但实际返回 `'None'`；\n2. `encode_params` 函数在值为布尔 `False` 时应返回字符串 `'false'`，但实际返回 `'False'`；\n3. `decode_params` 函数在解析单个参数且值为空时（如 `'key='`），应返回 `{'key': ''}`，但实际返回 `{'key': None}`；\n4. `decode_params` 函数在解析多个相同键的重复参数时（如 `'a=1&a=2'`），应返回 `{'a': ['1', '2']}`，但实际只返回最后一次的值。\n\n请修复上述函数，使其正确处理所有情况。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "parsing"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

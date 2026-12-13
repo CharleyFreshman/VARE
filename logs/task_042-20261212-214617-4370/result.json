@@ -1,0 +1,19 @@
+{
+  "run_id": "task_042-20261212-214617-4370",
+  "task_id": "task_042",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 3,
+  "tool_calls": 2,
+  "invalid_tool_calls": 0,
+  "final_content": "Now I understand the current code and the issues. Let me analyze the problems:\n\n1. The source hash check is disabled (`if False and ...`)\n2. No explicit KeyError when `source_sha256` key is missing from manifest\n3. The validation order",
+  "usage": {
+    "prompt_tokens": 5103,
+    "completion_tokens": 1133,
+    "total_tokens": 6236
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 13.514,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

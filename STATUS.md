@@ -1,7 +1,7 @@
 # STATUS
 
-**当前阶段**：W3 启动 — P0 全部完成，P1-5 SFT 与 P1-6 配对评测完成（1.5B 只学到格式），P1-7 DPO 待定方案
-**最近更新**：2026-12-11
+**当前阶段**：W3→W4 — P0 全部完成（含 Recovery 四题回归 4/4）；P1-6 定位并修复训练/推理 `arguments` 渲染不一致；W4 DPO 链路（偏好数据 + TRL 训练 + 配对评测）已实现并提交集群作业，等 3B SFT 重训完成后依次跑
+**最近更新**：2026-12-12
 **计划**：[PLAN.md](PLAN.md)　**W1 详细报告**：[report/REPORT-W1.md](report/REPORT-W1.md)
 
 ## W3 起步产出（2026-12-11）
@@ -13,7 +13,7 @@
 | P0-3 真实仓库任务 | [task_056](benchmark/tasks/task_056/task.json)：RAG 事实核查项目冻结快照（parsing/bm25/locate/judge/pipeline 五模块 + 4 篇语料），三处跨模块缺陷；manifest 56 题，L4 13 题 | 初始公开测试失败、参考解公开+隐藏全过（`tests/test_benchmark.py`）；真实 30B direct 实跑：公开过、隐藏挂（只修了两处，未发现 BM25 IDF 无 `1+` 平滑），13 步 / 63.5k Token / 157s |
 | P0-4 轨迹数据管线 | `python -m vare data`：trajectory.jsonl 还原 chat 消息（tool_call_id 对齐）→ 清洗（无工具调用 / harness_error / 全无效 / 轨迹残缺）→ 按任务内容去重 → 质量标注 success/partial/failure → 按任务哈希划 train/val/test | 本地 61 条真实轨迹产出 60 样本（success 30 / partial 7 / failure 19 / unknown 4），train 42 任务、val 7、test 7；`tests/test_dataset.py` 7 项全绿 |
 
-**P0-1 遗留**：退化题 021/039/042/045 的 recovery 回归重跑未做（需集群），结论仍以修复前的矩阵为准。
+**P0-1 回归（2026-12-12 完成）**：退化题 `021/039/042/045` × recovery（NIM 30B，3 轮上限）**4/4 全过**——021 1 轮 / 39 1 轮 / 42 2 轮（撞 max_steps 仍 hidden 通过）/ 45 1 轮，`invalid_call_rate` 0.0，报告 `experiments/20261212-215041-w1-recovery/report.json`。修复前同四题成功率为 0–0.33，确认「公开通过数持平不回滚」修复有效。仍是单次运行，正式结论需 ×3 重复。
 
 ## 后训练（P1，2026-12-12）
 
@@ -21,6 +21,24 @@
 | --- | --- | --- |
 | P1-5 SFT 实跑 | 集群 `~/vare_train`（torch 2.14.1+cu126 / transformers 5.27.1 / peft 0.22.0），数据 `python -m vare data` 从 `~/vare/logs` 1196 条轨迹构建（784 样本，success 109），按 success 过滤训练 61 条 | 作业 1742689（A40）：12 步 / 3 epoch，train_loss 1.232→0.9355（均值 1.0653），156s，token 97,923（label 31,486）；adapter `~/vare2/adapters/qwen25-coder-1.5b-sft`（94M），`--check` 加载生成通过 |
 | P1-6 SFT 评测 | 本地 OpenAI 兼容服务（`vare/serve.py`，base / +LoRA 同一端口协议）+ L2+L3 共 19 题 × 12 步预算配对。3 epoch（12 步）与 10 epoch（40 步，loss 0.764）两档 | 10 epoch 配对：base 0/19、tool_call_accuracy 0.000（3 次调用全无效）、avg_steps 1.10、1564 Token/题；SFT 0/19、accuracy 0.909（11 次调用 10 次有效）、avg_steps 1.42、3068 Token/题。19 题里 12 题 0 次工具调用、`stop_reason` 全为 completed → SFT 学到格式，没学到「先查再改」的行为 |
+| P1-6c 修复渲染后 1.5B 配对 | 训练与推理的 `arguments` 渲染统一（`vare/chatml.py`），JSON 解析 `strict=False`；3 epoch 重训（12 步，loss 1.101，151.6s，adapter `qwen25-coder-1.5b-sft-fix`），同 19 题 × 12 步 | base 0/19、调用准确率 0.538、无效 0.462、0.68 调用/题、2624 Token/题；SFT 0/19、0.556、0.444、5.68 调用/题、5177 Token/题。工具调用从旧版 11 次/19 题升到 **108 次**、零调用基本消失，但 **SFT 19/19 题 diff=0**（base 也只有 task_037 写了 13 行）→ 1.5B 学会「查一下→总结结束」，从不落盘；瓶颈是「不会写」，不是工具格式 |
+| P1-6b 3B 配对评测 | `Qwen2.5-Coder-3B-Instruct` 同 19 题 × 12 步；训练 40 步（loss 0.747，13:56），adapter `qwen25-coder-3b-sft-e10`；新解析器（认 json 代码块与裸 JSON） | 作业 1744664：base 0/19、调用准确率 0.623、无效 0.378、avg_steps 2.47、4.05 调用/题、7369 Token/题；SFT 0/19、0.622、0.378、avg_steps 3.95、11.42 调用/题、13.5k Token/题。逐题 diff：base **19/19 题 diff=0**（只读不写）；SFT 只有 3/19 题真的写进文件（025 30 行、031 10 行、047 47 行），公开测试全挂。无效调用主因是 `edit_file` 的 `new_string` 里直接写裸换行 → `Invalid control character`，不是工具名错。**3B 不缺工具格式（0.62），缺「改对代码」，SFT 只是把调用量从 4.05 推到 11.42、Token 翻倍**；`task_033` 撞 16 步上限、`task_025` 单题 10 万 Token |
+| P1-7 DPO 偏好数据 | 新增 [vare/data/preference.py](vare/data/preference.py)：同任务 success → chosen（优先 Token 少）、partial/failure → rejected（partial 优先作难负例）；prompt 必须逐字一致；每任务上限 4 对、单对 ≤12000 字符；CLI `python -m vare pref` | 集群 784 样本 / 36 任务，`--splits train --max-pairs 8` → **45 对 / 9 任务**；丢弃 `other_split 216 / no_positive_task 10 / too_long 9 / no_negative_task 3`；rejected 里 `failure 43 / partial 2`；avg 字符 chosen 3898 / rejected 1700。局限：可用正样本只有 9 个训练任务，规模小且 chosen 出自 30B 教师，属离线（离策略）偏好 |
+| P1-7b DPO 训练 | 新增 [vare/train/dpo.py](vare/train/dpo.py)（TRL 1.20 `DPOTrainer`，LoRA 从 SFT adapter 续训、`ref_model=None` 走 PEFT 隐式参考、beta 0.1、bs1×accum8、max_len 4096）与 `scripts/train_dpo.pbs`；集群装 `trl 1.20.0`（不降级现有依赖）；CPU 随机小模型冒烟先跑通：4 对 / 2 步 / loss 0.6931 | 作业 1744919（3B，`ADAPTER=qwen25-coder-3b-sft-fix-e10`）：45 对 / 2 epoch / 12 步 / 155.2s，train_loss 0.3959，`rewards/accuracies` 0.625–0.875、`rewards/margins` 2.1–4.1（偏好对确实在被学），adapter `qwen25-coder-3b-dpo` |
+| P1-6d 3B SFT 修复版评测 | 作业 1744870 重训（10 epoch / 30 步 / loss 0.8145 / 614.7s），作业 1744920 同 19 题 × 12 步配对 | base 0/19、`tool_call_accuracy` 0.627、无效 0.373、1.95 步、3.53 调用/题、4795 Token/题、1/19 写文件；SFT 0/19、**0.453**、**0.547**、4.58 步、**34.5 调用/题**、23.4k Token/题、2/19 写文件、2 题撞 max_steps。**修复渲染后 SFT 比旧版更差**（旧版 0.622 / 11.4 调用），学到的只是「更频繁调用」，有效调用率反而掉 |
+| P1-7c DPO 评测 | 作业 1744921：同一 19 题 × 12 步，DPO 与它自己的 base 配对 | base 0/19、0.616、0.384、2.74 步、3.84 调用/题、7313 Token/题、3/19 写文件；DPO 0/19、0.588、0.412、**7.00 步**、21.8 调用/题、23.9k Token/题、**0/19 写文件**、6 题撞 max_steps。**DPO 负向**：chosen 是 30B 的长轨迹，学生只学到「多轮不停」，越发不落盘 |
+
+## P2-10 Benchmark 生成（2026-12-12）
+
+| 项 | 内容 | 证据 |
+| --- | --- | --- |
+| 可用出题模型 | NIM 免费目录 33 个模型里通用模型基本是 reasoning 型：`nemotron-3.5-lightning-30b-a3b`、`z-ai/glm-5.3-flash` 把 2048 token 全花在思考上、content 为空；`gemma-3-*`、`starcoder2-15b` 直接 404 | 逐个探测：`poolside/laguna-xs-2.1`（0.7s、无 reasoning）、`nvidia/nemotron-3.5-bolt-e4b`、`minimaxai/minimax-m3.1-flash`、`thinkingmachines/inkling-2-*` 可用 |
+| 首轮试跑（laguna-xs） | 3 题 × 3 次：接受 1 题（初始失败 + 参考解通过 + 变异 2/3 杀死），弃用 2 题，均为 `initial_fail=False`——模型写的「缺陷代码」能过它自己的公开测试 | 规格从 2048 抬到 4096 token 后 JSON 不再被截断（此前 `Expecting ',' delimiter` 是截断导致） |
+| 构造方式改为变异注入 | `generator.inject_bug`：用参考解的单点变异生成初始代码，要求公开测试至少挂一条，`initial_fail` 由构造保证；失败反馈区分「公开测试太弱」与「参考解不过」 | `tests/test_generator.py` 新增 2 项（模型初始代码本身正确时仍能构造出失败仓库；公开测试太弱时返回 False 而不是伪造缺陷），生成器相关 11 项全绿 |
+| 变异注入后试跑 | 同一模型、同一提示，4 题 × ≤3 次：**接受 4 / 弃用 0 / 重复 0**（改造前 3 题只接受 1 题） | 抽样 `gen_87553_02_0`（LRU+TTL，hard）：初始代码是参考解 `ttl <= 0` → `ttl < 0` 的单点变异，公开测试 3 条边界断言，变异被杀；描述是现象+验收，不含修法 |
+| 首批 10 题实跑 | 接受 **7/10**，弃用 3（1 例参考解过不了自己的公开测试、1 例公开测试太弱导致 `initial_fail=False`、1 例解与测试不一致）；`check-tasks` 独立复核 7/7 `ok=True`，Jaccard 去重无重复对 | `benchmark/generated/tasks/`（不进 manifest）：`gen_87769_01_2`…`gen_88509_09_1`，每题的初始失败/参考解/变异三项均通过 |
+| 失败尝试残留修复 | 此前只搬走「最后一次」失败尝试，前面几次留在 `tasks/` 里被 `check-tasks` 当成任务校验（首批复核出现 15 个目录 / 8 个 `ok=False`）；改为**每次失败立即移入 `_rejected/`** | `tests/test_generator.py::test_failed_attempts_move_out_of_tasks_dir`（1 次失败 + 1 次成功后 `tasks/` 只剩 1 个、`_rejected/` 1 个）；清理后复核 7/7 通过 |
+| 扩到 30 题（进行中） | 第二批 20 题收 19 题；`check-tasks` 复核 **25/25 全部 `ok=True`**，但跨批次出现 4 对重复（`24383/90065` 1.0；`24978/88389` 0.842；`24978/91405` 0.882；`88389/91405` 0.833）→ 每个重复簇保留最早一题，移走 3 题后 **22 题** | 生成器原来只在单批次内查重，现改为**与 `tasks/` 里已有任务比对 Jaccard**，命中即移入 `_rejected/` 并反馈「换主题」；`test_duplicate_of_existing_task_is_rejected` 通过，生成器相关 10 项全绿 |
 
 
 ## 能力落地（全部已实现并测试通过）
@@ -107,7 +125,7 @@
 ## 测试结果
 
 ```
-pytest  →  192 passed（单元测试 + 56 任务初始失败/参考解通过校验 + 分级数量校验 + Docker 后端命令构造）
+pytest  →  252 passed / 1 skipped（单元测试 + 56 任务初始失败/参考解通过校验 + 分级数量校验 + Docker 后端命令构造 + SFT/DPO 编码与偏好对校验）
 ```
 
 ## 关键缺陷记录（均已修复）
@@ -133,12 +151,14 @@ pytest  →  192 passed（单元测试 + 56 任务初始失败/参考解通过�
 | P1 | 存量基线均单次 | W1/W2/W3 基线为单次运行，正式对照以集群 `--repeat 3` 矩阵为准 |
 | P1 | 修复后 recovery 未重跑 | 回滚条件已修，但 021/039/042/045 的回归验证与全量矩阵重跑未做，旧结论不能直接当新结论用 |
 | P1 | Docker 后端仅本地验证 | 容器跑的是 `vare-sandbox`（只装 pytest），集群节点未接 Docker；任务依赖第三方库时不适用 |
+| P1 | DPO 偏好数据规模小 | train 划分只有 9 个任务同时有成功与失败轨迹（45 对），且 chosen 出自 30B 教师、学生是 3B，属离策略偏好；结论只能说明「链路通、方向是否有效」，不能当作 DPO 有效性的定论 |
 | P2 | 强模型只跑了 10 题 | 结论推广到全 56 题需弱/强模型各跑全量，NIM 免费额度是否撑得住未验证 |
 | P2 | Benchmark 仍偏小 | 只有 task_056 一道真实仓库任务，其余仍是单文件微任务 |
 
 ## 下一步
 
-1. P1-7/8：在 1.5B SFT 只学到格式的前提下，先定扩数据（更长示范）还是换大基座
-2. P0-1 回归：集群重跑 021/039/042/045 × recovery，确认不再拖坏；顺带把集群轨迹拉回本地扩充数据集
-3. P1-6 已出结论：19 题配对 base 0/19（调用准确率 0.000）、SFT 0/19（0.909），12/19 题零工具调用
-4. `REPORT-W2.md` 与 W3 报告合并到 P3-16 统一写，数据已在 STATUS 存档
+1. **评测集难度校准（已提交 1747091 / 1747092）**：3B base/SFT/DPO 三者在 L2+L3 上全是 0/19，这套题对 3B 过难、无法区分后训练效果。改跑 `LEVELS=L1`（24 题）：base+SFT 与 base+DPO 两组配对，先确认 base 有非零成功率，再谈 SFT/DPO 是否涨点
+2. 若 L1 上 SFT/DPO 仍无增益：结论定稿为「1.5B–3B 无法完成多文件修复」，后训练改做 SFT 数据质量（只保留「读→改→跑测试」闭环轨迹，剔除只读不写）或换 7B 级基座
+3. DPO 若要再试：改成在线拒绝采样（同任务多候选 + 公开测试，正负都来自学生自己的分布），并把 chosen 长度限制在 ≤1.3× rejected，避免学成「多轮不停」
+4. GRPO（P1-8）：奖励 = 公开测试通过 + 工具调用合法；先在小规模、base 有非零成功率的题上跑
+5. `REPORT-W2.md` 与 W3/W4 报告合并到 P3-16 统一写，数据已在 STATUS 存档

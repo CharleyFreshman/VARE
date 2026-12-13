@@ -17,10 +17,13 @@ TRAIN_PY="$HOME/vare_train/bin/python"
 EVAL_PY="$HOME/vare_py/bin/python"
 MODEL="${MODEL:-Qwen/Qwen2.5-Coder-1.5B-Instruct}"
 ADAPTER="${ADAPTER:-adapters/qwen25-coder-1.5b-sft}"
+TAG="${TAG:-sft}"
 PORT="${PORT:-8021}"
 LEVELS="${LEVELS:-L2,L3}"
+MODEL_TAG="${MODEL_TAG:-$(basename "$MODEL" | tr 'A-Z' 'a-z')}"
 
-echo "node=$(hostname) port=$PORT levels=$LEVELS start=$(date)"
+echo "node=$(hostname) port=$PORT levels=$LEVELS model=$MODEL adapter=$ADAPTER start=$(date)"
+touch .eval_marker
 nvidia-smi -L || exit 1
 
 "$EVAL_PY" -m vare data --logs "$HOME/vare/logs" --experiments "$HOME/vare/experiments" --out data || exit 1
@@ -31,8 +34,8 @@ ready() {
 
 run_one() {
   local tag="$1" adapter="$2"
-  echo "== $tag adapter=${adapter:-none} start=$(date)"
-  "$TRAIN_PY" -m vare.serve --model "$MODEL" --adapter "$adapter" --port "$PORT" > "serve_$tag.log" 2>&1 &
+  echo "== $tag model=$MODEL adapter=${adapter:-none} start=$(date)"
+  "$TRAIN_PY" -m vare.serve --model "$MODEL" --adapter "$adapter" --port "$PORT" > "serve_${MODEL_TAG}_$tag.log" 2>&1 &
   local pid=$!
   local i=0
   while [ "$i" -lt 150 ]; do
@@ -43,31 +46,40 @@ run_one() {
   done
   if ! ready; then
     echo "server $tag 未就绪，日志尾部："
-    tail -40 "serve_$tag.log"
+    tail -40 "serve_${MODEL_TAG}_$tag.log"
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
     return 1
   fi
-  "$EVAL_PY" -m vare -c "configs/local-$tag.yaml" evaluate --suite "w3-$tag" --levels "$LEVELS" --strategy direct
+  # 报告里的 model 名与端口都取实际服务参数，避免 3B 结果被标成 1.5B、非默认端口连不上
+  local cfg="cfg_${MODEL_TAG}_$tag.yaml"
+  sed -e "s|^  name: .*|  name: $MODEL_TAG-$tag|" \
+      -e "s|^  base_url: .*|  base_url: http://127.0.0.1:$PORT/v1|" \
+      "configs/local-$tag.yaml" > "$cfg" || return 1
+  "$EVAL_PY" -m vare -c "$cfg" evaluate --suite "w3-$tag" --levels "$LEVELS" --strategy direct
   local rc=$?
+  rm -f "$cfg"
   kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
   echo "== $tag rc=$rc end=$(date)"
   return "$rc"
 }
 
 run_one base "" || exit 1
-run_one sft "$ADAPTER" || exit 1
+run_one "$TAG" "$ADAPTER" || exit 1
 
-"$EVAL_PY" - <<'EOF'
-import glob, json
+"$EVAL_PY" - <<EOF
+import glob, json, os
 
-keys = ("task_count", "success_count", "success_rate", "public_pass_rate", "hidden_pass_rate",
-        "tool_call_accuracy", "invalid_call_rate", "avg_steps", "avg_tool_calls",
-        "avg_tokens", "total_tokens", "avg_wall_clock_s", "harness_error_tasks")
-for path in sorted(glob.glob("experiments/*-w3-base-*/report.json") + glob.glob("experiments/*-w3-sft-*/report.json")):
-    metrics = json.load(open(path, encoding="utf-8"))["metrics"]
-    print(path)
-    for key in keys:
-        if key in metrics:
-            print(f"  {key:<20} {metrics[key]}")
+marker = os.path.getmtime(".eval_marker")
+paths = [p for p in glob.glob("experiments/*-w3-*/report.json") if os.path.getmtime(p) >= marker]
+print("MODEL", "$MODEL_TAG")
+for path in sorted(paths):
+    data = json.load(open(path, encoding="utf-8"))
+    print(path, "model=" + str(data.get("model")))
+    for key, value in data["metrics"].items():
+        if key in ("task_count", "success_count", "success_rate", "public_pass_rate", "hidden_pass_rate",
+                   "tool_call_accuracy", "invalid_call_rate", "avg_steps", "avg_tool_calls",
+                   "avg_tokens", "total_tokens", "avg_wall_clock_s", "harness_error_tasks"):
+            print(f"  {key:<20} {value}")
 EOF
+rm -f .eval_marker
 echo "exit=$? end=$(date)"

@@ -1,0 +1,13 @@
+{
+  "id": "gen_91047_06_1",
+  "title": "URL查询参数编解码函数的字符编码缺陷",
+  "description": "现有的 `encode_params` 和 `decode_params` 函数在处理 Unicode 字符和特殊字符时行为不符预期。`encode_params` 应该将字典中的值进行 URL 编码，包括空格转为 %20、中文字符转为 UTF-8 编码后百分比编码；`decode_params` 应该将编码后的查询字符串解码回原始字典。当前实现在处理 Unicode 字符和空格时存在缺陷，导致编码后的值不能正确解码。请修复这两个函数，使其能够正确处理 Unicode 字符、空格以及各种特殊字符。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "params"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

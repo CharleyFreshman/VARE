@@ -1,0 +1,12 @@
+{
+  "id": "gen_25115_10_2",
+  "title": "指数退避重试延迟计算函数缺陷",
+  "description": "现有的 get_retry_delay 函数用于计算重试延迟时间，应该实现指数退避算法。函数接收 attempt（重试次数，从 1 开始）、base（基础延迟，默认 1）和 cap（最大延迟上限，默认 None）三个参数。计算公式为：延迟 = min(base * 2^(attempt-1), cap)。当 cap 为 None 时，不应用上限。现有实现在计算指数时存在缺陷，导致返回的延迟时间不符合预期。请修复函数，使其正确实现指数退避算法。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "math",
+    "retry"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

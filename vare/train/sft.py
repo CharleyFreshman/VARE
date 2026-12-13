@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from vare.chatml import openai_to_hf
 from vare.train.dataset import encode_sample, read_dataset
 
 HF_MODEL = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
@@ -106,7 +107,8 @@ def _train(cfg: TrainConfig, rows: list[dict[str, Any]]) -> dict[str, Any]:
 
     encoded: list[dict[str, Any]] = []
     for row in rows:
-        item = encode_sample(row["messages"], tokenizer, cfg.max_len)
+        # 数据里 arguments 是字符串，必须先转 dict，否则模板会二次转义，与推理服务渲染不一致
+        item = encode_sample(openai_to_hf(row["messages"]), tokenizer, cfg.max_len)
         if item["label_tokens"] > 0:
             encoded.append(item)
     if not encoded:

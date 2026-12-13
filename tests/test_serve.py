@@ -112,6 +112,16 @@ def test_parse_bare_json_needs_leading_brace_and_known_name():
     assert parse_tool_calls(unknown, {"read_file"})[1] == []
 
 
+def test_parse_tolerates_raw_newlines_in_arguments():
+    text = (
+        '<tool_call>\n{"name": "edit_file", "arguments": {"path": "a.py",'
+        ' "new_string": "def add(a, b):\n    return a + b"}}\n</tool_call>'
+    )
+    _, calls = parse_tool_calls(text)
+    assert calls[0]["function"]["name"] == "edit_file"
+    assert json.loads(calls[0]["function"]["arguments"])["new_string"] == "def add(a, b):\n    return a + b"
+
+
 def test_parse_plain_answer_has_no_calls():
     content, calls = parse_tool_calls("已修复 add 函数")
     assert content == "已修复 add 函数"

@@ -1,0 +1,13 @@
+{
+  "id": "gen_28542_10_2",
+  "title": "指数退避重试函数在边界条件下的行为异常",
+  "description": "现有的 retry_with_backoff 函数在执行重试逻辑时存在缺陷。当函数被调用后，它应当按照指数退避策略尝试最多 max_retries 次。如果最终成功，返回 'success'；如果所有尝试都失败，返回 'failed'。当前实现在某些边界条件下行为不符预期。请修复函数，使得其正确处理各种重试场景。",
+  "difficulty": "medium",
+  "tags": [
+    "bugfix",
+    "retry",
+    "backoff",
+    "exponential"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

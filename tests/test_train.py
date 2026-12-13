@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from vare.chatml import openai_to_hf
 from vare.train.dataset import assistant_spans, encode_sample, read_dataset
 from vare.train.sft import TrainConfig, plan, run
 
@@ -10,7 +11,14 @@ class FakeTokenizer:
     """字符级假 tokenizer：模板渲染成 chatml 风格，偏移即字符下标。"""
 
     def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=False):
-        parts = [f"<|{m['role']}|>\n{m.get('content') or ''}<|end|>\n" for m in messages]
+        parts = []
+        for msg in messages:
+            body = msg.get("content") or ""
+            for call in msg.get("tool_calls") or []:
+                fn = call.get("function") or {}
+                payload = {"name": fn.get("name"), "arguments": fn.get("arguments")}
+                body += "<tool_call>\n" + json.dumps(payload, ensure_ascii=False) + "\n</tool_call>\n"
+            parts.append(f"<|{msg['role']}|>\n{body}<|end|>\n")
         if add_generation_prompt:
             parts.append("<|assistant|>\n")
         return "".join(parts)
@@ -95,6 +103,20 @@ def test_truncation_keeps_alignment():
     assert len(item["labels"]) == 40
     assert item["label_tokens"] == sum(1 for x in item["labels"] if x != -100)
     assert item["label_tokens"] <= total
+
+
+def test_encode_converts_string_arguments_to_dict():
+    """数据里 arguments 是字符串，直接渲染会被二次转义；训练前必须与推理服务同样转 dict。"""
+    tok = FakeTokenizer()
+    raw = tok.apply_chat_template(MESSAGES, tokenize=False)
+    assert '\\"path\\"' in raw  # 未转换：字符串被 json.dumps 转义
+
+    fixed = openai_to_hf(MESSAGES)
+    text = tok.apply_chat_template(fixed, tokenize=False)
+    assert '"arguments": {"path": "a.py"}' in text
+    assert openai_to_hf(MESSAGES)[2]["tool_calls"][0]["function"]["arguments"] == {"path": "a.py"}
+    item = encode_sample(fixed, tok, max_len=10000)
+    assert item["label_tokens"] > 0
 
 
 def test_non_monotonic_template_raises():
