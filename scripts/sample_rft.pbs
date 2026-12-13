@@ -10,7 +10,7 @@
 # 产物：logs/ 里的轨迹 + experiments/ 的报告，之后用 vare data --task-prefix gen_ 建训练集
 module load git/2.40.0 || { echo "module load git failed"; exit 1; }
 cd "$HOME/vare2" || exit 1
-export HF_HOME="$HOME/.cache/huggingface"
+export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
 export TOKENIZERS_PARALLELISM=false
 export PYTHONUNBUFFERED=1
 export VARE_LOCAL_KEY=local
@@ -27,6 +27,7 @@ TASKS="${TASKS//;/ }"
 TASKS="${TASKS// /,}"
 TASK_ARG=""
 [ -n "$TASKS" ] && TASK_ARG="--tasks $TASKS"
+[ -n "$REPEAT" ] && TASK_ARG="$TASK_ARG --repeat $REPEAT"
 
 echo "node=$(hostname) model=$MODEL port=$PORT suite=$SUITE config=$CONFIG tasks=$TASKS start=$(date)"
 nvidia-smi -L || exit 1

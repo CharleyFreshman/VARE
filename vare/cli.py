@@ -156,6 +156,12 @@ def build_parser() -> argparse.ArgumentParser:
     grpo.add_argument("--grad-accum", type=int, default=2)
     grpo.add_argument("--limit", type=int, default=0, help="只用前 N 个任务（冒烟用）")
     grpo.add_argument("--timeout", type=float, default=120.0, help="单次测试超时秒数")
+
+    step = sub.add_parser("step-eval", help="单步修复评测：一次输出整份文件，按公开测试通过率打分")
+    step.add_argument("--dir", default="benchmark/generated", help="含 tasks/ 的任务目录")
+    step.add_argument("--tasks", default="", help="逗号分隔的任务 id；空表示全部")
+    step.add_argument("--repeat", type=int, default=1)
+    step.add_argument("--out", default="", help="报告输出目录；空表示只打印")
     return parser
 
 
@@ -522,6 +528,27 @@ def cmd_grpo(cfg: Config, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_step_eval(cfg: Config, args: argparse.Namespace) -> int:
+    from vare.eval import step as step_eval
+
+    task_ids = [t.strip() for t in args.tasks.split(",") if t.strip()]
+    try:
+        summary = step_eval.run(
+            cfg,
+            Path(args.dir),
+            task_ids or None,
+            repeat=args.repeat,
+            out_dir=Path(args.out) if args.out else None,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[step-eval] {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    for key, value in summary.items():
+        if key != "outcomes":
+            print(f"{key:<20} {value}")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -550,6 +577,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_dpo(cfg, args)
     if args.command == "grpo":
         return cmd_grpo(cfg, args)
+    if args.command == "step-eval":
+        return cmd_step_eval(cfg, args)
     return EXIT_ERROR
 
 
