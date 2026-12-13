@@ -45,6 +45,7 @@ class AgentConfig(BaseModel):
     cost_budget_usd: float = Field(default=1.0, gt=0)
     wall_clock_s: float = Field(default=600.0, gt=0)
     max_output_chars: int = Field(default=8000, ge=100)
+    goal_suffix: str = ""
 
 
 class ToolsConfig(BaseModel):

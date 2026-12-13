@@ -1,10 +1,11 @@
 # on-policy rejection sampling：3B base 在 AI 生成任务上自采轨迹
-# temperature>0 + verifier 多轮，用来给学生攒「自己改对」的成功轨迹
+# temp 0.3 + goal_suffix（先跑测试再改）+ verifier 多轮：攒学生自己改对的成功轨迹
+# temp 0.8 无后缀时 62% 的 run 零工具调用（直接贴代码），0/120 成功
 model:
   name: qwen25-coder-3b-gen-base
   base_url: http://127.0.0.1:8051/v1
   api_key_env: VARE_LOCAL_KEY
-  temperature: 0.8
+  temperature: 0.3
   max_tokens: 1024
   timeout_s: 600.0
   max_retries: 2
@@ -17,6 +18,7 @@ agent:
   cost_budget_usd: 1.0
   wall_clock_s: 600.0
   max_output_chars: 8000
+  goal_suffix: "\n请先运行测试确认失败原因，修改代码后再运行测试验证。"
 
 tools:
   root: .
@@ -41,5 +43,5 @@ runner:
   keep_workspaces: false
   strategy: verifier
   max_rounds: 3
-  repeat: 4
+  repeat: 6
   sandbox_backend: local

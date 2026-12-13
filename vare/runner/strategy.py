@@ -79,7 +79,8 @@ def execute(
     out = StrategyResult(strategy=strategy)
     best_passed = -1
     best_sha = sandbox.baseline_sha
-    goal = task.description
+    base_goal = task.description + cfg.agent.goal_suffix
+    goal = base_goal
     prev_sig: tuple | None = None
 
     for round_no in range(1, total_rounds + 1):
@@ -134,7 +135,7 @@ def execute(
                 best_passed = passed
                 if not last_round:
                     best_sha = sandbox.commit(f"round{round_no}-best")
-                goal = task.description + _feedback(public)
+                goal = base_goal + _feedback(public)
             elif passed < best_passed:
                 # 只有通过数严格下降才回滚；持平说明改动无害，保留并更新快照
                 t_restore = time.monotonic()
@@ -144,15 +145,15 @@ def execute(
                 if last_round:
                     out.public = verifier.run_public(sandbox.repo)
                 out.wall_clock_s = round(out.wall_clock_s + (time.monotonic() - t_restore), 3)
-                goal = task.description + ROLLBACK_TMPL.format(best=best_passed, now=passed)
+                goal = base_goal + ROLLBACK_TMPL.format(best=best_passed, now=passed)
             else:
                 if not last_round:
                     best_sha = sandbox.commit(f"round{round_no}-tie")
-                goal = task.description + _feedback(public)
+                goal = base_goal + _feedback(public)
             if last_round:
                 break
         elif strategy in FEEDBACK:
-            goal = task.description + _feedback(public)
+            goal = base_goal + _feedback(public)
 
     return out
 

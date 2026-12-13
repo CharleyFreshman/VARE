@@ -108,6 +108,19 @@ def _build_dual_task(tmp_path):
     return task_dir
 
 
+def test_goal_suffix_appended_to_task_goal(tmp_path):
+    """统一后缀（如「先跑测试再改」）必须出现在模型收到的 goal 里。"""
+    build_task(tmp_path, "task_001")
+    cfg = make_cfg(tmp_path)
+    cfg.agent.goal_suffix = "\n请先运行测试确认失败，修改后再运行测试验证。"
+    run_task(cfg, _task(cfg), model=MockModel(script({"content": "结束"})), strategy="direct")
+    goals = [
+        json.loads(p.read_text(encoding="utf-8"))["goal"]
+        for p in (tmp_path / "logs").rglob("config.json")
+    ]
+    assert goals and all(g.endswith("修改后再运行测试验证。") for g in goals)
+
+
 def test_direct_is_single_round(tmp_path):
     build_task(tmp_path, "task_001")
     cfg = make_cfg(tmp_path)

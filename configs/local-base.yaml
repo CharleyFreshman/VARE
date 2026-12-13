@@ -16,6 +16,7 @@ agent:
   cost_budget_usd: 1.0
   wall_clock_s: 600.0
   max_output_chars: 8000
+  goal_suffix: "\n请先运行测试确认失败原因，修改代码后再运行测试验证。"
 
 tools:
   root: .
