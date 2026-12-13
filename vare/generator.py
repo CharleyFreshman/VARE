@@ -141,6 +141,7 @@ def generate_tasks(
     count: int = 10,
     attempts: int = 3,
     model: Any = None,
+    difficulty: str = "auto",
 ) -> dict[str, Any]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -155,7 +156,8 @@ def generate_tasks(
     seen: list[str] = []
     for index in range(count):
         topic = TOPICS[index % len(TOPICS)]
-        difficulty = "hard" if index % 3 == 2 else "medium"
+        # auto 保留原混合分布；easy 供小模型 on-policy 采样（单点缺陷、少分支）
+        level = difficulty if difficulty != "auto" else ("hard" if index % 3 == 2 else "medium")
         feedback = "无"
         for attempt in range(attempts):
             messages = [
@@ -163,7 +165,7 @@ def generate_tasks(
                 Message(
                     role="user",
                     content=USER_TEMPLATE.format(
-                        index=index + 1, topic=topic, difficulty=difficulty,
+                        index=index + 1, topic=topic, difficulty=level,
                         seen="、".join(seen[-8:]) or "无", feedback=feedback,
                     ),
                 ),

@@ -132,10 +132,22 @@ class FakeModel:
     def __init__(self, spec: dict) -> None:
         self.spec = spec
         self.calls = 0
+        self.prompts: list[str] = []
 
     def chat(self, messages, tools=None, max_retries=3):
         self.calls += 1
+        self.prompts.append(messages[-1].content)
         return ModelResponse(message=Message(role="assistant", content=json.dumps(self.spec, ensure_ascii=False)))
+
+
+def test_difficulty_flag_reaches_prompt(tmp_path):
+    """--difficulty easy 必须写进出题提示；auto 保留 medium/hard 混合。"""
+    easy = FakeModel(SPEC)
+    generate_tasks(Config(), tmp_path / "easy", count=1, attempts=1, model=easy, difficulty="easy")
+    assert "难度：easy" in easy.prompts[0]
+    auto = FakeModel(SPEC)
+    generate_tasks(Config(), tmp_path / "auto", count=1, attempts=1, model=auto)
+    assert "难度：medium" in auto.prompts[0]
 
 
 def test_generate_tasks_accepts_valid_spec(tmp_path):

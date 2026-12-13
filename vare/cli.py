@@ -112,6 +112,12 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--out", default="benchmark/generated", help="输出目录")
     gen.add_argument("--count", type=int, default=10, help="要生成的任务数")
     gen.add_argument("--attempts", type=int, default=3, help="每题最大重试次数")
+    gen.add_argument(
+        "--difficulty",
+        default="auto",
+        choices=["auto", "easy", "medium", "hard"],
+        help="固定难度；auto 保留原 medium/hard 混合分布",
+    )
     gen.add_argument("--json", action="store_true", help="以 JSON 输出")
 
     pref = sub.add_parser("pref", help="从轨迹数据集构建 DPO 偏好对（同任务成功 vs 失败）")
@@ -409,7 +415,9 @@ def cmd_check_tasks(cfg: Config, args: argparse.Namespace) -> int:
 
 def cmd_generate(cfg: Config, args: argparse.Namespace) -> int:
     out = cfg.resolve(args.out)
-    result = generate_tasks(cfg, out, count=args.count, attempts=args.attempts)
+    result = generate_tasks(
+        cfg, out, count=args.count, attempts=args.attempts, difficulty=args.difficulty
+    )
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
