@@ -84,7 +84,7 @@ class Verifier:
                 f"--rootdir={in_cwd}", *(targets or ["."]),
             ]
             env = {
-                "PYTHONPATH": CONTAINER_ROOT,
+                "PYTHONPATH": f"{CONTAINER_ROOT}:{CONTAINER_ROOT}/src",
                 "PYTHONDONTWRITEBYTECODE": "1",
                 "PYTHONIOENCODING": "utf-8",
             }
@@ -99,7 +99,11 @@ class Verifier:
         env = dict(os.environ)
         env.pop("PYTEST_ADDOPTS", None)
         if self.backend != "docker":
-            env["PYTHONPATH"] = str(workspace) + os.pathsep + env.get("PYTHONPATH", "")
+            # 真实仓库任务把模块放在 repo/src 下，隐藏测试在工作区外执行时靠这里 import
+            paths = [str(workspace)]
+            if (workspace / "src").is_dir():
+                paths.append(str(workspace / "src"))
+            env["PYTHONPATH"] = os.pathsep.join(paths) + os.pathsep + env.get("PYTHONPATH", "")
             env["PYTHONDONTWRITEBYTECODE"] = "1"
             env["PYTHONIOENCODING"] = "utf-8"
         started = time.monotonic()

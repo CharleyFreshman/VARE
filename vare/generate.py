@@ -49,7 +49,12 @@ def mutated_variants(text: str, limit: int = 4) -> list[str]:
 
 def validate_task(task_dir: Path, verifier: Verifier, max_mutations: int = 4) -> dict[str, Any]:
     task = Task.load(task_dir)
-    solution = {p.name: p for p in (task.path / "solution").iterdir() if p.is_file()}
+    solution_dir = task.path / "solution"
+    solution = {
+        p.relative_to(solution_dir).as_posix(): p
+        for p in solution_dir.rglob("*")
+        if p.is_file()
+    }
     report: dict[str, Any] = {
         "task": task.id,
         "initial_fail": False,
@@ -63,7 +68,9 @@ def validate_task(task_dir: Path, verifier: Verifier, max_mutations: int = 4) ->
         report["initial_fail"] = not verifier.run_public(work).ok
 
         for name, path in solution.items():
-            shutil.copy2(path, work / name)
+            dst = work / name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, dst)
         public = verifier.run_public(work)
         hidden = verifier.run_hidden(task.hidden_dir, work)
         report["solution_ok"] = public.ok and hidden.ok

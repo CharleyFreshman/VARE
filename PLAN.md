@@ -26,14 +26,15 @@
 | P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 已完成（作业 1742689：12 步 / loss 1.065 / adapter 94M，`--check` 生成通过；W3 §2） |
 | P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成·**负向**（L1：base 4/24 → SFT 0/24，只放大调用次数、不落盘；W3 §2） |
 | P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 已完成·**负向**（45 对离策略偏好，L1 1/24 vs base 3/24；W3 §3） |
-| P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking；先做 on-policy rejection sampling（学生自采成功轨迹再 SFT） | 真实 GRPO 参数更新 + 稳定性分析 | 进行中：拒绝采样 RFT 不可行已定稿；奖励缺陷修复后 base 单步 9/14、GRPO 20 步奖励均 0.614（9/20 步有方差），adapter 20/28 vs base 19/28，repeat 4 配对复核中（W3 §4–5） |
-| P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集；先用 L1（3B base 4/24）做校准 | 权重、配置、原始结果齐备可复算 | 进行中（L1 六组已跑；单步校准集 base vs GRPO 补跑中） |
+| P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking；先做 on-policy rejection sampling（学生自采成功轨迹再 SFT） | 真实 GRPO 参数更新 + 稳定性分析 | 已完成·**增益不可迁移**（拒绝采样 RFT 不可行；奖励缺陷修复后 base 单步 0.643、GRPO 20 步训练题 0.679→0.714、留出集 0.743→0.700；W3 §4–5.4） |
+| P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集；先用 L1（3B base 4/24）做校准 | 权重、配置、原始结果齐备可复算 | 已完成（L1 六组 + 单步训练集/留出集各 14 题；恒错题归因见 W3 §5.5） |
 
 ### P2 — Benchmark 与上下文
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
 | P2-10 | AI 生成 Benchmark：强模型生成任务/初始代码/参考解/测试，自动执行 + Mutation Testing + 去重 + 人工抽样 | ≥30 个有效任务，答案不泄漏 | 已完成（30/30 `ok=True`、重复对 0；生成题不进 manifest；W3 §6） |
+| P2-10b | 真实仓库 pilot：从 CS5224 仓库裁剪 10 道跨文件任务，带 provenance 与 gold.patch | 初始失败 + 参考解全过 | 部分完成：pilot 自带验证 10/10，但缺陷只在隐藏测试、公开测试初始全过，VARE `check-tasks` 判 `initial_fail=False`；接入需补公开测试（W3 §6.1） |
 | P2-11 | Context Engineering：Naive / BM25 / Agentic / Repository-aware 检索消融，统一上下文 Token 预算 | 召回率、成功率、Token、成本四维对比 | 待启动 |
 | P2-12 | Adaptive Compute：何时 Verify / Retry / Rollback / Escalate / Stop | 固定预算下成功率与成本不劣于静态策略 | 待启动 |
 | P2-13 | 跨模型泛化：不同规模模型同 Benchmark 的策略收益与能力关系 | 至少 3 个规模档配对 | 待启动 |
@@ -42,9 +43,9 @@
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
-| P3-14 | 可复现流水线：SFT/DPO/GRPO 训练 + Agent 评测一键复跑 | 干净环境按 README 复现 | 待启动 |
-| P3-15 | 整理 Benchmark、训练数据、配置、Adapter、运行指南 | 仓库自洽，无缺失引用 | 待启动 |
-| P3-16 | 消融、置信区间、失败案例（≥3 例）、技术报告（含 W2 实验归档） | 报告数据可回溯到 `experiments/` | 进行中（[REPORT-W1.md](report/REPORT-W1.md)、[REPORT-W2.md](report/REPORT-W2.md) 已归档前两周；[REPORT-W3.md](report/REPORT-W3.md) 覆盖 W3–W5：SFT/DPO/采样诊断/GRPO/Benchmark 生成，结论可回溯到作业号与 `report.json`） |
+| P3-14 | 可复现流水线：SFT/DPO/GRPO 训练 + Agent 评测一键复跑 | 干净环境按 README 复现 | 进行中（训练与评测 PBS 齐备、队列改为 `-q auto_free` 路由；一键脚本待整合） |
+| P3-15 | 整理 Benchmark、训练数据、配置、Adapter、运行指南 | 仓库自洽，无缺失引用 | 进行中（`adapters/qwen25-coder-3b-grpo-step2` 已归档；SFT/DPO adapter 仅在集群，需补归档清单） |
+| P3-16 | 消融、置信区间、失败案例（≥3 例）、技术报告（含 W2 实验归档） | 报告数据可回溯到 `experiments/` | 进行中（W1/W2/W3 报告齐；失败案例与恒错题归因已入 W3 §5.5、§6.1；0/20/40 步消融在集群作业 1753946） |
 
 ## 交付优先级（GPU 窗口内）
 

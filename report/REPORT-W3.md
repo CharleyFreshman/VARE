@@ -143,6 +143,24 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 - 两题恒 0（`percent_change` 分母取新值、`reverse_words` 按字符反转）在 base 与 GRPO 的 10 次采样里全错，属题意理解而非训练问题；`read_jsonl` 的 base 也只有 0.20，题面「空行导致解析崩溃」提示偏弱。
 - 留出集 base 0.743 高于训练集 base 0.679，说明留出题整体更容易，两套题不严格同分布——这只会让「无提升」的结论更保守成立。
 
+### 5.5 恒错题归因：题面缺验收契约，不是代码生成能力
+
+两套单步集共 6 道「10 次采样全错」的题（训练集 4 道、留出集 2 道），从 `outcomes.text_head` 逐条看模型实际输出：
+
+| 题 | 题面 | 模型输出 | 归因 |
+| --- | --- | --- | --- |
+| `first_index` | 下标偏移 | 保留 `xs.index(x) + 1`，只加了 `try/except` 返回 -1 | 规格理解：把「偏移」读成「异常处理」 |
+| `normalize_space` | 压缩空白写成删除空格 | `''.join(s.split())`，把所有空白删光 | 规格理解：不知道「压缩」= 保留单个空格 |
+| `parse_bool` | 布尔解析只认 true | 加 `'false'` 分支并 raise，仍不认 `'1'`/`'yes'` | 规格理解：不知道要支持的值域 |
+| `safe_div` | 除零未处理 | 抛 `ValueError`，而测试期望返回 `0.0` | 规格理解：不知道返回值契约 |
+| `percent_change` | 百分比变化用新值做分母 | 保留 `/new`，只加 `new == 0` 保护 | 规格理解：没读到「分母」信息 |
+| `reverse_words` | 按字符反转而不是按词反转 | 每个词内部反转字符 | 题面歧义：两种解释都自洽 |
+
+- 6/6 都是**模型给出了自洽但与测试不一致的实现**，不是语法错误或能力缺失；`code_rate` 恒为 1.0，输出全部是合法 Python。
+- 根因是题面只描述缺陷位置，没给输入/输出契约（期望返回值、要支持的值域、边界行为）。隐藏测试的期望只存在于评测侧，模型只能猜。
+- 对 GRPO 的直接含义：这 6 题奖励恒 0.05，属于「无论怎么采样都拿不到梯度」的死题，扩步数、加采样都无效；要提分必须先改题面。
+- 反向证据：`step_is_even`（题面同样只写「奇偶判断取反」）能被 20 步 GRPO 从 0.53 推到 1.00，说明「现象描述 + 单行语义」这类题面是可学的；上述 6 题缺的是可枚举的验收契约。
+
 ## 6. Benchmark 生成（P2-10）
 
 目标：用强模型批量产出「初始失败 + 参考解通过 + 测试可杀死变异」的任务，补足训练/评测题量。最终 30 题全部通过复核，但结论是**题太浅，不能替代人工任务**。
@@ -158,6 +176,19 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 
 局限：题面多为单函数小程序，与 `benchmark/tasks` 的多文件任务不同量级；部分描述点名了失败输入，提示偏强。因此生成题只落 `benchmark/generated/`，不进 `manifest.json`、不参与正式评测，只用于 on-policy 采样与 GRPO。
 
+### 6.1 真实仓库 pilot（CS5224，10 题）
+
+`benchmark/VARE_CS5224_realrepo_pilot/` 是从 `sctham26/CS5224-Project@219273c2`（branch `integration`）裁剪的 10 道离线可测任务：多租户隔离、作业幂等与租约恢复、上传重试、鉴权错误契约、缓存失效、S3 前缀 IAM。每题含 `repo/`（Agent 可见）、`hidden_tests/`、`solution/`、`gold.patch`、`task.json`（上游 provenance）。
+
+| 项 | 结果 |
+| --- | --- |
+| 独立验证（pilot 自带 `validate_all.py`） | 10/10：初始失败、参考解公开+隐藏全过（`VALIDATION_V2.json`） |
+| VARE `check-tasks` | `solution_ok` 10/10；`initial_fail` **10/10 为 False** → `ok=False` |
+| 原因 | pilot 的缺陷只藏在隐藏测试里，公开测试初始全过；VARE 以公开测试作为 Agent 唯一可见反馈，因此这批任务对 Agent 没有任何信号 |
+| 接入缺口 | 每题需补一条「暴露缺陷」的公开测试（改题面/公开断言），属于实质工作，未做 |
+
+结论：pilot 是**仓库派生但未接入 harness** 的资产，不能直接计入 VARE 评测结果；报告中的 SR 数字均不包含这 10 题。修好 verifier 的 `repo/src` 路径与 `solution` 子目录复制后，`solution_ok` 已可正确判定，剩余只差公开测试这一环。
+
 ## 7. 已定位的工程问题
 
 | 问题 | 现象 | 处理 |
@@ -171,6 +202,9 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 | 14 | GRPO 奖励恒为 0.05 | `score_code` 子进程硬编码 `python`，节点 `/usr/bin/python` 无 pytest，测试从未执行；40 步训练 loss/grad_norm 恒 0 | 改 `sys.executable`，加 `ensure_pytest()` 探针与 `diag` 落盘，计分改为 0.05 + 0.95 × 通过比例（W3 §5.1） |
 | Recovery 持平误判退化 | 公开通过数持平也触发 rollback，丢掉当轮有效改动 | 只在严格下降时回滚，持平 `commit` 新快照（`test_recovery_keeps_changes_when_passed_ties`） |
 | 无内核级隔离 | 只有目录 + git + 路径白名单 | 新增 Docker 后端（禁网、只读根、CPU/内存/PID 限额、不降级），默认仍 `local` |
+| 真实仓库任务 import 失败 | 隐藏测试在工作区外执行，`PYTHONPATH` 只含工作区根，`repo/src` 下的模块 import 不到 | `PYTHONPATH` 追加 `workspace/src`（存在时），docker 分支同步 |
+| `validate_task` 只认扁平 solution | `solution/src/jobs.py` 这类子目录解法不被复制，`solution_ok` 恒 False | 改为 `rglob` + 保留相对路径，突变测试同路径处理 |
+| 集群队列路由 | `gpu` 队列改为 `from_route_only`，直接 `qsub` 报 `Access to queue is denied` | 一律 `qsub -q auto_free` 路由；PBS 脚本内 `#PBS -q` 同步为 `auto_free` |
 
 ## 8. 结论与下一步
 

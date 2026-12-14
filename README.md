@@ -285,10 +285,11 @@ VARE/
     evaluation/     指标汇总与报告
     data/           轨迹数据管线（logs/experiments → SFT JSONL；同任务成功/失败 → DPO 偏好对）
     train/          SFT（chat template 损失掩码 + LoRA）与 DPO（TRL DPOTrainer）
-  benchmark/        manifest.json + 56 个任务
+  benchmark/        manifest.json + 56 个任务；benchmark/generated/ 为 AI 生成题与单步校准集（不参与正式评测）；benchmark/VARE_CS5224_realrepo_pilot/ 为真实仓库 pilot（待补公开测试）
   configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft/local-dpo.yaml（本地服务配对）
   docker/           执行沙箱镜像 Dockerfile
-  scripts/          run_matrix.py 四策略对照、train_sft.pbs / train_dpo.pbs 集群训练作业、serve_smoke.pbs + eval_sft.pbs 配对评测
+  scripts/          run_matrix.py 四策略对照；train_sft/train_dpo/train_grpo.pbs 训练；serve_smoke/eval_sft/step_eval/step_pipeline.pbs 配对评测；make_step_set.py 单步题生成；sample_rft.pbs 拒绝采样
+  adapters/         LoRA adapter（qwen25-coder-3b-grpo-step2 已归档；SFT/DPO 的仅在集群）
   data/             轨迹数据集与偏好对输出（gitignore，`python -m vare data` / `pref` 生成）
   tests/            单元测试
   report/           W1/W2/W3–W5 周报
@@ -315,7 +316,7 @@ VARE/
 
 ## 实验结论
 
-一句话：策略增益有上限。W1 10 题 1.00 触顶 → W2 18 题 0.778 → W3 新题 0.40 / 0.118；四策略间差距 ≤0.133，跨模型（30B → 550B）差距 ≥0.267，模型能力是主要限制。后训练（SFT / DPO / 拒绝采样 RFT）在 1.5B–3B 上均负向；GRPO 的「奖励恒 0.05」是奖励子进程用错解释器所致，修复后 3B 单步修复 pass@1 = 0.643。
+一句话：策略增益有上限。W1 10 题 1.00 触顶 → W2 18 题 0.778 → W3 新题 0.40 / 0.118；四策略间差距 ≤0.133，跨模型（30B → 550B）差距 ≥0.267，模型能力是主要限制。后训练（SFT / DPO / 拒绝采样 RFT）在 1.5B–3B 上均负向；GRPO 的「奖励恒 0.05」是奖励子进程用错解释器所致，修复后 3B 单步修复 pass@1 = 0.643（训练集）/ 0.743（留出集）。20 步 GRPO 在训练集上 0.679→0.714，但同一 adapter 在留出集上 0.743→0.700：**增益只存在于训练题，不可迁移**；剩余恒错题是题面缺验收契约，不是代码生成能力。
 
 数字、配对 CI 与失败归因见 [REPORT-W2.md](report/REPORT-W2.md)（策略矩阵、等预算复核、强模型对照、失败诊断）与 [REPORT-W3.md](report/REPORT-W3.md)（后训练、采样诊断、GRPO、Benchmark 生成）。
 

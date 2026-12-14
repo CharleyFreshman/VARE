@@ -12,6 +12,8 @@
 - P2-10 生成 Benchmark 收满 30 题，`check-tasks` 30/30 `ok=True`、重复对 0（W3 §6）
 - 14 题极简单步校准集、`vare step-eval`、GRPO 奖励逐条落盘（`reward_rows.jsonl`）已就位（W3 §5）
 - 留出集 `benchmark/generated/step_holdout`（14 题，函数名与模板族同训练集无交集），`python scripts/make_step_set.py --set holdout` 自检 14/14（残缺 0.05 / 参考解 1.0）
+- 恒错题归因（W3 §5.5）：6 道 10 次全错的题全部是「输出自洽但缺验收契约」，`code_rate` 恒 1.0，不是代码生成能力问题
+- 真实仓库 pilot 接入诊断（W3 §6.1）：修好 verifier 的 `repo/src` 路径与 `validate_task` 的 solution 子目录复制后 `solution_ok` 10/10；剩余缺口是缺陷只在隐藏测试、公开测试初始全过
 
 ## 最新实验（2026-12-13 ~ 14）
 
@@ -25,6 +27,8 @@
 | 训练 venv 缺 pytest | `ensure_pytest()` 在 GRPO 前直接报错（不再静默常数奖励），补装 pytest 9.2.0 后重提 | W3 §5.1 |
 | GRPO 重训（1753496 + 配对 1753508/1753509） | 奖励 95×1.0 / 65×0.05、均值 0.614、9/20 步有非零方差；14 题 ×4 配对：base 38/56 = 0.679，GRPO 40/56 = 0.714；唯一逐题变化是 `step_is_even` 0.53→1.00，其余 13 题相同 | W3 §5.3 |
 | GRPO 留出集（1753788/1753789，REPEAT=5） | base 52/70 = 0.743，GRPO 49/70 = 0.700（−0.043，±0.09 内且方向为负）；`valid_email` +0.20，`retry_delay` −0.40、`read_jsonl` −0.20、`flatten_once` −0.20 | W3 §5.4 |
+| 恒错题归因 | 6 题（训练集 4 + 留出集 2）10 次全错；输出全是合法 Python，问题是题面没给返回值/值域/边界契约 | W3 §5.5 |
+| 真实仓库 pilot | 自带验证 10/10；VARE `check-tasks` 修完 path 与 solution 后 `solution_ok` 10/10、`initial_fail` 全 False | W3 §6.1 |
 
 结论：3B/7B 在 Agent 多轮任务上的瓶颈是「不落盘 + 改不对」，但单步修复能力真实存在（base 0.68–0.74）；修复奖励后 GRPO 有真实梯度，在训练题上学会个别单题（`is_even` 0.53→1.00），但同一 adapter 在留出集上 −0.043——**增益不可迁移**，20 步 GRPO 学到的是具体题的修法，不是修复模式。
 
@@ -46,7 +50,7 @@
 ## 测试
 
 ```
-pytest → 全绿（含 56 任务可解性、生成题校验、SFT/DPO/GRPO 编码与奖励、step-eval）
+pytest → 全绿（含 56 任务可解性、生成题校验、SFT/DPO/GRPO 编码与奖励、step-eval、留出集不重叠）
 ```
 
 ## 已知局限
@@ -56,12 +60,13 @@ pytest → 全绿（含 56 任务可解性、生成题校验、SFT/DPO/GRPO 编�
 | P1 | 单次运行 | L1 除 base 外每组仅 1 次；W1/W2 基线亦为单次，正式对照以集群 `--repeat 3` 为准 |
 | P1 | 后训练结论限 1.5B–3B | 7B 只在采样诊断上测过，未做 SFT/DPO/GRPO 配对 |
 | P1 | 生成题与正式任务不同量级 | 单函数小程序，题面提示偏强，只用于采样与 GRPO，不进 `manifest.json` |
+| P1 | 单步集题面缺契约 | 6 道恒错题的期望只存在于隐藏测试，模型只能猜；要提分先改题面（W3 §5.5） |
 | P2 | 矩阵产物未归档 | 四策略矩阵与新口径全量 `report.json` 留在集群 `~/vare/experiments`，本地只有零散单题报告 |
-| P2 | Benchmark 偏小 | 只有 task_056 一道真实仓库任务，其余仍是单文件微任务 |
+| P2 | 真实仓库 pilot 未接入 | 10 题缺陷只在隐藏测试，公开测试初始全过，VARE 判 `initial_fail=False`；需补公开测试（W3 §6.1） |
 
-## 下一步
+## 下一步（剩一天，按此顺序）
 
-1. GRPO 为何只改善训练题：对比 `valid_email`（+0.20）与 `retry_delay`（−0.40）的 `text_head`，判断是「见过的修法迁移」还是「分布漂移破坏基座直觉」。
-2. 4 道恒错题（训练集 `first_index`/`normalize_space`/`parse_bool`/`safe_div`，留出集 `percent_change`/`reverse_words`）按规格理解、代码生成、测试边界三类归因。
-3. GRPO 0 / 20 / 40 步消融（若 40 步仍不迁移，即可定稿「20 步不是步数不足」）。
-4. 训练产物归档（adapter、配置、随机种子、任务划分、原始 report）与交付整理：失败案例 ≥3 例、README 复现路径核对（P3-14/15）。
+1. 读作业 1753946/1753947（GRPO 40 步 + 留出集），补 W3 §5.6 消融表；若 40 步仍无迁移，定稿「不是步数不足」。
+2. SFT/DPO adapter 归档清单（集群 → `adapters/`）与训练配置/种子落盘，P3-15 收口。
+3. README 从零复现路径自检（安装 → 单题 → 单步集 → 集群作业），P3-14 收口。
+4. 失败案例 ≥3 例已在 W3 §5.5/§6.1，补一条「多轮 Agent 不落盘」的轨迹案例即可关闭 P3-16。
