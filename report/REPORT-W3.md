@@ -1,7 +1,7 @@
 # VARE W3–W5 报告：后训练与可验证奖励
 
 **范围**：SFT（P1-5/6）、DPO（P1-7）、on-policy 采样诊断（P1-8 前置）、GRPO（P1-8）
-**结论一句话**：在 1.5B–7B 量级上，「离线教师轨迹 SFT」「同源 DPO」「拒绝采样 RFT」三条路线全部负向；GRPO 能跑通真实参数更新，但基座在单步修复上的公开测试通过率≈0，奖励退化为常数，暂无有效梯度。
+**结论一句话**：在 1.5B–7B 量级上，「离线教师轨迹 SFT」「同源 DPO」「拒绝采样 RFT」三条路线全部负向；GRPO 的奖励退化（恒定 0.05）查明是奖励子进程用了无 pytest 的解释器，修复后 3B 单步修复 pass@1 = 0.643，奖励具备可用方差。
 
 所有数字来自 `experiments/*/report.json`、集群训练日志与 `STATUS.md` 的原始记录，未做二次修饰。
 
@@ -16,15 +16,23 @@
 
 L2–L4 的 19 题对 3B 全员 0 分，无法区分模型；因此小模型后训练一律以 L1 为校准集。
 
+W3 任务批次对 30B 的难度（各 1 次）：`029`–`038` 4/10 = 0.40（`experiments/20261208-230350-w3`）、`039`–`055` 2/17 = 0.118（`experiments/20261209-002513-w3`）；W2 的 18 题 14/18 = 0.778（见 [REPORT-W2.md](REPORT-W2.md)）。W3 新增题把成功率从 0.78 压到 0.12–0.40，但 3B 仍全部落空。
+
 ## 2. SFT
 
-| 模型 | 数据 | 训练 | L1 成功 | 写文件 | 调用/题 |
+| 模型 | 数据 | 训练 | 成功 | 写文件 | 调用/题 |
 | --- | --- | --- | --- | --- | --- |
-| 1.5B base | — | — | 0/19（L2+L3） | — | 0.68 |
-| 1.5B SFT | 61 条 success | 3 epoch / 12 步 | 0/19 | 0/19 | 5.68 |
-| 3B base | — | — | **4/24** | 8/24 | 2.42 |
-| 3B SFT | 61 条 success | 10 epoch / 30 步 | **0/24** | 2/24 | 25.0 |
+| 1.5B base | — | — | 0/19（L2+L3） | 1/19 | 0.68 |
+| 1.5B SFT（旧渲染） | 61 条 success | 3 epoch / 12 步 | 0/19（L2+L3） | 0/19 | 0.58 |
+| 1.5B SFT（修复渲染） | 61 条 success | 3 epoch / 12 步 | 0/19（L2+L3） | 0/19 | 5.68 |
+| 3B base | — | — | 0/19（L2+L3） | **19/19 diff=0** | 4.05 |
+| 3B SFT（旧渲染） | 61 条 success | 10 epoch / 40 步 | 0/19（L2+L3） | 3/19 | 11.4 |
+| 3B SFT（修复渲染） | 61 条 success | 10 epoch / 30 步 | 0/19（L2+L3） | 2/19 | 34.5 |
+| 3B base（L1 校准） | — | — | **4/24** | 8/24 | 2.42 |
+| 3B SFT（L1 校准） | 61 条 success | 10 epoch / 30 步 | **0/24** | 2/24 | 25.0 |
 | 3B SFT（闭环过滤） | 22 条（≤12 步、含 edit+run_tests） | 10 epoch / 20 步 | **0/24** | 2/24 | 14.3 |
+
+L2+L3 那 19 题对 3B 全 0，无法区分模型，之后统一改用 L1（24 题）作校准集。1.5B 修复渲染版关键指标：base 调用准确率 0.538 / 无效 0.462、SFT 0.556 / 0.444，工具调用从旧版 11 次/19 题升到 108 次，但 **SFT 19/19 题 diff=0**——学会「查一下→总结结束」，从不落盘。3B 修复渲染版反而更差：调用准确率 0.453、无效 0.547、34.5 调用/题、23.4k Token/题。
 
 失败机理：训练轨迹来自 30B 教师的长多轮交互，学生学走的是「反复调用工具」而不是「小改动一次落盘」；3B base 能解的 4 题（002/006/010/011）在 SFT 后全部丢失，且这 4 题 SFT 一次都没写文件。闭环过滤把训练集从 1196 条压到 137 条（success 51 → 过滤后 22），仍 0/24，in-sample 的 task_006/010 也不落盘 → **数据过滤不能解决 SFT 的负向**。
 
@@ -35,7 +43,9 @@ L2–L4 的 19 题对 3B 全员 0 分，无法区分模型；因此小模型后�
 | 3B（DPO 自己的 base） | — | — | 3/24 | 4/24 | 2.54 |
 | 3B DPO | 45 对 / 9 任务 | 2 epoch / 12 步，loss 0.3959 | **1/24** | 1/24 | 18.8 |
 
-偏好对确实被学到（`rewards/accuracies` 0.625–0.875、`margins` 2.1–4.1），但 chosen 是 30B 长轨迹，学生只学到「多轮不停」：DPO 丢掉了 base 能解的 007 与 022，022 用 61 次调用仍 diff=0。
+L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步、21.8 调用/题、23.9k Token/题、6 题撞 `max_steps`；自己的 base 0/19、3/19 写文件、2.74 步、3.84 调用/题。
+
+偏好对确实被学到（`rewards/accuracies` 0.625–0.875、`margins` 2.1–4.1），但 chosen 是 30B 长轨迹，学生只学到「多轮不停」：DPO 丢掉了 base 能解的 007 与 022，022 用 61 次调用仍 diff=0。偏好数据自身也偏小：784 样本 / 36 任务里只有 9 个训练任务同时有成功与失败轨迹，45 对全部是离策略（chosen 出自 30B 教师）。
 
 ## 4. on-policy 采样诊断（拒绝采样 RFT 前置）
 
@@ -52,16 +62,79 @@ L2–L4 的 19 题对 3B 全员 0 分，无法区分模型；因此小模型后�
 
 ## 5. GRPO
 
-形态：单步修复。输入 = 任务描述 + 缺陷文件全文；输出 = 修复后的整份文件；奖励 = 临时工作区里公开测试通过比例（全过 1.0，解析不出代码块 0，全挂但能编译 0.05）。
+形态：单步修复。输入 = 任务描述 + 缺陷文件全文；输出 = 修复后的整份文件；奖励 = 临时工作区里公开测试通过比例（全过 1.0，解析不出代码块 0，其余 0.05 + 0.95 × 通过比例）。
 
 | 作业 | 设置 | 结果 |
 | --- | --- | --- |
 | 1750814 | 3B、8 题、2 步 | 跑通、adapter 落盘，但组内奖励零方差 |
-| 1750816 | 3B、41 题、8 采样、**40 步 / 24 分钟** | 奖励均值 **0.0497**、最大 0.05、组内 std 均值 0.0013、**95% 的步零方差** |
+| 1750816 | 3B、41 题、8 采样、40 步 / 24 分钟 | 奖励均值 **0.0497**、最大 0.05、组内 std 均值 0.0013、**95% 的步零方差** |
+| 1752093 | 3B、14 题单步校准集、base 评测 → 20 步 GRPO → adapter 评测 | 三段产物一致：pass 0/28、奖励恒 0.05（160/160）、`frac_reward_zero_std=1`、loss 0、grad_norm 0 |
 
-即：基座几乎从不通过公开测试，奖励被「能编译」兜底分支配，优势函数恒 0，KL 3e-5、loss≈-0.0013 只反映数值噪声。这是**奖励退化**，不是超参问题。
+### 5.1 复核：奖励退化是评测实现缺陷，不是模型问题
 
-## 6. 已定位的工程问题
+1752093 的 `text_head` 显示模型输出的是**正确修复**（如 `chunk_list` 的 `range(0, len(xs), n)`，公开测试可通过），却仍记 0.05。定位到 [vare/train/grpo.py](vare/train/grpo.py) 的 `score_code`：子进程硬编码 `"python"`，而计算节点 `/usr/bin/python` 没有 pytest（`python -m pytest` → `No module named pytest`），测试从未执行，所有 completion 都落到「能编译」保底分 0.05，`compile()` 在同环境自然全过。
+
+| 项 | 修复 |
+| --- | --- |
+| 解释器 | 子进程改用 `sys.executable`，与训练/评测同一 venv |
+| 环境探针 | 新增 `ensure_pytest()`，训练与 `step-eval` 开始前跑 `pytest --version`，缺失直接报错，不静默退化成常数奖励 |
+| 可诊断性 | `score_code(diag=...)` 回填 `rc / passed / failed / tail`，写入 `reward_rows.jsonl` 与 `step-eval` 的 `outcomes` |
+| 计分 | 有测试计数时 `0.05 + 0.95 × 通过比例`（全挂仍 0.05 保方差，全过 1.0）；无计数（pytest 没跑起来）返回 0.0 |
+
+`ensure_pytest()` 在 1753479 上按设计拦住训练：训练 venv `~/vare_train` 没装 pytest，作业在 GRPO 前直接报 `RuntimeError`，不再静默产出常数奖励。补装 pytest 9.2.0 后重提 1753496。
+
+集群实测：正确实现 1.0、原始缺陷代码 0.05（`rc=1`、`passed=0`、`failed=1`）。测试覆盖 `test_score_code_uses_current_interpreter`、`test_score_code_runs_real_tests`、`test_score_code_without_pytest_output_returns_zero`。
+
+**因此 1750816 的「奖励退化」结论作废**：那次 40 步同样跑在缺 pytest 的解释器上，奖励恒为保底分与模型能力无关。
+
+### 5.2 修复后的 base 真实分数（作业 1753468）
+
+3B base、14 题单步集、`scripts/step_eval.pbs`（A40，单次运行）：
+
+| 指标 | 值 |
+| --- | --- |
+| pass@1（单次 14 题） | **9/14 = 0.643** |
+| pass@1（重复 2 次，28 次） | **21/28 = 0.750** |
+| mean_score | 0.661 / 0.7625 |
+| code_rate | 1.0 |
+| tokens | 1780 / 3568（≈127/题） |
+| wall_s | 19.6 / 39.6 |
+
+逐题：9 题一次改对得 1.0；5 题测试全挂得 0.05（`rc=1`、`passed=0`、`failed=1`）——`clamp_upper`、`first_index`、`is_even`（把 `x % 2 == 0` 改成 `!= 0`，逻辑反了）、`parse_bool`（只认小写 `true`）、`safe_div`。所有行的 `pytest_rc` 都是 0 或 1，确认测试真实执行。
+
+同一条流水线在修复前给出 0/14 且恒 0.05，修复后 9/14：**3B 的单步修复能力真实存在（≈0.64），此前「基座几乎从不通过公开测试」是解释器错误造成的观测偏差**。奖励分层（0.05 与 1.0 混合、组内可见方差）满足 GRPO 的前提，重训作业 1753479 据此提交。
+
+### 5.3 修复奖励后的 GRPO 重训（作业 1753496）
+
+| 阶段 | 设置 | 结果 |
+| --- | --- | --- |
+| base 评测（`184926-step-base`） | 14 题 × 2 | pass 19/28 = 0.679、mean_score 0.695 |
+| GRPO 训练 | 20 步、8 采样、160 条 completion | 奖励 95×1.0 / 65×0.05，均值 0.614；组内 8/14 有方差，平均组内 std 0.182 |
+| adapter 评测（`185228-step-grpo`） | 同 14 题 × 2 | pass 20/28 = 0.714、mean_score 0.729 |
+| 配对复核（`185436-step-base4` / `185438-step-grpo4`） | 同 14 题 × 4（各 56 次） | base 38/56 = 0.679、GRPO 40/56 = 0.714 |
+
+- 奖励不再被常数支配：除 0.05 与 1.0 两端外还有 0.1688 / 0.6437 / 0.7625 / 0.8813 的中间值，部分通过真实发生；20 步里 9 步 `frac_reward_zero_std=0`，另 11 步八条采样同对或同错，属小样本正常现象。
+- 逐题配对（56 次均值）：唯一一致变化是 `step_is_even` 从 **0.53 → 1.00**（base 的采样里一半仍写成 `x % 2 != 0`），其余 13 题完全相同。
+- 总差异 +0.036（38/56 → 40/56）落在 95% 置信区间内，且这 14 题同时是训练集与评测集（in-sample），**不能声称泛化增益**。
+- 与旧的「奖励退化」范式对照：同一套 20 步训练，旧奖励下 loss/grad_norm 恒 0、adapter 与 base 逐条同分；新奖励下梯度真实出现、`is_even` 这类单题被稳定学会，说明先前把「训练无效」归因于模型能力是错的。
+- 瓶颈转移：14 题里 4 题（`first_index` / `normalize_space` / `parse_bool` / `safe_div`）base 与 GRPO 都是 0.05，八次采样全错，属于「连提示都读不懂」或「隐藏边界未覆盖」，扩 GRPO 步数不会有帮助；要提升得先加同类题或补 few-shot。
+
+## 6. Benchmark 生成（P2-10）
+
+目标：用强模型批量产出「初始失败 + 参考解通过 + 测试可杀死变异」的任务，补足训练/评测题量。最终 30 题全部通过复核，但结论是**题太浅，不能替代人工任务**。
+
+| 项 | 内容 |
+| --- | --- |
+| 可用出题模型 | NIM 免费目录 33 个模型里通用模型多为 reasoning 型（`nemotron-3.5-lightning-30b-a3b`、`z-ai/glm-5.3-flash` 把 2048 Token 全花在思考上，content 为空），`gemma-3-*`、`starcoder2-15b` 直接 404；`poolside/laguna-xs-2.1` 可用 |
+| 规格截断 | 规格 2048 Token 时 JSON 被截断（`Expecting ',' delimiter`）；抬到 4096 后不再截断 |
+| 构造方式改变异注入 | 模型自述的「缺陷代码」有 1/3 能过它自己的公开测试（`initial_fail=False`）；改为用参考解单点变异生成初始代码，公开测试至少挂一条由构造保证。改后同一提示接受率 4/4（改前 3 题接受 1 题） |
+| 失败尝试残留 | 原来只搬走最后一次失败，前面的留在 `tasks/` 被 `check-tasks` 当任务校验；改为每次失败立即移入 `_rejected/` |
+| 跨批次去重 | 生成器原来只在单批次内查重，扩题时出现 4 对重复（Jaccard 0.83–1.0）；改为与 `tasks/` 已有任务比对，命中即弃 |
+| 最终结果 | **30/30 `ok=True`**（初始失败、参考解公开+隐藏全过、变异被杀 1–4 个）、Jaccard 重复对 0；`_rejected/` 共 76 次失败尝试 |
+
+局限：题面多为单函数小程序，与 `benchmark/tasks` 的多文件任务不同量级；部分描述点名了失败输入，提示偏强。因此生成题只落 `benchmark/generated/`，不进 `manifest.json`、不参与正式评测，只用于 on-policy 采样与 GRPO。
+
+## 7. 已定位的工程问题
 
 | 问题 | 现象 | 处理 |
 | --- | --- | --- |
@@ -71,19 +144,35 @@ L2–L4 的 19 题对 3B 全员 0 分，无法区分模型；因此小模型后�
 | TRL batch | batch > 数据行数时整轮 0 步 | `clamp_batching` 夹取 |
 | 训练 venv | 缺 `httpx` 导致作业秒挂 | 安装 httpx 0.29.0 |
 | 家目录配额 | 50G 满，scp/下载静默失败 | HF 缓存迁 `/scratch`，清 7G pip 缓存 |
+| 14 | GRPO 奖励恒为 0.05 | `score_code` 子进程硬编码 `python`，节点 `/usr/bin/python` 无 pytest，测试从未执行；40 步训练 loss/grad_norm 恒 0 | 改 `sys.executable`，加 `ensure_pytest()` 探针与 `diag` 落盘，计分改为 0.05 + 0.95 × 通过比例（W3 §5.1） |
+| Recovery 持平误判退化 | 公开通过数持平也触发 rollback，丢掉当轮有效改动 | 只在严格下降时回滚，持平 `commit` 新快照（`test_recovery_keeps_changes_when_passed_ties`） |
+| 无内核级隔离 | 只有目录 + git + 路径白名单 | 新增 Docker 后端（禁网、只读根、CPU/内存/PID 限额、不降级），默认仍 `local` |
 
-## 7. 结论与下一步
+## 8. 结论与下一步
 
 1. 小模型（≤7B）在「多轮工具调用 + 跨文件修改」上不具备可训练的行为基础：SFT/DPO/RFT 三次都只是放大「调用次数」，没有改善「改对并落盘」。
-2. GRPO 的前提是奖励有方差。3B 在 41 道生成题与 14 道单行缺陷题上的公开测试通过率若仍≈0，则必须先降低任务粒度（单函数、单断言、模板化输出）再训练，否则任何 PPO 类算法都是空转。
-3. 建议的下一步（按代价排序）：① 用 14 题极简单步校准集测 base 与 GRPO 的 `step-eval`，确认奖励是否出现非零方差；② 只有在 ① 出现有效差异后才扩大 GRPO 步数；③ 否则把结论定稿为「小模型后训练在多轮 Agent 任务上负向」，把精力转向 harness/检索与评测体系。
+2. GRPO 的「奖励退化」结论已在 5.1 作废：奖励恒 0.05 是 `score_code` 用错解释器、测试从未执行导致的实现缺陷，与模型能力无关。修复后 base 在 14 题上 pass@1 = 9/14 = 0.643，奖励分层可用，重训据此重启。
+3. 后续判据：base 在 14 题校准集上 pass@1 = 0 → 奖励仍然无梯度，应继续降低任务粒度；出现非零且组内有方差 → 8 采样扩步重训，出 base vs GRPO 配对表。
+4. 单步能力是当前最干净的观测面：输出短、奖励可验证、无多轮累积误差，适合优先用它判断「小模型能不能改对代码」。
 
-## 8. 复现
+## 9. 复现
 
 ```bash
 python scripts/make_step_set.py                 # 生成并自检 14 题单步校准集
+REPEAT=2 qsub scripts/step_eval.pbs             # 只评测：起服务 → step-eval（TAG=base/grpo 区分产物）
 qsub scripts/step_pipeline.pbs                  # base 评测 → GRPO 训练 → adapter 评测
 python -m vare step-eval --dir benchmark/generated/step --repeat 2 --out experiments/step-base
 MODEL=Qwen/Qwen2.5-Coder-3B-Instruct OUT=adapters/qwen25-coder-3b-grpo-step \
   MAX_STEPS=20 NUM_GEN=8 BATCH=8 qsub scripts/train_grpo.pbs
+python -m vare check-tasks --dir benchmark/generated   # 生成题全量复核
 ```
+
+## 附录 A：W3 工程产出（P0-1 ~ P0-4）
+
+| 项 | 内容 | 证据 |
+| --- | --- | --- |
+| P0-1 Recovery 回滚条件 | 只在公开通过数**严格下降**时回滚；持平视为有效改动，保留并 `commit` tie 快照；回滚与回滚后重验耗时计入墙钟 | `tests/test_strategy.py::test_recovery_keeps_changes_when_passed_ties`、`test_recovery_rolls_back_regression` |
+| P0-1 回归 | 退化题 `021/039/042/045` × recovery（30B，3 轮上限）**4/4 全过**：021 1 轮 / 039 1 轮 / 042 2 轮（撞 `max_steps` 仍 hidden 通过）/ 045 1 轮，`invalid_call_rate` 0.0；修复前同四题成功率 0–0.33。仍为单次运行，正式结论需 ×3 重复 | `experiments/20261212-215041-w1-recovery/report.json` |
+| P0-2 Docker 执行后端 | [vare/execution.py](../vare/execution.py) + [docker/sandbox.Dockerfile](../docker/sandbox.Dockerfile)；`runner.sandbox_backend=local/docker`，容器内 `--network none`、`--read-only` + tmpfs `/tmp`、`--cpus/--memory/--pids-limit`、`no-new-privileges`；Verifier 与 `run_tests` 共用；daemon 缺失直接抛 `DockerError`，不降级 | `tests/test_execution.py`（daemon 可用时真跑容器）；docker 后端实跑 task_001：public 1 / hidden 2，success=true |
+| P0-3 真实仓库任务 | [task_056](../benchmark/tasks/task_056/task.json)：RAG 事实核查项目冻结快照（parsing/bm25/locate/judge/pipeline 五模块 + 4 篇语料），三处跨模块缺陷；manifest 56 题，L4 13 题 | 初始公开测试失败、参考解公开+隐藏全过（`tests/test_benchmark.py`）；30B direct 实跑：公开过、隐藏挂（只修两处，未发现 BM25 IDF 缺 `1+` 平滑），13 步 / 63.5k Token / 157s |
+| P0-4 轨迹数据管线 | `python -m vare data`：trajectory.jsonl 还原 chat 消息（tool_call_id 对齐）→ 清洗（无工具调用 / harness_error / 全无效 / 轨迹残缺）→ 按任务内容去重 → 质量标注 success/partial/failure → 按任务哈希划 train/val/test | 本地 61 条真实轨迹产出 60 样本（success 30 / partial 7 / failure 19 / unknown 4），train 42 任务、val 7、test 7；`tests/test_dataset.py` 7 项全绿 |

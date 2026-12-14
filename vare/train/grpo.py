@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -80,12 +81,36 @@ def _parse_counts(output: str) -> tuple[int, int]:
     return passed, failed
 
 
-def score_code(task_files: dict[str, str], tests: list[str], impl_name: str, code: str, timeout: float = 120.0) -> float:
+def ensure_pytest() -> None:
+    """奖励依赖当前解释器能跑 pytest；缺失时直接报错，不静默退化成常数奖励。"""
+    probe = subprocess.run(
+        [sys.executable, "-m", "pytest", "--version"], capture_output=True, text=True
+    )
+    if probe.returncode != 0:
+        raise RuntimeError(
+            f"解释器 {sys.executable} 无法运行 pytest，奖励不可计算：{(probe.stderr or '')[-200:]}"
+        )
+
+
+def score_code(
+    task_files: dict[str, str],
+    tests: list[str],
+    impl_name: str,
+    code: str,
+    timeout: float = 120.0,
+    diag: dict[str, Any] | None = None,
+) -> float:
     """把生成的文件写进临时工作区跑公开测试，返回通过比例。
 
-    全挂时给 0.05 的「能编译」兜底分：GRPO 需要组内奖励有方差，
-    否则整批全 0（frac_reward_zero_std=1）梯度恒为 0。
+    用 `sys.executable` 跑 pytest：计算节点的 `/usr/bin/python` 没有 pytest，
+    硬编码 `python` 会让测试从不执行、奖励退化成常数（实测整批 160 条恒 0.05）。
+    计分：0.05 + 0.95 × 通过比例（全挂仍有 0.05，全过 1.0）；
+    pytest 没产出计数时返回 0.0，`diag` 回填返回码与输出尾部供诊断。
     """
+    try:
+        compile(code, impl_name, "exec")
+    except SyntaxError:
+        return 0.0
     files = dict(task_files)
     files[impl_name] = code
     with tempfile.TemporaryDirectory(prefix="vare-grpo-") as tmp:
@@ -94,23 +119,27 @@ def score_code(task_files: dict[str, str], tests: list[str], impl_name: str, cod
             (root / name).write_text(text, encoding="utf-8")
         try:
             proc = subprocess.run(
-                ["python", "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider", *tests],
+                [sys.executable, "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider", *tests],
                 cwd=root,
                 capture_output=True,
                 text=True,
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired:
+            if diag is not None:
+                diag.update({"timeout": True})
             return 0.0
-        passed, failed = _parse_counts(proc.stdout + proc.stderr)
+        output = proc.stdout + proc.stderr
+        passed, failed = _parse_counts(output)
+        if diag is not None:
+            diag.update({"rc": proc.returncode, "passed": passed, "failed": failed,
+                         "tail": output[-300:]})
     total = passed + failed
-    if passed and total:
-        return round(passed / total, 4) if failed else 1.0
-    try:
-        compile(code, impl_name, "exec")
-    except SyntaxError:
-        return 0.0
-    return 0.05
+    if total:
+        # 全挂仍有 0.05 的「能跑通测试」保底，全过 1.0，部分通过线性落在中间
+        return round(0.05 + 0.95 * passed / total, 4)
+    # 没有测试计数 = pytest 没产出结果（多为环境缺 pytest），不给保底分
+    return 0.0
 
 
 def build_rows(tasks: list[StepTask], system_prompt: str = "") -> list[dict[str, Any]]:
@@ -162,10 +191,13 @@ def make_reward(timeout: float = 120.0):
                 records.append({"task_id": task_id[i] if task_id else "", "code": False,
                                 "compiles": False, "reward": 0.0, "chars": len(text)})
                 continue
-            reward = score_code(task_files, tests_list, impl_name[i], code, timeout=timeout)
+            diag: dict[str, Any] = {}
+            reward = score_code(task_files, tests_list, impl_name[i], code, timeout=timeout, diag=diag)
             rewards.append(reward)
             records.append({"task_id": task_id[i] if task_id else "", "code": True,
-                            "compiles": reward > 0.0, "reward": reward, "chars": len(text)})
+                            "compiles": reward > 0.0, "reward": reward, "chars": len(text),
+                            "pytest_rc": diag.get("rc"), "passed": diag.get("passed"),
+                            "failed": diag.get("failed")})
         return rewards
 
     reward_public_tests.records = records  # type: ignore[attr-defined]
@@ -200,6 +232,8 @@ def run(
     from peft import LoraConfig
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from trl import GRPOConfig, GRPOTrainer
+
+    ensure_pytest()
 
     tasks = load_step_tasks(Path(data))
     if limit:

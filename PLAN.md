@@ -4,12 +4,9 @@
 
 阶段目标：把 VARE 从「比较现成 LLM 的 Agent 执行策略」升级为「能构建数据、训练模型并验证 Agent 能力提升」的研究系统。
 
-## 现状（W1–W2 已封存，数据见 STATUS.md）
+## 起点（W1–W2 已封存）
 
-- 四策略等预算对照完成：弱 30B 新口径 0.333 / 0.267 / 0.400 / 0.400；强 550B 0.600 / 0.733 / 0.700 / 0.733。
-- RQ1 已答：模型能力主导（跨模型差距 ≥0.267，策略间 ≤0.133）；RQ2：等预算下 verifier 与 recovery 并列，retry 红利主要是预算红利。
-- 预算跨轮扣减、超支夹断、harness_error 隔离、无进展终止已落地，184 测试全绿。
-- 遗留：recovery 回滚条件未修；无 Docker 隔离；Benchmark 全是单文件小题；无训练数据管线。
+四策略对照、等预算复核、强模型上限与基础设施修复的数据和结论见 [REPORT-W1.md](report/REPORT-W1.md)、[REPORT-W2.md](report/REPORT-W2.md)。W3 起的任务清单见下节。
 
 ## 任务清单
 
@@ -26,17 +23,17 @@
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
-| P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 已完成（作业 1742689：A40，61 条成功样本 × 3 epoch = 12 步，train_loss 1.065，adapter 94M，`--check` 加载生成通过） |
-| P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成（1.5B 19 题 × 12 步：base 0/19、调用准确率 0.000；SFT 10ep 0/19、0.909；12/19 题 0 次调用 → 只学到格式。3B 同题（作业 1744664，新解析器）：base 0/19、0.623、4.05 调用/题；SFT 0/19、0.622、11.42 调用/题、13.5k Token/题 → 3B 不缺工具格式，缺「改对代码」，且冗余调用增加；修复渲染后 SFT 学到的是「更频繁地调工具」有效调用率掉到 0.453，Token 翻两倍。L1 校准（2026-12-13）：base 4/24 → SFT 0/24，base 能解的 002/006/010/011 全丢且 SFT 一次都没写文件。闭环过滤数据（22 条 success、≤12 步、含 edit+run_tests）重训后仍 0/24，in-sample 题也不落盘 → 结论：3B 上离线教师轨迹 SFT 不可行） |
-| P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 已完成但**负向**（`vare/data/preference.py` 45 对 / 9 任务；TRL DPO 12 步 train_loss 0.3959、preference accuracy 0.625–0.875；同 19 题评测 0/19，0/19 写文件、6 题撞 max_steps。原因：chosen 来自 30B 长轨迹、学生只学到「多轮不停」，且评测集对 3B 全难。L1 校准复核：DPO 1/24 vs 自己的 base 3/24，丢 007/022，仍 0 落盘。修正方向：在线采样 + chosen 长度 ≤1.3× rejected） |
-| P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking；先做 on-policy rejection sampling（学生自采成功轨迹再 SFT） | 真实 GRPO 参数更新 + 稳定性分析 | 已完成（负向）：拒绝采样在 3B/7B 上成功率 1.5–6%，攒不够成功轨迹；改单步修复 GRPO（`vare/train/grpo.py`），作业 1750816 跑满 40 步 24 分钟、adapter 47M，但奖励被「能编译」兜底分支配（均值 0.0497、95% 步零方差）→ 奖励退化。已建 14 题极简单步校准集与 `scripts/step_pipeline.pbs` 复跑 |
-| P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集；先用 L1（3B base 4/24）做校准 | 权重、配置、原始结果齐备可复算 | 进行中（L1 校准已跑：base 4/24、SFT 0/24、DPO base 3/24、DPO 1/24，见 STATUS） |
+| P1-5 | SFT：成功轨迹转工具调用示范（chat template + loss masking），0.5B–3B LoRA | 真实参数更新；Adapter 可加载推理 | 已完成（作业 1742689：12 步 / loss 1.065 / adapter 94M，`--check` 生成通过；W3 §2） |
+| P1-6 | SFT 评测：Base vs SFT 的任务成功率、工具调用正确率、无效调用率、Token、未见任务泛化 | 同预算同任务集配对结果 | 已完成·**负向**（L1：base 4/24 → SFT 0/24，只放大调用次数、不落盘；W3 §2） |
+| P1-7 | DPO：同任务多候选采样，按执行测试构 Chosen/Rejected | 偏好对一致性检查通过；真实 DPO 训练 | 已完成·**负向**（45 对离策略偏好，L1 1/24 vs base 3/24；W3 §3） |
+| P1-8 | GRPO：可执行测试作奖励，多候选采样，监控奖励分布/KL/长度/Reward Hacking；先做 on-policy rejection sampling（学生自采成功轨迹再 SFT） | 真实 GRPO 参数更新 + 稳定性分析 | 进行中：拒绝采样 RFT 不可行已定稿；奖励缺陷修复后 base 单步 9/14、GRPO 20 步奖励均 0.614（9/20 步有方差），adapter 20/28 vs base 19/28，repeat 4 配对复核中（W3 §4–5） |
+| P1-9 | 统一后训练评测：Base / SFT / DPO / GRPO 固定模型、任务、预算、测试集；先用 L1（3B base 4/24）做校准 | 权重、配置、原始结果齐备可复算 | 进行中（L1 六组已跑；单步校准集 base vs GRPO 补跑中） |
 
 ### P2 — Benchmark 与上下文
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
-| P2-10 | AI 生成 Benchmark：强模型生成任务/初始代码/参考解/测试，自动执行 + Mutation Testing + 去重 + 人工抽样 | ≥30 个有效任务，答案不泄漏 | 已完成（30 题，`check-tasks` 30/30 `ok=True`、重复对 0；落 `benchmark/generated/`，不进 manifest。局限：单函数小题、部分题面提示偏强） |
+| P2-10 | AI 生成 Benchmark：强模型生成任务/初始代码/参考解/测试，自动执行 + Mutation Testing + 去重 + 人工抽样 | ≥30 个有效任务，答案不泄漏 | 已完成（30/30 `ok=True`、重复对 0；生成题不进 manifest；W3 §6） |
 | P2-11 | Context Engineering：Naive / BM25 / Agentic / Repository-aware 检索消融，统一上下文 Token 预算 | 召回率、成功率、Token、成本四维对比 | 待启动 |
 | P2-12 | Adaptive Compute：何时 Verify / Retry / Rollback / Escalate / Stop | 固定预算下成功率与成本不劣于静态策略 | 待启动 |
 | P2-13 | 跨模型泛化：不同规模模型同 Benchmark 的策略收益与能力关系 | 至少 3 个规模档配对 | 待启动 |
@@ -47,17 +44,13 @@
 | --- | --- | --- | --- |
 | P3-14 | 可复现流水线：SFT/DPO/GRPO 训练 + Agent 评测一键复跑 | 干净环境按 README 复现 | 待启动 |
 | P3-15 | 整理 Benchmark、训练数据、配置、Adapter、运行指南 | 仓库自洽，无缺失引用 | 待启动 |
-| P3-16 | 消融、置信区间、失败案例（≥3 例）、技术报告（含 W2 实验归档） | 报告数据可回溯到 `experiments/` | 进行中（[report/REPORT-W3.md](report/REPORT-W3.md) 已覆盖 W3–W5：SFT/DPO/采样诊断/GRPO，结论均可回溯到作业号与 `report.json`） |
+| P3-16 | 消融、置信区间、失败案例（≥3 例）、技术报告（含 W2 实验归档） | 报告数据可回溯到 `experiments/` | 进行中（[REPORT-W1.md](report/REPORT-W1.md)、[REPORT-W2.md](report/REPORT-W2.md) 已归档前两周；[REPORT-W3.md](report/REPORT-W3.md) 覆盖 W3–W5：SFT/DPO/采样诊断/GRPO/Benchmark 生成，结论可回溯到作业号与 `report.json`） |
 
-## 最后 3 天（HPC GPU 到期前）冲刺协议
+## 交付优先级（GPU 窗口内）
 
-目标不是把指标调好，而是把「训练-评测-产物」闭环跑完并留下可复算证据。
-
-1. **并行支路**：3B 继续攒采样样本；7B（`Qwen2.5-Coder-7B-Instruct`，HF 缓存放 `/scratch/songsifan/hf`）跑同一套 easy 题做能力对照。
-2. **判据**：7B 在 easy 题上成功率 ≥15% → 走 RFT（成功轨迹 SFT）；<5% → 直接 GRPO，不再做拒绝采样 SFT。
-3. **GRPO 定位为兜底主线**：单步修复（给定缺陷文件全文，输出整份修复文件），奖励 = 公开测试通过比例，不需要成功样本也能拿到梯度。
-4. **必须有交付**：无论指标正负，最后一天固定用来做统一口径评测（base/7B/RFT/GRPO）、Adapter 与训练配置存档、失败案例（≥3 例）与报告数据表。
-5. **不做的**：不再为 3B 调温度/提示；不再追加 DPO；不换评测集凑数字。
+1. 统一口径评测（base / SFT / DPO / GRPO），同任务、同预算、可复算。
+2. Adapter、训练配置、数据划分与随机种子存档。
+3. 失败案例 ≥3 例与报告数据表，正负结论都要留证据。
 
 ## 执行顺序
 
@@ -73,6 +66,7 @@ P0-1 → P0-2 → P0-3 → P0-4 → P1-5 → P1-6 → P1-7 → P1-8 → P1-9 →
 - 预算超支是正常终止状态（`max(0, ...)` 夹断 + 单独记 overrun），不抛异常；单任务异常不中断整批。
 - 训练/验证/测试按任务来源隔离，隐藏测试永不落入工作区。
 - 报告区分「总预算相同」与「实际消耗相同」两个口径。
+- 暂停扩大 3B SFT/DPO 规模、暂停生成相似单函数题、暂停调 prompt/温度；暂缓新研究支线，先把已有结论与产物收口。
 
 ## 阶段门槛
 

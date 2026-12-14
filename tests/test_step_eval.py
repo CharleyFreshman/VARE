@@ -1,8 +1,11 @@
 import json
+import subprocess
+import sys
 
 from vare.agent.model import MockModel
 from vare.config import Config
 from vare.eval.step import run
+from vare.train.grpo import score_code
 
 TASK = {"id": "step_t1", "title": "sum", "description": "少加上界", "difficulty": "easy", "tags": ["x"]}
 
@@ -31,3 +34,43 @@ def test_step_eval_reports_pass_rate_with_mock_model(tmp_path):
     assert summary["code_rate"] == 0.5
     report = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))
     assert report["outcomes"][0]["code_found"] is True
+
+
+def test_score_code_uses_current_interpreter(monkeypatch):
+    seen = {}
+
+    class Proc:
+        returncode = 1
+        stdout = "1 passed, 1 failed in 0.01s"
+        stderr = ""
+
+    def fake_run(argv, **kwargs):
+        seen["argv"] = argv
+        return Proc()
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    score = score_code({"impl.py": "x = 1\n"}, ["test_impl.py"], "impl.py", "x = 1\n")
+    assert seen["argv"][0] == sys.executable
+    assert score == 0.525
+
+
+def test_score_code_runs_real_tests():
+    files = {
+        "impl.py": "def f(x):\n    return x - 1\n",
+        "test_impl.py": "from impl import f\n\n\ndef test_f():\n    assert f(2) == 3\n",
+    }
+    diag = {}
+    assert score_code(files, ["test_impl.py"], "impl.py", "def f(x):\n    return x + 1\n", diag=diag) == 1.0
+    assert diag["passed"] == 1
+    # 测试真的跑起来但全挂：保留 0.05 保底（GRPO 需要组内方差）
+    assert score_code(files, ["test_impl.py"], "impl.py", "def f(x):\n    return x - 1\n") == 0.05
+
+
+def test_score_code_without_pytest_output_returns_zero(monkeypatch):
+    class Proc:
+        returncode = 4
+        stdout = ""
+        stderr = "/usr/bin/python: No module named pytest"
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Proc())
+    assert score_code({"impl.py": "x = 1\n"}, ["test_impl.py"], "impl.py", "x = 1\n") == 0.0

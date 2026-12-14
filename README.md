@@ -2,7 +2,7 @@
 
 Verifiable Agentic Reliability & Evaluation。W1 交付一个最小但完整、可复现、可评测的 LLM Coding Agent：模型通过工具调用搜索/读取/修改代码并在隔离工作区跑测试，全过程落轨迹，供后续 SFT/DPO/GRPO 使用。
 
-当前进度见 [STATUS.md](STATUS.md)，周计划见 [PLAN.md](PLAN.md)。
+当前进度见 [STATUS.md](STATUS.md)，周计划见 [PLAN.md](PLAN.md)，分周报告见 [W1](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3–W5](report/REPORT-W3.md)。
 
 ## 安装
 
@@ -188,7 +188,7 @@ ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct ADAPTER=
 
 ### GRPO（单步修复 + 可验证奖励）
 
-拒绝采样 SFT 需要成功轨迹，而 3B/7B 在 AI 生成题上的成功率只有 1.5–6%（见 STATUS），拿不到足量正样本。GRPO 不需要成功轨迹：把任务压成单步决策，奖励直接来自公开测试。
+拒绝采样 SFT 需要成功轨迹，而 3B/7B 在 AI 生成题上的成功率只有 1.5–6%（见 [report/REPORT-W3.md](report/REPORT-W3.md)），拿不到足量正样本。GRPO 不需要成功轨迹：把任务压成单步决策，奖励直接来自公开测试。
 
 ```bash
 python -m vare grpo --data benchmark/generated --model Qwen/Qwen2.5-Coder-3B-Instruct \
@@ -196,9 +196,9 @@ python -m vare grpo --data benchmark/generated --model Qwen/Qwen2.5-Coder-3B-Ins
 ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct LIMIT=8 MAX_STEPS=2 NUM_GEN=2 BATCH=2 qsub scripts/train_grpo.pbs"
 ```
 
-数据形态（[vare/train/grpo.py](vare/train/grpo.py)）：每题 input = 任务描述 + 缺陷实现文件全文，输出 = 修复后的整份文件（`python` 代码块）。奖励 = 在临时工作区跑公开测试的通过比例（全过为 1，解析不出代码块为 0），逐条 completion 计算，因此奖励天然稠密。
+数据形态（[vare/train/grpo.py](vare/train/grpo.py)）：每题 input = 任务描述 + 缺陷实现文件全文，输出 = 修复后的整份文件（`python` 代码块）。奖励 = 在临时工作区跑公开测试的通过比例（`0.05 + 0.95 × 通过比例`，解析不出代码块为 0，全过为 1），逐条 completion 计算，因此奖励天然稠密。
 
-两个已知坑：训练 venv 需要 `httpx`（`vare` 包导入链会用到）；`per_device_train_batch_size` 必须 ≤ 数据行数且能被 `num_generations` 整除，否则 TRL 丢掉整批、训练 0 步——`clamp_batching` 已自动夹取。
+三个已知坑：奖励子进程必须用 `sys.executable` 且**训练 venv 也要装 pytest**——计算节点 `/usr/bin/python` 没有 pytest，硬编码 `python` 会让测试从不执行、奖励恒为保底分（`ensure_pytest()` 已在训练与 `step-eval` 前探针，缺失直接报错）；训练 venv 还需要 `httpx`（`vare` 包导入链会用到）；`per_device_train_batch_size` 必须 ≤ 数据行数且能被 `num_generations` 整除，否则 TRL 丢掉整批、训练 0 步——`clamp_batching` 已自动夹取。
 
 单步能力单独评测（不经过 Agent 循环）：
 
@@ -287,6 +287,7 @@ VARE/
   scripts/          run_matrix.py 四策略对照、train_sft.pbs / train_dpo.pbs 集群训练作业、serve_smoke.pbs + eval_sft.pbs 配对评测
   data/             轨迹数据集与偏好对输出（gitignore，`python -m vare data` / `pref` 生成）
   tests/            单元测试
+  report/           W1/W2/W3–W5 周报
   experiments/      每次 evaluate 的 report.json
   logs/             <run_id>/trajectory.jsonl、result.json、config.json
 ```
@@ -308,31 +309,11 @@ VARE/
 
 `runner.python` 留空时使用当前解释器（`sys.executable`），跨机器无需改配置。
 
-## 实验结论（2026-12-11 定稿）
+## 实验结论
 
-### 双模型 × 四策略（10 题 × 4 × 3 = 240 次 + 旧口径全量 372 次）
+一句话：策略增益有上限。W1 10 题 1.00 触顶 → W2 18 题 0.778 → W3 新题 0.40 / 0.118；四策略间差距 ≤0.133，跨模型（30B → 550B）差距 ≥0.267，模型能力是主要限制。后训练（SFT / DPO / 拒绝采样 RFT）在 1.5B–3B 上均负向；GRPO 的「奖励恒 0.05」是奖励子进程用错解释器所致，修复后 3B 单步修复 pass@1 = 0.643。
 
-| 策略 | 30B 弱模型（旧口径全量） | 30B 新口径 10 题 | 550B 强模型 10 题 |
-|---|---|---|---|
-| direct | 0.140 | 0.333 | **0.600** |
-| retry | 0.301 | 0.267 | **0.733** |
-| verifier | **0.387** | 0.400 | 0.700 |
-| recovery | 0.269 | 0.400 | **0.733** |
-
-### RQ1 敲定：模型能力是主要限制
-强模型 direct 0.60 vs 弱模型 direct 0.333（+0.267），**跨模型差距远大于任何策略间差距（≤0.133）**。强模型四策略成簇在 0.60–0.73，策略不再能拉开差异——模型本身够用就直接修对了。
-
-### RQ2：策略收益
-- **旧口径**（多轮各拿满额）：verifier 独优（0.387，14 胜 0 负），recovery 反劣于 verifier（rollback 退化）
-- **新口径**（预算跨轮扣减）：verifier 与 recovery **并列最高（0.400）**，retry 归零（重采样红利实为预算红利）
-- **强模型**：retry 与 recovery 同冠（0.733），verifier 最低（0.700）——反馈策略在强模型上不再占优
-W1：10/10 触顶（任务集偏易，详见 [report/REPORT-W1.md](report/REPORT-W1.md)）。W2 补难度后 0.778，W3 分批 0.40 / 0.118。
-
-四策略对照（L2–L4 31 题 × 4 策略 × 3 次，Vanda 集群，旧口径每轮独立满预算）：direct 0.140 / retry 0.301 / **verifier 0.387** / recovery 0.269。
-
-新预算口径 10 题复核（30B，`Budget` 跨轮扣减，verifier 与 recovery 并列）：0.333 / 0.267 / 0.400 / 0.400。同题强模型 550B 四策略全部完成：direct 0.600 / retry 0.733 / verifier 0.700 / recovery 0.733。强模型四策略成簇 0.60–0.73，跨模型差距 ≥0.267，**模型能力是任务成功率的主要限制**（RQ1）。
-
-完整分级、配对 CI 与失败归因见 [STATUS.md](STATUS.md)。
+数字、配对 CI 与失败归因见 [REPORT-W2.md](report/REPORT-W2.md)（策略矩阵、等预算复核、强模型对照、失败诊断）与 [REPORT-W3.md](report/REPORT-W3.md)（后训练、采样诊断、GRPO、Benchmark 生成）。
 
 ## 环境约束
 

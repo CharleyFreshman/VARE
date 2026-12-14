@@ -10,13 +10,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-from vare.train.grpo import PROMPT, extract_code, load_step_tasks, score_code
+from vare.train.grpo import PROMPT, ensure_pytest, extract_code, load_step_tasks, score_code
 
 
 def run(cfg, benchmark_dir: Path, task_ids: list[str] | None = None, repeat: int = 1,
         out_dir: Path | None = None, client=None) -> dict[str, Any]:
     from vare.agent.model import ModelClient
 
+    ensure_pytest()
     tasks = load_step_tasks(Path(benchmark_dir), task_ids)
     if client is None:
         with ModelClient(cfg) as owned:
@@ -39,8 +40,9 @@ def _collect(cfg, tasks, repeat: int, out_dir: Path | None, client) -> dict[str,
             response = client.chat([Message(role="user", content=prompt)], None)
             text = response.message.content or ""
             code = extract_code(text)
+            diag: dict[str, Any] = {}
             score = (
-                score_code(task.files, task.tests, task.impl_name, code) if code else 0.0
+                score_code(task.files, task.tests, task.impl_name, code, diag=diag) if code else 0.0
             )
             rows.append(
                 {
@@ -50,6 +52,9 @@ def _collect(cfg, tasks, repeat: int, out_dir: Path | None, client) -> dict[str,
                     "text_head": text[:200],
                     "tokens": (response.usage.total_tokens if response.usage else 0),
                     "wall_s": round(time.time() - started, 2),
+                    "pytest_rc": diag.get("rc"),
+                    "passed": diag.get("passed"),
+                    "failed": diag.get("failed"),
                 }
             )
     total = len(rows)
