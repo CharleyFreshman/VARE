@@ -1,0 +1,9 @@
+{
+  "id": "step_parse_bool",
+  "title": "parse_bool",
+  "description": "布尔解析只认 true",
+  "difficulty": "easy",
+  "tags": [
+    "single-line"
+  ]
+}

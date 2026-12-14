@@ -47,6 +47,7 @@ def run(cfg, benchmark_dir: Path, task_ids: list[str] | None = None, repeat: int
                         "task_id": task.task_id,
                         "score": score,
                         "code_found": code is not None,
+                        "text_head": text[:200],
                         "tokens": (response.usage.total_tokens if response.usage else 0),
                         "wall_s": round(time.time() - started, 2),
                     }

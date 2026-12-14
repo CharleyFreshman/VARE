@@ -1,0 +1,9 @@
+{
+  "id": "step_chunk_list",
+  "title": "chunk_list",
+  "description": "分块漏掉尾部",
+  "difficulty": "easy",
+  "tags": [
+    "single-line"
+  ]
+}

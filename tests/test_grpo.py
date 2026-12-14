@@ -31,6 +31,21 @@ def _make_task(tmp_path, bad="def sum_upto(n):\n    return sum(range(1, n))\n"):
     return task_dir
 
 
+def test_summarize_rewards_counts_distribution():
+    from vare.train.grpo import summarize_rewards
+
+    rows = [
+        {"task_id": "a", "code": True, "compiles": True, "reward": 1.0, "chars": 10},
+        {"task_id": "a", "code": True, "compiles": True, "reward": 0.05, "chars": 10},
+        {"task_id": "b", "code": False, "compiles": False, "reward": 0.0, "chars": 5},
+    ]
+    stats = summarize_rewards(rows)
+    assert stats["completions"] == 3
+    assert stats["code_rate"] == 0.6667
+    assert stats["test_pass_rate"] == 0.3333
+    assert stats["reward_dist"]["0.05"] == 1
+
+
 def test_clamp_batching_never_exceeds_rows():
     """数据集 2 行、batch 8 时 TRL 会 0 步训练，必须夹到 2×2。"""
     assert clamp_batching(2, 8, 8) == (2, 2)

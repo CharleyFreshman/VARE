@@ -140,23 +140,35 @@ def build_rows(tasks: list[StepTask], system_prompt: str = "") -> list[dict[str,
 
 
 def make_reward(timeout: float = 120.0):
-    """TRL 奖励函数：靠数据集列还原工作区，逐条 completion 跑公开测试。"""
+    """TRL 奖励函数：靠数据集列还原工作区，逐条 completion 跑公开测试。
 
-    def reward_public_tests(completions, files=None, tests=None, impl_name=None, **kwargs):
+    每条记录（是否解析出代码、是否编译、通过/失败数、奖励、长度）累积在
+    `records` 上，训练结束由调用方落盘，用于检查奖励分布与梯度有效性。
+    """
+
+    records: list[dict[str, Any]] = []
+
+    def reward_public_tests(completions, files=None, tests=None, impl_name=None, task_id=None, **kwargs):
         rewards: list[float] = []
         for i, completion in enumerate(completions):
             text = completion if isinstance(completion, str) else (
                 completion[-1].get("content", "") if completion else ""
             )
             code = extract_code(text)
-            if code is None:
-                rewards.append(0.0)
-                continue
             task_files = json.loads(files[i])
             tests_list = json.loads(tests[i])
-            rewards.append(score_code(task_files, tests_list, impl_name[i], code, timeout=timeout))
+            if code is None:
+                rewards.append(0.0)
+                records.append({"task_id": task_id[i] if task_id else "", "code": False,
+                                "compiles": False, "reward": 0.0, "chars": len(text)})
+                continue
+            reward = score_code(task_files, tests_list, impl_name[i], code, timeout=timeout)
+            rewards.append(reward)
+            records.append({"task_id": task_id[i] if task_id else "", "code": True,
+                            "compiles": reward > 0.0, "reward": reward, "chars": len(text)})
         return rewards
 
+    reward_public_tests.records = records  # type: ignore[attr-defined]
     return reward_public_tests
 
 
@@ -219,9 +231,10 @@ def run(
         temperature=0.9,
         seed=seed,
     )
+    reward_fn = make_reward(timeout=timeout)
     trainer = GRPOTrainer(
         model=net,
-        reward_funcs=make_reward(timeout=timeout),
+        reward_funcs=reward_fn,
         args=cfg,
         train_dataset=Dataset.from_list(rows),
         peft_config=LoraConfig(
@@ -232,4 +245,30 @@ def run(
     trainer.train()
     trainer.save_model(out)
     tokenizer.save_pretrained(out)
-    return {"tasks": len(tasks), "steps": trainer.state.global_step, "out": out}
+
+    records = getattr(reward_fn, "records", [])
+    if records:
+        Path(out, "reward_rows.jsonl").write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
+            encoding="utf-8",
+        )
+    stats = summarize_rewards(records)
+    return {"tasks": len(tasks), "steps": trainer.state.global_step, "out": out, **stats}
+
+
+def summarize_rewards(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """奖励分布：各取值占比、代码解析率、编译率、非零奖励比例（≈有效梯度覆盖率）。"""
+    if not records:
+        return {}
+    rewards = [r["reward"] for r in records]
+    dist: dict[str, int] = {}
+    for value in rewards:
+        dist[str(value)] = dist.get(str(value), 0) + 1
+    nonzero = sum(1 for v in rewards if v > 0.05)
+    return {
+        "completions": len(records),
+        "code_rate": round(sum(1 for r in records if r["code"]) / len(records), 4),
+        "test_pass_rate": round(nonzero / len(records), 4),
+        "reward_mean": round(sum(rewards) / len(rewards), 4),
+        "reward_dist": dict(sorted(dist.items(), key=lambda kv: -kv[1])[:6]),
+    }

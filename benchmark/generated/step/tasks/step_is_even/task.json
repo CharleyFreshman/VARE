@@ -1,0 +1,9 @@
+{
+  "id": "step_is_even",
+  "title": "is_even",
+  "description": "奇偶判断取反",
+  "difficulty": "easy",
+  "tags": [
+    "single-line"
+  ]
+}

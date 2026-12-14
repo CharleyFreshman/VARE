@@ -1,0 +1,9 @@
+{
+  "id": "step_clamp_upper",
+  "title": "clamp_upper",
+  "description": "clamp 的上界差一",
+  "difficulty": "easy",
+  "tags": [
+    "single-line"
+  ]
+}

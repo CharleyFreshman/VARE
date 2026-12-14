@@ -1,0 +1,9 @@
+{
+  "id": "step_safe_div",
+  "title": "safe_div",
+  "description": "除零未处理",
+  "difficulty": "easy",
+  "tags": [
+    "single-line"
+  ]
+}

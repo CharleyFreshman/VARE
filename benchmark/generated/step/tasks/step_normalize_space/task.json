@@ -1,0 +1,9 @@
+{
+  "id": "step_normalize_space",
+  "title": "normalize_space",
+  "description": "压缩空白写成删除空格",
+  "difficulty": "easy",
+  "tags": [
+    "single-line"
+  ]
+}

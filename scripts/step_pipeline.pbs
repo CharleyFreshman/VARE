@@ -1,0 +1,66 @@
+#!/bin/bash
+#PBS -N vare_step_pipe
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+
+# 单步校准集流水线：base 评测 → GRPO 训练 → adapter 评测，一个 GPU 作业跑完
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
+export TOKENIZERS_PARALLELISM=false
+export PYTHONUNBUFFERED=1
+export VARE_LOCAL_KEY=local
+
+TRAIN_PY="$HOME/vare_train/bin/python"
+EVAL_PY="$HOME/vare_py/bin/python"
+MODEL="${MODEL:-Qwen/Qwen2.5-Coder-3B-Instruct}"
+SET="${SET:-benchmark/generated/step}"
+OUT="${OUT:-adapters/qwen25-coder-3b-grpo-step}"
+STEPS="${STEPS:-20}"
+NUM_GEN="${NUM_GEN:-8}"
+
+serve_wait() {
+  local port="$1"
+  for i in $(seq 1 300); do
+    "$EVAL_PY" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$port/health',timeout=2)" >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
+}
+
+echo "node=$(hostname) model=$MODEL set=$SET steps=$STEPS start=$(date)"
+nvidia-smi -L || exit 1
+"$TRAIN_PY" -c "import torch;print('cuda',torch.cuda.is_available())" || exit 1
+
+ckpt="$HOME/.cache/huggingface"
+[ -d /scratch/songsifan/hf/hub ] && export HF_HOME=/scratch/songsifan/hf
+echo "hf_home=$HF_HOME"
+
+# 1) base 单步评测
+"$TRAIN_PY" -m vare.serve --model "$MODEL" --port 8061 > serve_step_8061.log 2>&1 &
+pid=$!
+if ! serve_wait 8061; then echo "base server 未就绪"; tail -30 serve_step_8061.log; kill "$pid"; exit 1; fi
+sed -e "s|^  base_url: .*|  base_url: http://127.0.0.1:8061/v1|" configs/local-gen.yaml > cfg_step_8061.yaml
+"$EVAL_PY" -m vare -c cfg_step_8061.yaml step-eval --dir "$SET" --repeat 2 \
+  --out "experiments/$(date +%Y%m%d-%H%M%S)-step-base" || echo "base step-eval 失败"
+kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -f cfg_step_8061.yaml
+
+# 2) GRPO 训练（奖励分布会写进 adapter 目录的 reward_rows.jsonl）
+"$TRAIN_PY" -m vare -c configs/local-gen.yaml grpo --data "$SET" --out "$OUT" \
+  --model "$MODEL" --max-steps "$STEPS" --num-generations "$NUM_GEN" --batch-size 8 \
+  --grad-accum 2 --max-completion-length 512 --lr 1e-5 || { echo "grpo 训练失败"; exit 1; }
+echo "reward rows: $(wc -l < "$OUT/reward_rows.jsonl" 2>/dev/null)"
+
+# 3) adapter 单步评测
+"$TRAIN_PY" -m vare.serve --model "$MODEL" --adapter "$OUT" --port 8062 > serve_step_8062.log 2>&1 &
+pid=$!
+if ! serve_wait 8062; then echo "adapter server 未就绪"; tail -30 serve_step_8062.log; kill "$pid"; exit 1; fi
+sed -e "s|^  base_url: .*|  base_url: http://127.0.0.1:8062/v1|" configs/local-gen.yaml > cfg_step_8062.yaml
+"$EVAL_PY" -m vare -c cfg_step_8062.yaml step-eval --dir "$SET" --repeat 2 \
+  --out "experiments/$(date +%Y%m%d-%H%M%S)-step-grpo" || echo "grpo step-eval 失败"
+kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -f cfg_step_8062.yaml
+
+echo "exit=$? end=$(date)"
