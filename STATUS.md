@@ -229,6 +229,10 @@ pytest  →  252 passed / 1 skipped（单元测试 + 56 任务初始失败/参�
 | **训练结果（负向）** | 奖励均值 **0.0497**（0.05 是「能编译」兜底分），最大 0.05，组内 std 均值 0.0013，**95% 的步组内零方差** → 梯度几乎恒 0；loss≈-0.0013、KL 3e-5，说明只有极少数 completion 拿到过公开测试分 | 奖励序列由 `~/reward_series.py` 从日志提取 |
 | 结论 | GRPO 的瓶颈是**基座在单步修复上公开测试通过率≈0**，奖励退化成一个常数（编译兜底），不是超参问题。要么把任务再简化到「单断言、单行修改」，要么换更强基座；当前 3B/7B 都不满足 | 待补：`step-eval` base vs GRPO 的公开测试 pass@1 对照 |
 | 补充指标 | `vare step-eval` + `scripts/eval_step.pbs`：单步评测（一次输出整份文件、按公开测试通过率打分），与多轮 Agent 评测解耦 | `vare/eval/step.py`、`tests/test_grpo.py` 6 项 |
+| 未完成 | base / GRPO 的 step-eval 对照（1750843/1750844）跑成空报告：`--tasks` 用 `;` 分隔但 CLI 只按 `,` 切分 → 0 题。已修为 `[,;]` 双分隔（提交见下），GPU 窗口内未及重跑 | 报告 `20261214-080557-step-base`、`20261214-080628-step-grpo` 均为 `runs 0`，作废 |
+
+**产物与复现**：adapter 在集群 `~/vare2/adapters/qwen25-coder-3b-grpo`（47M）并已拉回本地 `adapters/`；训练日志 `~/vare2/vare_grpo.o1750816`；下一窗口重跑评测：`MODEL=Qwen/Qwen2.5-Coder-3B-Instruct ADAPTER=adapters/qwen25-coder-3b-grpo PORT=8062 TAG=step-grpo REPEAT=2 qsub scripts/eval_step.pbs`（`TASKS` 用逗号分隔）。
+
 
 
 

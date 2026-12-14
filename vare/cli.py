@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -532,7 +533,7 @@ def cmd_grpo(cfg: Config, args: argparse.Namespace) -> int:
 def cmd_step_eval(cfg: Config, args: argparse.Namespace) -> int:
     from vare.eval import step as step_eval
 
-    task_ids = [t.strip() for t in args.tasks.split(",") if t.strip()]
+    task_ids = [t.strip() for t in re.split(r"[,;]", args.tasks) if t.strip()]
     try:
         summary = step_eval.run(
             cfg,
