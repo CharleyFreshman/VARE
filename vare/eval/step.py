@@ -10,48 +10,48 @@ import time
 from pathlib import Path
 from typing import Any
 
-from vare.train.grpo import (
-    PROMPT,
-    extract_code,
-    load_step_tasks,
-    score_code,
-)
+from vare.train.grpo import PROMPT, extract_code, load_step_tasks, score_code
 
 
 def run(cfg, benchmark_dir: Path, task_ids: list[str] | None = None, repeat: int = 1,
-        out_dir: Path | None = None) -> dict[str, Any]:
+        out_dir: Path | None = None, client=None) -> dict[str, Any]:
     from vare.agent.model import ModelClient
-    from vare.agent.schemas import Message
 
     tasks = load_step_tasks(Path(benchmark_dir), task_ids)
+    if client is None:
+        with ModelClient(cfg) as owned:
+            return _collect(cfg, tasks, repeat, out_dir, owned)
+    return _collect(cfg, tasks, repeat, out_dir, client)
+
+
+def _collect(cfg, tasks, repeat: int, out_dir: Path | None, client) -> dict[str, Any]:
+    from vare.agent.schemas import Message
+
     rows: list[dict[str, Any]] = []
-    with ModelClient(cfg) as client:
-        for task in tasks:
-            for _ in range(repeat):
-                prompt = PROMPT.format(
-                    description=task.description,
-                    name=task.impl_name,
-                    code=task.files[task.impl_name],
-                )
-                started = time.time()
-                response = client.chat([Message(role="user", content=prompt)], None)
-                text = response.message.content or ""
-                code = extract_code(text)
-                score = (
-                    score_code(task.files, task.tests, task.impl_name, code)
-                    if code
-                    else 0.0
-                )
-                rows.append(
-                    {
-                        "task_id": task.task_id,
-                        "score": score,
-                        "code_found": code is not None,
-                        "text_head": text[:200],
-                        "tokens": (response.usage.total_tokens if response.usage else 0),
-                        "wall_s": round(time.time() - started, 2),
-                    }
-                )
+    for task in tasks:
+        for _ in range(repeat):
+            prompt = PROMPT.format(
+                description=task.description,
+                name=task.impl_name,
+                code=task.files[task.impl_name],
+            )
+            started = time.time()
+            response = client.chat([Message(role="user", content=prompt)], None)
+            text = response.message.content or ""
+            code = extract_code(text)
+            score = (
+                score_code(task.files, task.tests, task.impl_name, code) if code else 0.0
+            )
+            rows.append(
+                {
+                    "task_id": task.task_id,
+                    "score": score,
+                    "code_found": code is not None,
+                    "text_head": text[:200],
+                    "tokens": (response.usage.total_tokens if response.usage else 0),
+                    "wall_s": round(time.time() - started, 2),
+                }
+            )
     total = len(rows)
     passed = sum(1 for r in rows if r["score"] >= 1.0)
     summary = {
