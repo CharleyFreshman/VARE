@@ -1,0 +1,27 @@
+{
+  "id": "real_02_insufficient_peers",
+  "title": "Insufficient peer cohort must remain unbenchmarked",
+  "description": "Align the analytics result with the documented contract when the peer cohort is smaller than the configured minimum. Preserve a distinct unavailable state through the response layer.",
+  "difficulty": "medium",
+  "level": "R4",
+  "tags": [
+    "analytics",
+    "api-contract",
+    "edge-case"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

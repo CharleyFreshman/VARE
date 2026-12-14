@@ -1,0 +1,10 @@
+{
+  "id": "step_slugify",
+  "title": "slugify",
+  "description": "标题连字符未小写",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

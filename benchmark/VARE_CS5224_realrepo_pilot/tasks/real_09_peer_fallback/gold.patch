@@ -1,0 +1,5 @@
+--- repo/src/peers.py
++++ solution/src/peers.py
+@@
+-        if rows:
++        if len(rows) >= min_size:

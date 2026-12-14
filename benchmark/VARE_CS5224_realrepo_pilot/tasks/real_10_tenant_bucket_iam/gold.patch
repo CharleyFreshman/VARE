@@ -1,0 +1,5 @@
+--- repo/src/iam_policy.py
++++ solution/src/iam_policy.py
+@@
+-      {"action":"s3:ListBucket","resource":"arn:aws:s3:::bucket"},
++      {"action":"s3:ListBucket","resource":"arn:aws:s3:::bucket","condition":{"s3:prefix":[f"{tenant_prefix}/*"]}},

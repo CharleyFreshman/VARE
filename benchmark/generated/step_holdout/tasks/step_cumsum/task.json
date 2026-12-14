@@ -1,0 +1,10 @@
+{
+  "id": "step_cumsum",
+  "title": "cumsum",
+  "description": "累加和漏掉最后一个元素",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

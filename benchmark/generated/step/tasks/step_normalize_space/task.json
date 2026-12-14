@@ -4,6 +4,7 @@
   "description": "压缩空白写成删除空格",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

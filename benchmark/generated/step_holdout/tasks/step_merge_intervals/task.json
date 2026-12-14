@@ -1,0 +1,10 @@
+{
+  "id": "step_merge_intervals",
+  "title": "merge_intervals",
+  "description": "首尾相接的区间没有合并",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

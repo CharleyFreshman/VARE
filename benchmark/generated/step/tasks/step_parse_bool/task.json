@@ -4,6 +4,7 @@
   "description": "布尔解析只认 true",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

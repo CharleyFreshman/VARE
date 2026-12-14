@@ -4,6 +4,7 @@
   "description": "奇偶判断取反",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

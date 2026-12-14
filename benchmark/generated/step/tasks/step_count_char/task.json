@@ -4,6 +4,7 @@
   "description": "计数少一",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

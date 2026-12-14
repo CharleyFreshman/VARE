@@ -4,6 +4,7 @@
   "description": "缺键未取默认值",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

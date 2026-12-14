@@ -1,0 +1,6 @@
+--- repo/src/jobs.py
++++ solution/src/jobs.py
+@@
+-    if not replayed:
++    if (not replayed) or job.status == "QUEUED":
+         queue.send(job)

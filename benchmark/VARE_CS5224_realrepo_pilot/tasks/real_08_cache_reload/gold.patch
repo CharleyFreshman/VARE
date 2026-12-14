@@ -1,0 +1,5 @@
+--- repo/src/api.py
++++ solution/src/api.py
+@@
+-    key=(tenant,entity,year)
++    key=(id(df),tenant,entity,year)

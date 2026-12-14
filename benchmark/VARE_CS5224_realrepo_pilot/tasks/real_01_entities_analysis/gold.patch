@@ -1,0 +1,5 @@
+--- repo/src/api.py
++++ solution/src/api.py
+@@
+-        years=sorted({int(r["reporting_year"]) for r in group}, reverse=True)
++        years=sorted({int(r["reporting_year"]) for r in _usable(group)}, reverse=True)

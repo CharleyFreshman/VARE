@@ -1,0 +1,27 @@
+{
+  "id": "real_09_peer_fallback",
+  "title": "Peer fallback must respect the minimum cohort size",
+  "description": "Select the first compatible peer cohort that meets the configured minimum size. If a more specific cohort is too small, continue through the documented fallback order.",
+  "difficulty": "medium",
+  "level": "R4",
+  "tags": [
+    "analytics",
+    "peer-selection",
+    "fallback"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

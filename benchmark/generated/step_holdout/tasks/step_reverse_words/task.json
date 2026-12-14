@@ -1,0 +1,10 @@
+{
+  "id": "step_reverse_words",
+  "title": "reverse_words",
+  "description": "reverse_words 按字符反转而不是按词反转",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

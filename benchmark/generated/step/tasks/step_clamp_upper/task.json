@@ -4,6 +4,7 @@
   "description": "clamp 的上界差一",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

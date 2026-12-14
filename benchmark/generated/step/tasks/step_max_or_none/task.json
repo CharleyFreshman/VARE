@@ -4,6 +4,7 @@
   "description": "空列表应返回 None",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

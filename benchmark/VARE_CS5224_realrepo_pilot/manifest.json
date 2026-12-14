@@ -1,0 +1,127 @@
+{
+  "suite": "cs5224_realrepo_pilot_v2",
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "task_count": 10,
+  "tasks": [
+    {
+      "id": "real_01_entities_analysis",
+      "title": "Discovery endpoint must only advertise analysable entity-years",
+      "difficulty": "hard",
+      "level": "R4",
+      "tags": [
+        "api",
+        "contract",
+        "repository-navigation"
+      ]
+    },
+    {
+      "id": "real_02_insufficient_peers",
+      "title": "Insufficient peer cohort must remain unbenchmarked",
+      "difficulty": "medium",
+      "level": "R4",
+      "tags": [
+        "analytics",
+        "api-contract",
+        "edge-case"
+      ]
+    },
+    {
+      "id": "real_03_tenant_isolation",
+      "title": "Preserve tenant isolation while exposing public baseline",
+      "difficulty": "hard",
+      "level": "R5",
+      "tags": [
+        "security",
+        "multi-tenancy",
+        "data-access"
+      ]
+    },
+    {
+      "id": "real_04_job_idempotency",
+      "title": "Idempotent retry must repair uncertain queue dispatch",
+      "difficulty": "hard",
+      "level": "R4",
+      "tags": [
+        "idempotency",
+        "queue",
+        "reliability",
+        "state-machine"
+      ]
+    },
+    {
+      "id": "real_05_worker_lease",
+      "title": "Expired worker lease must allow crash recovery",
+      "difficulty": "hard",
+      "level": "R4",
+      "tags": [
+        "worker",
+        "lease",
+        "crash-recovery",
+        "state-machine"
+      ]
+    },
+    {
+      "id": "real_06_upload_retry",
+      "title": "Resume an upload attempt without duplicating its job",
+      "difficulty": "hard",
+      "level": "R5",
+      "tags": [
+        "frontend-backend",
+        "upload",
+        "idempotency",
+        "retry"
+      ]
+    },
+    {
+      "id": "real_07_auth_error_contract",
+      "title": "Preserve the API authentication and resource-hiding contract",
+      "difficulty": "hard",
+      "level": "R5",
+      "tags": [
+        "auth",
+        "http-semantics",
+        "tenant-security"
+      ]
+    },
+    {
+      "id": "real_08_cache_reload",
+      "title": "Datasource reload must invalidate analysis cache",
+      "difficulty": "medium",
+      "level": "R5",
+      "tags": [
+        "cache",
+        "api",
+        "datasource",
+        "reliability"
+      ]
+    },
+    {
+      "id": "real_09_peer_fallback",
+      "title": "Peer fallback must respect the minimum cohort size",
+      "difficulty": "medium",
+      "level": "R4",
+      "tags": [
+        "analytics",
+        "peer-selection",
+        "fallback"
+      ]
+    },
+    {
+      "id": "real_10_tenant_bucket_iam",
+      "title": "Scope tenant bucket listing to the caller's object prefix",
+      "difficulty": "hard",
+      "level": "R5",
+      "tags": [
+        "aws",
+        "iam",
+        "least-privilege",
+        "multi-tenancy"
+      ]
+    }
+  ]
+}

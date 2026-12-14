@@ -119,6 +119,30 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 - 与旧的「奖励退化」范式对照：同一套 20 步训练，旧奖励下 loss/grad_norm 恒 0、adapter 与 base 逐条同分；新奖励下梯度真实出现、`is_even` 这类单题被稳定学会，说明先前把「训练无效」归因于模型能力是错的。
 - 瓶颈转移：14 题里 4 题（`first_index` / `normalize_space` / `parse_bool` / `safe_div`）base 与 GRPO 都是 0.05，八次采样全错，属于「连提示都读不懂」或「隐藏边界未覆盖」，扩 GRPO 步数不会有帮助；要提升得先加同类题或补 few-shot。
 
+### 5.4 留出集验证：增益不可迁移（作业 1753788 / 1753789）
+
+为排除 in-sample 干扰，另建 14 道同粒度留出题（`benchmark/generated/step_holdout`，函数名与模板族同训练集无交集：词序反转、去重保序、区间合并、JSONL 空行、指数退避、百分比变化、分组、字节截断、邮箱校验、累加、缺失数、单层展平、滑动平均、连字符）。生成器 `python scripts/make_step_set.py --set holdout` 自检 14/14（残缺 0.05、参考解 1.0），`tests/test_step_eval.py::test_holdout_set_is_disjoint_from_train_set` 守住两套题名不重叠。
+
+| 组 | 设置 | pass@1 | mean_score | 耗时 |
+| --- | --- | --- | --- | --- |
+| base（`201536-step-holdout-base`） | 14 题 × 5 = 70 次 | **52/70 = 0.743** | 0.756 | 113s |
+| GRPO 20 步（`201807-step-holdout-grpo2`） | 同任务同预算 | **49/70 = 0.700** | 0.715 | 143s |
+
+逐题差值（5 次通过率）：
+
+| 题 | base | GRPO | 差 |
+| --- | --- | --- | --- |
+| `valid_email` | 0.80 | 1.00 | +0.20 |
+| `flatten_once` | 1.00 | 0.80 | −0.20 |
+| `read_jsonl` | 0.20 | 0.00 | −0.20 |
+| `retry_delay` | 0.80 | 0.40 | −0.40 |
+| 其余 10 题 | — | — | 0 |
+
+- 总差 **−0.043**，70 次采样的二项 95% 区间约 ±0.09，方向为负且不显著：留出集上 GRPO 无提升。
+- 与训练集结论（§5.3，`is_even` 0.53→1.00、总 +0.036）合并看：20 步 GRPO 学到的是**具体题目的具体修法**，不是可迁移的修复模式。`retry_delay`（`base ** attempt` vs `base * attempt`）和 `flatten_once`（`extend` 非列表元素）都被训练扰动搞坏，说明小步数 LoRA 在改变分布的同时损失了基座的通用单行修复直觉。
+- 两题恒 0（`percent_change` 分母取新值、`reverse_words` 按字符反转）在 base 与 GRPO 的 10 次采样里全错，属题意理解而非训练问题；`read_jsonl` 的 base 也只有 0.20，题面「空行导致解析崩溃」提示偏弱。
+- 留出集 base 0.743 高于训练集 base 0.679，说明留出题整体更容易，两套题不严格同分布——这只会让「无提升」的结论更保守成立。
+
 ## 6. Benchmark 生成（P2-10）
 
 目标：用强模型批量产出「初始失败 + 参考解通过 + 测试可杀死变异」的任务，补足训练/评测题量。最终 30 题全部通过复核，但结论是**题太浅，不能替代人工任务**。
@@ -152,20 +176,25 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 
 1. 小模型（≤7B）在「多轮工具调用 + 跨文件修改」上不具备可训练的行为基础：SFT/DPO/RFT 三次都只是放大「调用次数」，没有改善「改对并落盘」。
 2. GRPO 的「奖励退化」结论已在 5.1 作废：奖励恒 0.05 是 `score_code` 用错解释器、测试从未执行导致的实现缺陷，与模型能力无关。修复后 base 在 14 题上 pass@1 = 9/14 = 0.643，奖励分层可用，重训据此重启。
-3. 后续判据：base 在 14 题校准集上 pass@1 = 0 → 奖励仍然无梯度，应继续降低任务粒度；出现非零且组内有方差 → 8 采样扩步重训，出 base vs GRPO 配对表。
-4. 单步能力是当前最干净的观测面：输出短、奖励可验证、无多轮累积误差，适合优先用它判断「小模型能不能改对代码」。
+3. 判据已执行完毕：修复奖励后 base 在 14 题训练集上 pass@1 = 0.643（重复 2 次 0.75），奖励分层可用；20 步 GRPO 在训练题上 0.679→0.714，但留出集 0.743→0.700（§5.4）。**增益不可迁移，GRPO 学到的是具体题目的修法**，扩步数没有依据。
+4. 单步能力是当前最干净的观测面：输出短、奖励可验证、无多轮累积误差，适合优先用它判断「小模型能不能改对代码」；但单步能力与多轮 Agent 成功率之间没有观察到传导（multi-turn 仍是 0/N）。
+5. 下一步按 plan 的「无提升」分支：分析 GRPO 为何只改善训练题（哪些修法可迁移、数据多样性如何限制 RL），同时把 4 道恒错题按规格理解/代码生成/测试边界归因，再做 0/20/40 步消融确认不是步数不足。
 
 ## 9. 复现
 
 ```bash
-python scripts/make_step_set.py                 # 生成并自检 14 题单步校准集
-REPEAT=2 qsub scripts/step_eval.pbs             # 只评测：起服务 → step-eval（TAG=base/grpo 区分产物）
-qsub scripts/step_pipeline.pbs                  # base 评测 → GRPO 训练 → adapter 评测
-python -m vare step-eval --dir benchmark/generated/step --repeat 2 --out experiments/step-base
+python scripts/make_step_set.py                 # 生成并自检 14 题训练集
+python scripts/make_step_set.py --set holdout   # 生成并自检 14 题留出集
+qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-base scripts/step_eval.pbs
+qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-grpo2,PORT=8072,ADAPTER=adapters/qwen25-coder-3b-grpo-step2 scripts/step_eval.pbs
+qsub -q auto_free -v REPEAT=2 scripts/step_eval.pbs   # 只评测：起服务 → step-eval（TAG 区分产物）
+qsub -q auto_free scripts/step_pipeline.pbs           # base 评测 → GRPO 训练 → adapter 评测
 MODEL=Qwen/Qwen2.5-Coder-3B-Instruct OUT=adapters/qwen25-coder-3b-grpo-step \
-  MAX_STEPS=20 NUM_GEN=8 BATCH=8 qsub scripts/train_grpo.pbs
+  MAX_STEPS=20 NUM_GEN=8 BATCH=8 qsub -q auto_free scripts/train_grpo.pbs
 python -m vare check-tasks --dir benchmark/generated   # 生成题全量复核
 ```
+
+集群 `gpu` 队列改为 `from_route_only`，直接 `qsub` 会报 `Access to queue is denied`，必须经 `auto_free` 路由。
 
 ## 附录 A：W3 工程产出（P0-1 ~ P0-4）
 

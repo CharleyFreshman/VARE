@@ -4,6 +4,7 @@
   "description": "分块漏掉尾部",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

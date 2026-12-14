@@ -1,0 +1,29 @@
+{
+  "id": "real_04_job_idempotency",
+  "title": "Idempotent retry must repair uncertain queue dispatch",
+  "description": "A client retries POST /jobs after an uncertain dispatch failure. Preserve idempotency: identical requests reuse the same job, changed bodies conflict, and a still-queued replay can safely repair dispatch.",
+  "difficulty": "hard",
+  "level": "R4",
+  "tags": [
+    "idempotency",
+    "queue",
+    "reliability",
+    "state-machine"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API",
+    "kind": "curated real-repository slice"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

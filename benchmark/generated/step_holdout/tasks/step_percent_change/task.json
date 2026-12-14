@@ -1,0 +1,10 @@
+{
+  "id": "step_percent_change",
+  "title": "percent_change",
+  "description": "百分比变化用新值做分母",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

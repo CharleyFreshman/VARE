@@ -1,0 +1,6 @@
+--- repo/src/upload_flow.py
++++ solution/src/upload_flow.py
+@@
+-    attempt.job_id=api.create_job(attempt.upload_key)
++    if attempt.job_id is None:
++        attempt.job_id=api.create_job(attempt.upload_key)

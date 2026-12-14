@@ -203,8 +203,12 @@ ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct LIMIT=8 
 单步能力单独评测（不经过 Agent 循环）：
 
 ```bash
-python -m vare step-eval --dir benchmark/generated --repeat 2 --out experiments/step-base
+python scripts/make_step_set.py                 # 训练集 14 题 → benchmark/generated/step
+python scripts/make_step_set.py --set holdout   # 留出集 14 题 → benchmark/generated/step_holdout
+python -m vare step-eval --dir benchmark/generated/step_holdout --repeat 5 --out experiments/step-base
 ```
+
+两套题按函数名与模板族隔离：GRPO 只用 `step` 训练，泛化结论只看 `step_holdout`。集群提交需走路由队列：`qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-base scripts/step_eval.pbs`。
 
 ## Benchmark
 

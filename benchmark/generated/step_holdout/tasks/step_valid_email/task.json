@@ -1,0 +1,10 @@
+{
+  "id": "step_valid_email",
+  "title": "valid_email",
+  "description": "只检查有没有 @",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

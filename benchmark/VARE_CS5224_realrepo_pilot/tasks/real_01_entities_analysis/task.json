@@ -1,0 +1,28 @@
+{
+  "id": "real_01_entities_analysis",
+  "title": "Discovery endpoint must only advertise analysable entity-years",
+  "description": "Users can select entity/year pairs returned by discovery, but some selections fail during analysis. Make discovery and analysis obey one consistent contract while preserving tenant visibility and descending year ordering.",
+  "difficulty": "hard",
+  "level": "R4",
+  "tags": [
+    "api",
+    "contract",
+    "repository-navigation"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API",
+    "kind": "curated real-repository slice"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

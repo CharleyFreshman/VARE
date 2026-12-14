@@ -1,0 +1,10 @@
+{
+  "id": "step_retry_delay",
+  "title": "retry_delay",
+  "description": "退避时间按线性增长",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

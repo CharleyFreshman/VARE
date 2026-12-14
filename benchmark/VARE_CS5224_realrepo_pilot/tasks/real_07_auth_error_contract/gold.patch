@@ -1,0 +1,8 @@
+--- repo/src/auth_contract.py
++++ solution/src/auth_contract.py
+@@
+-    if not membership: raise AuthError("tenant membership missing")
++    if not membership: raise NoMembership("tenant membership missing")
+@@
+-        return 403
++        return 404

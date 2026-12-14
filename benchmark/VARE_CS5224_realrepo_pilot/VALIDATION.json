@@ -1,0 +1,6 @@
+{
+  "real_01_entities_analysis": "initial fails; gold solution passes (validated)",
+  "real_04_job_idempotency": "initial fails; gold solution passes (validated)",
+  "real_05_worker_lease": "initial fails; gold solution passes (validated)",
+  "real_08_cache_reload": "initial fails; gold solution passes (validated)"
+}

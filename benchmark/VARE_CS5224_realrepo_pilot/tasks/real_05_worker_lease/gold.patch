@@ -1,0 +1,8 @@
+--- repo/src/jobs.py
++++ solution/src/jobs.py
+@@
+-        if j.status==RUNNING: return None
++        if j.status==RUNNING and j.lease_expires_at:
++            expiry=datetime.fromisoformat(j.lease_expires_at)
++            if expiry > self.now():
++                return None

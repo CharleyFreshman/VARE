@@ -1,0 +1,10 @@
+{
+  "id": "step_read_jsonl",
+  "title": "read_jsonl",
+  "description": "空行导致解析崩溃",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

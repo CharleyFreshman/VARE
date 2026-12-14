@@ -1,0 +1,5 @@
+--- repo/src/datastore.py
++++ solution/src/datastore.py
+@@
+-    return [r for r in rows if r["visibility"]=="public" or r["tenant_id"]]
++    return [r for r in rows if r["visibility"]=="public" or r["tenant_id"]==tenant_id]

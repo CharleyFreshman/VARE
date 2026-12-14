@@ -1,6 +1,6 @@
 # STATUS
 
-**当前阶段**：W3 收尾 — P0 全完成；P1 SFT / DPO / 拒绝采样 RFT 负向定稿；GRPO 的「奖励退化」实为评测实现缺陷，修复后 3B 单步 pass@1 = 0.643，重训中；P2-10 收满 30 题
+**当前阶段**：W3 收尾 — P0 留出集与配对评测完成：GRPO 在训练集 +0.036、留出集 −0.043，增益不可迁移；P1 SFT / DPO / RFT 负向定稿；P2-10 收满 30 题
 **最近更新**：2026-12-14
 **定位**：只记当前进展与下一步。任务清单与验收见 [PLAN.md](PLAN.md)，用法与口径见 [README.md](README.md)，历史结论见周报。
 **报告**：[W1](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3–W5](report/REPORT-W3.md)
@@ -11,6 +11,7 @@
 - P1 SFT / DPO / 拒绝采样 RFT 三条路线负向定稿；7B 基座不解决问题（easy 题 1.5%）（W3 §2–4）
 - P2-10 生成 Benchmark 收满 30 题，`check-tasks` 30/30 `ok=True`、重复对 0（W3 §6）
 - 14 题极简单步校准集、`vare step-eval`、GRPO 奖励逐条落盘（`reward_rows.jsonl`）已就位（W3 §5）
+- 留出集 `benchmark/generated/step_holdout`（14 题，函数名与模板族同训练集无交集），`python scripts/make_step_set.py --set holdout` 自检 14/14（残缺 0.05 / 参考解 1.0）
 
 ## 最新实验（2026-12-13 ~ 14）
 
@@ -23,14 +24,24 @@
 | 单步校准集（1753468/1753479，修复后） | 3B base **pass@1 = 9/14 = 0.643**（单次）、**21/28 = 0.75**（重复 2 次），mean_score 0.66/0.76；未过题 0.05 且 `rc=1`（测试真实执行） | W3 §5.2 |
 | 训练 venv 缺 pytest | `ensure_pytest()` 在 GRPO 前直接报错（不再静默常数奖励），补装 pytest 9.2.0 后重提 | W3 §5.1 |
 | GRPO 重训（1753496 + 配对 1753508/1753509） | 奖励 95×1.0 / 65×0.05、均值 0.614、9/20 步有非零方差；14 题 ×4 配对：base 38/56 = 0.679，GRPO 40/56 = 0.714；唯一逐题变化是 `step_is_even` 0.53→1.00，其余 13 题相同 | W3 §5.3 |
+| GRPO 留出集（1753788/1753789，REPEAT=5） | base 52/70 = 0.743，GRPO 49/70 = 0.700（−0.043，±0.09 内且方向为负）；`valid_email` +0.20，`retry_delay` −0.40、`read_jsonl` −0.20、`flatten_once` −0.20 | W3 §5.4 |
 
-结论：3B/7B 在 Agent 多轮任务上的瓶颈是「不落盘 + 改不对」，但单步修复能力真实存在（0.64–0.75）；旧「奖励退化」结论作废，修复奖励后 GRPO 训练有真实梯度、能稳定学会个别单题，但总增益 +0.036 在噪声内，且训练集即评测集（in-sample），不能声称泛化提升。
+结论：3B/7B 在 Agent 多轮任务上的瓶颈是「不落盘 + 改不对」，但单步修复能力真实存在（base 0.68–0.74）；修复奖励后 GRPO 有真实梯度，在训练题上学会个别单题（`is_even` 0.53→1.00），但同一 adapter 在留出集上 −0.043——**增益不可迁移**，20 步 GRPO 学到的是具体题的修法，不是修复模式。
 
 ## 最近一轮作业
 
-作业 **1753508 / 1753509**（`scripts/step_eval.pbs`，REPEAT=4）：同一 14 题，base 与 `qwen25-coder-3b-grpo-step2` 各 56 次配对，用来判断 20 步 GRPO 的 +0.036 是噪声还是增益。
+作业 **1753788 / 1753789**（`scripts/step_eval.pbs`，`SET=benchmark/generated/step_holdout`、`REPEAT=5`）：**已结束**。
 
-**已结束**，结果见 W3 §5.3：`185436-step-base4` 38/56 = 0.679、`185438-step-grpo4` 40/56 = 0.714；逐题唯一变化 `step_is_even` 0.53→1.00。当前队列无作业。
+| 组 | 匹配 | pass@1 | mean_score | 目录 |
+| --- | --- | --- | --- | --- |
+| base | 14 题 × 5 = 70 次 | 52/70 = **0.743** | 0.756 | `201536-step-holdout-base` |
+| GRPO 20 步 | 同任务同预算 | 49/70 = **0.700** | 0.715 | `201807-step-holdout-grpo2` |
+
+逐题变化只有 4 题：`valid_email` 0.80→1.00、`retry_delay` 0.80→0.40、`read_jsonl` 0.20→0.00、`flatten_once` 1.00→0.80；其余 10 题完全相同。总差 −0.043（95% 区间 ±0.09）→ **留出集无提升，训练题的 +0.036 不可迁移**（W3 §5.4）。
+
+提交方式变更：`gpu` 队列改为 `from_route_only`，必须 `qsub -q auto_free ... scripts/step_eval.pbs` 才能路由进 GPU；脚本内 `#PBS -q` 已统一为 `auto_free`。
+
+此前一轮 1753508/1753509（训练集 14 题，REPEAT=4）：`185436-step-base4` 38/56 = 0.679、`185438-step-grpo4` 40/56 = 0.714；逐题唯一变化 `step_is_even` 0.53→1.00。
 
 ## 测试
 
@@ -50,6 +61,7 @@ pytest → 全绿（含 56 任务可解性、生成题校验、SFT/DPO/GRPO 编�
 
 ## 下一步
 
-1. 当前 14 题训练集=评测集，无法判断泛化。要做留出验证就新增 10–15 道同粒度单步题，只用前 14 题训练、后一批评测。
-2. 4 道全员 0.05 的题（`first_index` / `normalize_space` / `parse_bool` / `safe_div`）八次采样全错，属题面或隐藏边界问题，扩 GRPO 步数无效；先看 `text_head` 决定是补 few-shot 还是修题。
-3. 交付整理：Adapter 与训练配置归档、失败案例 ≥3 例、README 复现路径核对（P3-14/15）。
+1. GRPO 为何只改善训练题：对比 `valid_email`（+0.20）与 `retry_delay`（−0.40）的 `text_head`，判断是「见过的修法迁移」还是「分布漂移破坏基座直觉」。
+2. 4 道恒错题（训练集 `first_index`/`normalize_space`/`parse_bool`/`safe_div`，留出集 `percent_change`/`reverse_words`）按规格理解、代码生成、测试边界三类归因。
+3. GRPO 0 / 20 / 40 步消融（若 40 步仍不迁移，即可定稿「20 步不是步数不足」）。
+4. 训练产物归档（adapter、配置、随机种子、任务划分、原始 report）与交付整理：失败案例 ≥3 例、README 复现路径核对（P3-14/15）。

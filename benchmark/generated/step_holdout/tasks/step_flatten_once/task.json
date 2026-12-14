@@ -1,0 +1,10 @@
+{
+  "id": "step_flatten_once",
+  "title": "flatten_once",
+  "description": "非列表元素被直接 extend 触发 TypeError",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

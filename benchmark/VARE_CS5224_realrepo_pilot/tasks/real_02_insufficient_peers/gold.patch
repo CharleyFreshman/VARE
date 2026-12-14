@@ -1,0 +1,5 @@
+--- repo/src/peers.py
++++ solution/src/peers.py
+@@
+-        return {"benchmark":None,"gap_type":"NONE","is_flagged":False}
++        return {"benchmark":None,"gap_type":None,"is_flagged":None}

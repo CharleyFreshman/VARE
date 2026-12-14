@@ -1,0 +1,10 @@
+{
+  "id": "step_truncate_bytes",
+  "title": "truncate_bytes",
+  "description": "按字节截断多字节字符产生乱码",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

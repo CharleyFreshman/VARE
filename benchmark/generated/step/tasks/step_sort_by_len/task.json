@@ -4,6 +4,7 @@
   "description": "排序方向反了",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

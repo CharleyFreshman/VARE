@@ -4,6 +4,7 @@
   "description": "前缀剥离多切一位",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

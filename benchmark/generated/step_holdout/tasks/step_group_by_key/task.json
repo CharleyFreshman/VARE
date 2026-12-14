@@ -1,0 +1,10 @@
+{
+  "id": "step_group_by_key",
+  "title": "group_by_key",
+  "description": "分组时缺桶直接 KeyError",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

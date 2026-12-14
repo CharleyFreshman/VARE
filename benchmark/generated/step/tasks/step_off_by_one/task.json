@@ -4,6 +4,7 @@
   "description": "sum_upto 少加了上界 n",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

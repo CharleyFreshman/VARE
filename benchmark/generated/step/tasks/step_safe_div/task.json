@@ -4,6 +4,7 @@
   "description": "除零未处理",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

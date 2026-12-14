@@ -1,0 +1,27 @@
+{
+  "id": "real_03_tenant_isolation",
+  "title": "Preserve tenant isolation while exposing public baseline",
+  "description": "Ensure a tenant-scoped query returns public baseline rows plus rows belonging to the authenticated tenant. Keep all other tenants' private records invisible.",
+  "difficulty": "hard",
+  "level": "R5",
+  "tags": [
+    "security",
+    "multi-tenancy",
+    "data-access"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

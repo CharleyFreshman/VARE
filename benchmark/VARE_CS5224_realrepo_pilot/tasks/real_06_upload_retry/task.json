@@ -1,0 +1,28 @@
+{
+  "id": "real_06_upload_retry",
+  "title": "Resume an upload attempt without duplicating its job",
+  "description": "A polling timeout is recoverable. Retrying the same user attempt must reuse the uploaded object and previously created job identifier, while a new attempt can create a new job.",
+  "difficulty": "hard",
+  "level": "R5",
+  "tags": [
+    "frontend-backend",
+    "upload",
+    "idempotency",
+    "retry"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

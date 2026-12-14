@@ -1,0 +1,10 @@
+{
+  "id": "step_dedupe",
+  "title": "dedupe",
+  "description": "去重后顺序被打乱",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

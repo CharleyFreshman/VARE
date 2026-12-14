@@ -1,0 +1,27 @@
+{
+  "id": "real_07_auth_error_contract",
+  "title": "Preserve the API authentication and resource-hiding contract",
+  "description": "Restore the documented distinction between invalid credentials, valid identities without tenant membership, and resources owned by another tenant. Keep error responses stable for clients.",
+  "difficulty": "hard",
+  "level": "R5",
+  "tags": [
+    "auth",
+    "http-semantics",
+    "tenant-security"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

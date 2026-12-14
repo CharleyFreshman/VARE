@@ -1,0 +1,28 @@
+{
+  "id": "real_10_tenant_bucket_iam",
+  "title": "Scope tenant bucket listing to the caller's object prefix",
+  "description": "Adjust the generated storage policy so object reads/writes remain tenant-scoped and bucket listing can enumerate only the intended tenant prefix. Preserve the required object actions.",
+  "difficulty": "hard",
+  "level": "R5",
+  "tags": [
+    "aws",
+    "iam",
+    "least-privilege",
+    "multi-tenancy"
+  ],
+  "source": {
+    "repository": "sctham26/CS5224-Project",
+    "branch": "integration",
+    "commit": "219273c2af35fba18c6d121e07f2a2eb0bbb9bfb",
+    "verified_via": "GitHub repository API"
+  },
+  "agent_visible": [
+    "repo/"
+  ],
+  "evaluator_only": [
+    "hidden_tests/",
+    "solution/",
+    "gold.patch"
+  ],
+  "acceptance": "public and hidden pytest suites pass"
+}

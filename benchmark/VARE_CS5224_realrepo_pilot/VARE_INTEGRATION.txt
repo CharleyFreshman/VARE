@@ -1,0 +1,14 @@
+Integrate at benchmark/real_repo/cs5224_pilot_v2/.
+
+Agent sees only tasks/<id>/repo and task.json description.
+Evaluator keeps hidden_tests, solution and gold.patch outside the agent workspace.
+Success = public tests pass AND hidden tests pass.
+Every task is traceable to source repo/branch/commit in task.json.
+
+Suggested experiment:
+A naive grep/read context
+B BM25 pre-retrieval
+C model-led agentic search
+D repository-aware retrieval
+Hold model, prompt, token/step budget and task versions fixed.
+Measure task success, relevant-file recall, files read, context tokens, tool calls, wall time.

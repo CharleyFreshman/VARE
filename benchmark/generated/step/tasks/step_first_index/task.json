@@ -4,6 +4,7 @@
   "description": "下标偏移",
   "difficulty": "easy",
   "tags": [
-    "single-line"
+    "single-line",
+    "train"
   ]
 }

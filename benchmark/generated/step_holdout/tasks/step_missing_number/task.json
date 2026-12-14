@@ -1,0 +1,10 @@
+{
+  "id": "step_missing_number",
+  "title": "missing_number",
+  "description": "缺失数计算漏掉上界 n",
+  "difficulty": "easy",
+  "tags": [
+    "single-line",
+    "holdout"
+  ]
+}

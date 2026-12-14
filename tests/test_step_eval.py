@@ -74,3 +74,19 @@ def test_score_code_without_pytest_output_returns_zero(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: Proc())
     assert score_code({"impl.py": "x = 1\n"}, ["test_impl.py"], "impl.py", "x = 1\n") == 0.0
+
+
+def test_holdout_set_is_disjoint_from_train_set():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "make_step_set", Path(__file__).resolve().parents[1] / "scripts" / "make_step_set.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    train = {row[0] for row in mod.TASKS}
+    holdout = {row[0] for row in mod.HOLDOUT_TASKS}
+    assert len(train) == len(mod.TASKS) == 14
+    assert len(holdout) == len(mod.HOLDOUT_TASKS) == 14
+    assert train.isdisjoint(holdout)
