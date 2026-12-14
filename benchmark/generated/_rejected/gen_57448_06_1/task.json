@@ -1,0 +1,13 @@
+{
+  "id": "gen_57448_06_1",
+  "title": "URL 查询参数编解码函数缺陷",
+  "description": "现有的 `encode_params` 和 `decode_params` 函数在处理 URL 查询参数时存在缺陷。`encode_params` 接收一个字典返回查询字符串，`decode_params` 接收查询字符串返回字典。现象：1. `encode_params` 对空格字符编码错误，应该使用 `%20` 而不是 `+`；2. `decode_params` 在解码包含相同键多个值的查询字符串时，结果不完整，只返回最后一个值；3. `decode_params` 未正确处理 `%20` 编码的空格。请修复上述缺陷，使得编码和解码功能正确。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "query-params"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

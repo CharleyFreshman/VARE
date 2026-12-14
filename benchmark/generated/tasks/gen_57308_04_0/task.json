@@ -1,0 +1,12 @@
+{
+  "id": "gen_57308_04_0",
+  "title": "分页游标计算错误",
+  "description": "现有的分页函数在计算游标时存在 off-by-one 错误。当请求第 1 页时，`get_cursor` 返回的值不正确；当请求最后一页时，`has_next_page` 返回的值也不符合预期。请修复这些 bug，使得分页逻辑在各种边界情况下都能正确工作。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "pagination",
+    "cursor"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

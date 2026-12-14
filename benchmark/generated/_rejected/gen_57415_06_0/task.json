@@ -1,0 +1,13 @@
+{
+  "id": "gen_57415_06_0",
+  "title": "URL 查询参数编解码函数缺陷",
+  "description": "实现文件中的 `encode_params` 和 `decode_params` 函数在处理查询参数时存在缺陷。现象：`encode_params` 无法正确处理包含空格和特殊字符的字典值；`decode_params` 在解析包含多个相同键的查询字符串时返回结果不完整。请修复函数，使其能够正确编解码所有合法的查询参数，包括空格、特殊字符以及重复键的情况。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "parsing"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

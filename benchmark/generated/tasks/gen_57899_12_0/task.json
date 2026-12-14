@@ -1,0 +1,12 @@
+{
+  "id": "gen_57899_12_0",
+  "title": "简易状态机事件处理器",
+  "description": "实现一个简易状态机，支持三种状态（'idle', 'running', 'paused'）和三种事件（'start', 'pause', 'resume'）。当前实现在处理 'resume' 事件时存在缺陷：当状态为 'paused' 时正确恢复为 'running'，但当状态为 'idle' 时不应恢复，应保持 'idle'。请修复缺陷，使得状态机行为符合预期。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "state-machine",
+    "event-handling"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

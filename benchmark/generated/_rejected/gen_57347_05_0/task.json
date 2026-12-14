@@ -1,0 +1,12 @@
+{
+  "id": "gen_57347_05_0",
+  "title": "滑动窗口均值计算缺陷",
+  "description": "现有实现的滑动窗口均值计算存在缺陷，导致结果不正确。请修复代码，使得滑动窗口统计功能正常工作。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "sliding-window",
+    "statistics"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

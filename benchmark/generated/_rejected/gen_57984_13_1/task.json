@@ -1,0 +1,12 @@
+{
+  "id": "gen_57984_13_1",
+  "title": "令牌桶限流策略修复",
+  "description": "现有的 TokenBucket 实现在限流策略上存在缺陷。当请求次数超过配额时，get_tokens 方法没有正确返回 0 而是返回了请求的 token 数量。请修复实现，使得：1. 当可用 token 数不足时返回 0；2. 正常情况下返回实际获取到的 token 数；3. 正确更新内部状态。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "rate-limiting",
+    "token-bucket"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "gen_59103_17_1",
+  "title": "缓存TTL过期策略缺陷",
+  "description": "现有的缓存实现支持TTL（Time To Live）过期机制，但存在缺陷：当访问已过期的键时，get()方法没有正确触发淘汰操作，导致过期数据仍被返回。任务Agent需修复此缺陷，使得get()在发现键已过期时正确删除该键并返回None。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "cache",
+    "TTL",
+    "LRU"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

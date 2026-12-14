@@ -1,0 +1,12 @@
+{
+  "id": "gen_58890_15_1",
+  "title": "字符串反转函数处理空输入缺陷",
+  "description": "现有的 reverse_string 函数在处理空字符串时返回 None 而非空字符串，导致后续字符串操作出错。请修复该缺陷，使得 reverse_string 能正确处理空输入。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "string",
+    "edge-case"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

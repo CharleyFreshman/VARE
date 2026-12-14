@@ -1,0 +1,12 @@
+{
+  "id": "gen_57385_05_1",
+  "title": "滑动窗口平均值计算缺陷",
+  "description": "现有实现的滑动窗口平均值计算在窗口大小为1时返回错误结果。Agent 需要修复代码，使得滑动窗口平均值计算在各种窗口大小下都能正确工作。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "sliding-window",
+    "statistics"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

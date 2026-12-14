@@ -1,0 +1,13 @@
+{
+  "id": "gen_59304_18_1",
+  "title": "CSV解析器类型推断缺陷",
+  "description": "现有的CSV解析器在解析数值类型时存在缺陷。当解析包含浮点数的CSV数据时，解析结果的结构不符合预期。请修复解析器，使其能够正确解析CSV数据并返回符合预期结构的结果。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "csv",
+    "parsing",
+    "type-inference"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

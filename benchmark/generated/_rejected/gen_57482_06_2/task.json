@@ -1,0 +1,13 @@
+{
+  "id": "gen_57482_06_2",
+  "title": "URL 查询参数编解码函数缺陷",
+  "description": "现有的 `encode_params` 和 `decode_params` 函数在处理查询参数时存在缺陷。`decode_params` 函数返回的值应该是标量类型（单个值），而当查询参数包含多个相同键时，应该只返回最后一个值；`encode_params` 函数在编码字典参数时，缺少对值的正确转义处理。请修复上述函数，使得它们能够正确处理各种查询参数的编码与解码。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "url",
+    "encoding",
+    "query-params"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}

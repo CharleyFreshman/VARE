@@ -1,0 +1,12 @@
+{
+  "id": "gen_57741_10_0",
+  "title": "指数退避重试时间表计算缺陷",
+  "description": "现有的 `calculate_backoff` 函数用于计算重试间隔时间，但在特定输入下返回错误的值。函数接收两个参数：`attempt`（重试次数，从 1 开始）和 `base`（基础时间间隔，默认 1 秒）。期望的行为是：当 `attempt` 为 1 时返回 `base`，当 `attempt` 为 2 时返回 `base * 2`，依此类推，返回 `base * (2 ** (attempt - 1))`。例如：`calculate_backoff(1)` 应返回 1，`calculate_backoff(3)` 应返回 4。当前实现返回的值不符合上述规律。请修复函数，使其在所有输入下都能正确计算指数退避时间。",
+  "difficulty": "easy",
+  "tags": [
+    "bugfix",
+    "math",
+    "retry"
+  ],
+  "source": "AI 生成（P2-10），经参考解/隐藏测试/变异检测校验"
+}
