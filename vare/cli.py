@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
 from vare.agent.loop import AgentLoop, load_mock_script
 from vare.agent.model import ModelClient
