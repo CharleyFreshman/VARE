@@ -14,7 +14,7 @@
 
 ## 阻塞
 
-无。2026-12-15 集群恢复后，SFT-fix-e10 / DPO 权重与 6 份历史矩阵报告已归档本地，见 [adapters/MANIFEST.md](adapters/MANIFEST.md)。
+无。SFT-fix-e10 / DPO 权重与 6 份历史矩阵报告已归档本地，见 [adapters/MANIFEST.md](adapters/MANIFEST.md)。
 
 ## 下一步
 

@@ -13,6 +13,7 @@
 | `qwen25-coder-3b-sft-cl12` | 3B | SFT（闭环过滤） | 22 条 success | 10 epoch / 20 步，lr 1e-4 | 否 | W3 §2（L1 0/24）
 | `qwen25-coder-3b-grpo-step2` | 3B | GRPO | 14 题单步训练集 | 20 步，8 采样，lr 1e-5，bs8×accum2，max_len 512，temp 0.9，beta 0.04 | **是** | W3 §5.3（训练题 0.714）/ §5.4（留出集 0.700）
 | `qwen25-coder-3b-grpo-step40` | 3B | GRPO | 同 14 题 | 40 步，其余同 20 步 | **是** | W3 §5.6（训练题 0.679 / 留出集 0.686）
+| `legacy-grpo-flat` | 3B | GRPO | 41 题生成题 | 40 步 / 8 采样（作业 1750816），早期直接存到 `adapters/` 根目录 | **是** | W3 §5.1（奖励恒 0.05，后证实是奖励子进程用错解释器；无复用价值，仅留档） |
 
 ## 数据划分
 
@@ -41,6 +42,7 @@ ADAPTER=adapters/qwen25-coder-3b-sft-fix-e10 OUT=adapters/qwen25-coder-3b-dpo \
 
 ## 说明
 
-- 本地只归档了两个 GRPO adapter（含 `reward_rows.jsonl` 原始奖励）；SFT/DPO 的 `adapter_model.safetensors` 仍在集群 `~/vare2/adapters/`，按上表名称可直接复算。
+- 本地归档 5 个 adapter（`sft-fix-e10`、`dpo`、`grpo-step2`、`grpo-step40`、`legacy-grpo-flat`）；1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 仍在集群 `~/vare2/adapters/`，按上表名称可直接复算（结论均为负向，不影响报告数字）。
+- `legacy-grpo-flat` 是唯一扁平布局的产物（早期 `--out adapters` 直接写到根目录），由 TRL `save_pretrained` 生成过一份 HF 默认 model card（全是 `[More Information Needed]` 占位），已删除，信息以本文件为准。
 - 奖励分布可逐条复算：`adapters/*/reward_rows.jsonl` 每行含 `task_id / code / compiles / reward / chars`（GRPO 40 步：216×1.0 + 104×0.05，code_rate 1.0）。
 - 环境：训练 `~/vare_train`（torch 2.14.1+cu126 / transformers 5.27.1 / peft 0.22.0 / trl 1.20.0 / pytest 9.2.0），评测 `~/vare_py`。
