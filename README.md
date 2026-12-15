@@ -2,7 +2,7 @@
 
 Verifiable Agentic Reliability & Evaluation。W1 交付一个最小但完整、可复现、可评测的 LLM Coding Agent：模型通过工具调用搜索/读取/修改代码并在隔离工作区跑测试，全过程落轨迹，供后续 SFT/DPO/GRPO 使用。
 
-当前进度见 [STATUS.md](STATUS.md)，周计划见 [PLAN.md](PLAN.md)，分周报告见 [W1](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3–W5](report/REPORT-W3.md)。
+当前进度见 [STATUS.md](STATUS.md)，剩余待办见 [PLAN.md](PLAN.md)，分周报告见 [W1](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3](report/REPORT-W3.md)。
 
 ## 安装
 
@@ -59,13 +59,13 @@ python -m vare run --task task_001 --keep      # 保留隔离工作区便于排�
 python -m vare run --goal "修复 xxx" --path .   # 不进 benchmark 的自由任务
 python -m vare run --task task_001 --mock s.json  # 用脚本化 MockModel 离线跑通（不耗 API）
 python -m vare evaluate --suite w3             # 默认跑 L2–L4（跳过恒过的 L1）
-python -m vare evaluate --suite w3 --levels all   # 全部 55 题
+python -m vare evaluate --suite w3 --levels all   # 全部 56 题
 python -m vare evaluate --suite w3 --levels L1    # 只跑 L1 回归
 python -m vare evaluate --suite smoke --smoke     # 5 题冒烟，验证 harness 本身
 python -m vare evaluate --tasks task_001,task_003
 python -m vare evaluate --suite w3 --strategy recovery --repeat 3   # 四组对照之一，重复 3 次取中位数
 python scripts/run_matrix.py                                        # 只估算：运行次数 / 时长 / Token
-pytest                                         # 单元测试 + 55 任务可解性校验
+pytest                                         # 单元测试 + 56 任务可解性校验
 ```
 
 单任务流程：复制任务仓库到 `.vare_workspaces/<run_id>/repo` → git 基线提交 → Agent 在该副本内运行 → 采集 diff → 跑公开测试 → 跑隐藏测试（工作区外临时目录）→ 清理副本。
@@ -285,14 +285,14 @@ VARE/
     evaluation/     指标汇总与报告
     data/           轨迹数据管线（logs/experiments → SFT JSONL；同任务成功/失败 → DPO 偏好对）
     train/          SFT（chat template 损失掩码 + LoRA）与 DPO（TRL DPOTrainer）
-  benchmark/        manifest.json + 56 个任务；benchmark/generated/ 为 AI 生成题与单步校准集（不参与正式评测）；benchmark/VARE_CS5224_realrepo_pilot/ 为真实仓库 pilot（待补公开测试）
+  benchmark/        manifest.json + 56 个任务；benchmark/generated/ 为 AI 生成题与单步校准集（不参与正式评测）；benchmark/VARE_CS5224_realrepo_pilot/ 为真实仓库 pilot（10 题已过 check-tasks，未入 manifest）
   configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft/local-dpo.yaml（本地服务配对）
   docker/           执行沙箱镜像 Dockerfile
   scripts/          run_matrix.py 四策略对照；train_sft/train_dpo/train_grpo.pbs 训练；serve_smoke/eval_sft/step_eval/step_pipeline.pbs 配对评测；make_step_set.py 单步题生成；sample_rft.pbs 拒绝采样
   adapters/         LoRA adapter 与归档清单（MANIFEST.md：8 个 adapter 的基座/超参/种子/复现命令）
   data/             轨迹数据集与偏好对输出（gitignore，`python -m vare data` / `pref` 生成）
   tests/            单元测试
-  report/           W1/W2/W3–W5 周报
+  report/           W1 基础设施与首轮策略、W2 四策略矩阵与强模型对照、W3 后训练与 Benchmark
   experiments/      每次 evaluate 的 report.json
   logs/             <run_id>/trajectory.jsonl、result.json、config.json
 ```
@@ -316,9 +316,9 @@ VARE/
 
 ## 实验结论
 
-一句话：策略增益有上限。W1 10 题 1.00 触顶 → W2 18 题 0.778 → W3 新题 0.40 / 0.118；四策略间差距 ≤0.133，跨模型（30B → 550B）差距 ≥0.267，模型能力是主要限制。后训练（SFT / DPO / 拒绝采样 RFT）在 1.5B–3B 上均负向；GRPO 的「奖励恒 0.05」是奖励子进程用错解释器所致，修复后 3B 单步修复 pass@1 = 0.643（训练集）/ 0.743（留出集）。20 步 GRPO 在训练集上 0.679→0.714，但同一 adapter 在留出集上 0.743→0.700，40 步进一步降到 0.686：**增益只存在于训练题，不可迁移，也不是步数不足**；剩余恒错题是题面缺验收契约，不是代码生成能力。
+一句话：策略增益有上限，模型能力是主要限制；小模型后训练在 Agent 多轮任务上全负向；GRPO 修复奖励解释器后单步 pass@1 达 0.643，但增益只存在于训练题、不可迁移。
 
-数字、配对 CI 与失败归因见 [REPORT-W2.md](report/REPORT-W2.md)（策略矩阵、等预算复核、强模型对照、失败诊断）与 [REPORT-W3.md](report/REPORT-W3.md)（后训练、采样诊断、GRPO、Benchmark 生成）。
+完整数据、配对 CI、消融与失败归因见 [REPORT-W1.md](report/REPORT-W1.md)（基础设施与首轮策略）、[REPORT-W2.md](report/REPORT-W2.md)（四策略矩阵、等预算复核、强模型对照）、[REPORT-W3.md](report/REPORT-W3.md)（SFT / DPO / 采样诊断 / GRPO / Benchmark 生成 / 交付产物）。当前进展与待办见 [STATUS.md](STATUS.md) 与 [PLAN.md](PLAN.md)。
 
 ## 环境约束
 

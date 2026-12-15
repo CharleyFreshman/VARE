@@ -264,3 +264,23 @@ python -m vare check-tasks --dir benchmark/generated   # 生成题全量复核
 | P0-2 Docker 执行后端 | [vare/execution.py](../vare/execution.py) + [docker/sandbox.Dockerfile](../docker/sandbox.Dockerfile)；`runner.sandbox_backend=local/docker`，容器内 `--network none`、`--read-only` + tmpfs `/tmp`、`--cpus/--memory/--pids-limit`、`no-new-privileges`；Verifier 与 `run_tests` 共用；daemon 缺失直接抛 `DockerError`，不降级 | `tests/test_execution.py`（daemon 可用时真跑容器）；docker 后端实跑 task_001：public 1 / hidden 2，success=true |
 | P0-3 真实仓库任务 | [task_056](../benchmark/tasks/task_056/task.json)：RAG 事实核查项目冻结快照（parsing/bm25/locate/judge/pipeline 五模块 + 4 篇语料），三处跨模块缺陷；manifest 56 题，L4 13 题 | 初始公开测试失败、参考解公开+隐藏全过（`tests/test_benchmark.py`）；30B direct 实跑：公开过、隐藏挂（只修两处，未发现 BM25 IDF 缺 `1+` 平滑），13 步 / 63.5k Token / 157s |
 | P0-4 轨迹数据管线 | `python -m vare data`：trajectory.jsonl 还原 chat 消息（tool_call_id 对齐）→ 清洗（无工具调用 / harness_error / 全无效 / 轨迹残缺）→ 按任务内容去重 → 质量标注 success/partial/failure → 按任务哈希划 train/val/test | 本地 61 条真实轨迹产出 60 样本（success 30 / partial 7 / failure 19 / unknown 4），train 42 任务、val 7、test 7；`tests/test_dataset.py` 7 项全绿 |
+
+## 附录 B：交付产物与复现路径（P3-14 / P3-15）
+
+产物按「代码 → 配置 → 数据 → 模型 → 结果」五层归档，每一层都能独立复算上一层的结论。
+
+| 层 | 内容 | 位置 |
+| --- | --- | --- |
+| 代码 | Agent/工具/Verifier/策略层/训练/评测/生成器，`pytest` 216 项 | [vare/](../vare/)、[tests/](../tests/) |
+| 配置 | `default` / `nim` / `local-base-sft-dpo` / `local-gen`，密钥只走环境变量 | [configs/](../configs/) |
+| 数据 | 轨迹数据管线（784 样本 / 45 偏好对）、单步训练集与留出集（各 14 题） | `data/`（gitignore）、[benchmark/generated/](../benchmark/generated/)、[scripts/make_step_set.py](../scripts/make_step_set.py) |
+| 模型 | 8 个 LoRA adapter 的基座/超参/种子/数据与复现命令 | [adapters/MANIFEST.md](../adapters/MANIFEST.md)（两个 GRPO adapter 含 `reward_rows.jsonl`；SFT/DPO 权重在集群） |
+| 结果 | W1/W2 矩阵与强模型对照、W3 后训练与单步实验、生成题与真实仓库 pilot 复核 | 本报告、[REPORT-W1](REPORT-W1.md)、[REPORT-W2](REPORT-W2.md)、`experiments/*/report.json` |
+
+复现路径三层，按代价递增：
+
+1. **离线**（无 GPU、无 API）：`python -m vare check-tasks --dir benchmark/generated`、`--dir benchmark/VARE_CS5224_realrepo_pilot`、`python scripts/make_step_set.py [--set holdout]`、`pytest` —— 校验任务可解性与两套单步集隔离。
+2. **单步评测**（1 卡）：`scripts/step_eval.pbs` 起本地 OpenAI 兼容服务 + `vare step-eval`，base 与 adapter 同题同预算配对，`REPEAT` 控制重复。
+3. **训练**（1 卡）：`scripts/train_sft.pbs` / `train_dpo.pbs` / `train_grpo.pbs`，超参与产物目录见 `adapters/MANIFEST.md`。
+
+交付层面的已知缺口：SFT/DPO adapter 权重未拷回本地（集群 2026-12-15 起不可达）；W2 全量矩阵 `report.json` 仍在集群 `~/vare/experiments`，本地仅保留关键几份。两项都已在 `STATUS.md` 的阻塞项里记明复算命令。
