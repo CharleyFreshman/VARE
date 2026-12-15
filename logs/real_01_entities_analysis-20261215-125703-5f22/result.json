@@ -1,0 +1,19 @@
+{
+  "run_id": "real_01_entities_analysis-20261215-125703-5f22",
+  "task_id": "real_01_entities_analysis",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 14,
+  "tool_calls": 7,
+  "invalid_tool_calls": 1,
+  "final_content": "Both tests pass. \n\n**What was changed:** In `src/api.py`, `list_entities` now filters `reporting_years` to only include years where at least one row is analysable (i.e., has a non‑None `standardised_value` and a comparability status other than `BOUNDARY_MISMATCH`, `INCOMPLETE_DATA`, or `ANOMALY_FLAGGED`). This uses the existing `_usable` helper, making the discovery output consistent with what `analyse` can actually process.\n\n**Result:** \n- `test_discovery_keeps_analysable_years_sorted` ✅ \n- `test_incomplete_year_is_not_listed` ✅ (2024 with `INCOMPLETE_DATA` is no longer listed)",
+  "usage": {
+    "prompt_tokens": 39396,
+    "completion_tokens": 9593,
+    "total_tokens": 48989
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 154.328,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

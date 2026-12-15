@@ -1,0 +1,39 @@
+{
+  "suite": "w3",
+  "repeat": 3,
+  "rounds": 3,
+  "strategies": {
+    "recovery": {
+      "task_count": 31.0,
+      "success_count": 25.0,
+      "success_rate": 0.268817,
+      "public_pass_rate": 0.473118,
+      "hidden_pass_rate": 0.268817,
+      "tool_call_count": 1243.0,
+      "invalid_call_rate": 0.056315,
+      "tool_call_accuracy": 0.943685,
+      "avg_steps": 15.215054,
+      "avg_tool_calls": 13.365591,
+      "total_tokens": 5110293.0,
+      "avg_tokens": 54949.387097,
+      "total_cost_usd": 0.0,
+      "avg_cost_usd": 0.0,
+      "avg_wall_clock_s": 287.94072,
+      "success_per_1m_tokens": 4.892087,
+      "success_per_usd": 0.0,
+      "run_count": 93.0,
+      "success_rate_mean": 0.268817,
+      "success_rate_median": 0.0,
+      "success_rate_std": 0.363,
+      "wall_clock_median_s": 225.919,
+      "wall_clock_within_task_std_s": 73.861,
+      "tokens_median": 31132.0,
+      "tokens_within_task_std": 21590.2,
+      "rounds_median": 3.0
+    }
+  },
+  "wall_clock_h": 7.53,
+  "estimated_h": 2.27,
+  "runs": 93,
+  "estimated_tokens": 4092000
+}

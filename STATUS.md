@@ -1,6 +1,6 @@
 # STATUS
 
-**当前阶段**：交付收口完成 — 后训练四条路线（SFT / DPO / 拒绝采样 / GRPO）结论定稿，单步校准集 + 留出集 + 0/20/40 步消融跑完，生成 Benchmark 30 题与真实仓库 pilot 10 题均通过 `check-tasks`
+**当前阶段**：交付收口完成 — 后训练四条路线（SFT / DPO / 拒绝采样 / GRPO）结论定稿，单步校准集 + 留出集 + 0/20/40 步消融跑完；生成 Benchmark 30 题与真实仓库 pilot 10 题均通过 `check-tasks`，pilot 已用 30B direct 实跑 **8/10**
 **最近更新**：2026-12-15
 **定位**：只记当前状态、阻塞与下一步。任务与验收见 [PLAN.md](PLAN.md)，用法与口径见 [README.md](README.md)，结论与数据见周报。
 
@@ -10,12 +10,15 @@
 - 小模型后训练在 Agent 多轮任务上全负向：SFT / DPO / 拒绝采样只放大工具调用、不落盘（W3 §2–4）。
 - GRPO 的「奖励退化」是奖励子进程用错解释器；修复后 3B 单步 pass@1 = 0.643（训练集）/ 0.743（留出集），20 步训练题 0.679→0.714，但留出集 0.743→0.700、40 步再降到 0.686 —— **增益只存在于训练题，且不是步数不足**（W3 §5.1–5.6）。
 - 6 道恒错题全部是题面缺验收契约，不是代码生成能力（W3 §5.5）。
+- 真实仓库 pilot（CS5224 10 题，`repo/src` + `repo/tests` 结构）30B direct 8/10，失败两题是接口契约细节（`gap_type` 返回值、`s3:prefix` 条件），不是跨文件串联失败（W3 §6.1）。
 
 ## 阻塞
 
 | 项 | 影响 | 解除方式 |
 | --- | --- | --- |
-| 集群不可达（`vanda.nus.edu.sg` DNS 解析失败，2026-12-15 起） | SFT/DPO adapter 权重与 `~/vare/experiments` 全量矩阵无法归档本地 | 网络恢复后 `scp -r songsifan@vanda.nus.edu.sg:~/vare2/adapters/<name> adapters/`，矩阵报告按 `experiments/<时间戳>-matrix/report.json` 拉取 |
+| ~~集群不可达~~ | 已恢复；SFT-fix-e10 / DPO 权重与 6 份历史矩阵报告已归档本地 | — |
+
+**2026-12-15 补齐**：`adapters/` 现有 4 个 adapter（sft-fix-e10、dpo、grpo-step2、grpo-step40），历史矩阵报告在 `experiments/archive-vare-matrix/`（6 份）。仍未归档：1.5B 系列、`3b-sft-e10`、`3b-sft-cl12`（结论为负向，不影响复算）。
 
 ## 已知局限
 
@@ -25,8 +28,8 @@
 | P1 | 后训练结论限 1.5B–3B | 7B 只在采样诊断上测过，未做 SFT/DPO/GRPO 配对 |
 | P1 | 生成题与正式任务不同量级 | 单函数小程序，题面提示偏强，只用于采样与 GRPO，不进 `manifest.json` |
 | P1 | 单步集题面缺契约 | 6 道恒错题的期望只存在于隐藏测试，模型只能猜（W3 §5.5） |
-| P2 | 真实仓库 pilot 未入 manifest | 10 题已过 `check-tasks`，但未跑完整 Agent 评测，报告 SR 不含这 10 题（W3 §6.1） |
-| P2 | 矩阵产物未归档 | W2 全量矩阵 `report.json` 留在集群，本地只保留关键几份 |
+| P2 | 真实仓库 pilot 独立套件 | 10 题以 `configs/pilot.yaml` 跑通（30B direct **8/10**，public 1.00 / hidden 0.80），不并入 `manifest.json`，与 w3 历史数字不混算（W3 §6.1） |
+| P2 | 矩阵产物归档不全 | 6 份历史矩阵报告已入 `experiments/archive-vare-matrix/`，早期零散单题报告未逐一回溯 |
 
 ## 下一步
 

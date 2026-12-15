@@ -1,0 +1,19 @@
+{
+  "run_id": "real_08_cache_reload-20261215-130454-d0e8",
+  "task_id": "real_08_cache_reload",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 5,
+  "tool_calls": 4,
+  "invalid_tool_calls": 0,
+  "final_content": "All three tests pass. The fix adds `id(df)` to the cache key, so each distinct dataframe object gets its own entry while tenant/entity/year isolation is preserved.",
+  "usage": {
+    "prompt_tokens": 10018,
+    "completion_tokens": 1291,
+    "total_tokens": 11309
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 15.884,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

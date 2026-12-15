@@ -212,7 +212,19 @@ Wilson 95% 置信区间（`z=1.96`，与 §5.3–5.6 同源计数）：
 | 修复 | 每题从隐藏测试改写出**一条可见失败断言**（行为级，不点名修法），追加进 `repo/tests/`；`real_08` 首版用两个临时 dict 触发 CPython 对象 id 复用导致误判，改为持有引用 |
 | 复核 | `check-tasks` **10/10 `ok=True`**（`initial_fail=True` 且 `solution_ok=True`），变异杀伤 0–3 不等；`killed=0/0` 的 4 题是参考解无单点可变异，不影响初始失败判定 |
 
-结论：pilot 已可作为 VARE 任务集运行（`python -m vare check-tasks --dir benchmark/VARE_CS5224_realrepo_pilot` 退出码 0），但仍**未纳入 `manifest.json`**：10 题未跑过完整 Agent 评测，报告中的 SR 数字均不包含这 10 题。
+结论：pilot 已可作为 VARE 任务集运行（`python -m vare check-tasks --dir benchmark/VARE_CS5224_realrepo_pilot` 退出码 0），以独立套件接入（`configs/pilot.yaml`，`runner.benchmark_dir` 指向 pilot 目录），不并入 `benchmark/manifest.json`，避免改变 w3 套件的题目集与历史可比性。
+
+**30B direct 实跑（2026-12-15，10 题 ×1，`experiments/20261215-130554-w1-direct`）**
+
+| 指标 | 值 |
+| --- | --- |
+| 成功率 | **8/10 = 0.80**（public 1.00 / hidden 0.80） |
+| 步数 / 调用 | 平均 8.8 步、6.9 次调用，`tool_call_accuracy` 1.00、无效调用 0 |
+| 成本 | 21.2k Token/题、33.6s/题、$0（NIM 免费额度） |
+
+失败两题：`real_02_insufficient_peers`（10 步，peer 数量不足时应返回 `gap_type=None` 而不是 `"NONE"`）与 `real_10_tenant_bucket_iam`（13 步，ListBucket 策略要带 `s3:prefix` 条件）。两题都属于「接口契约细节」而非多文件串联失败，与 W3 §5.5 的归因一致。
+
+分级建议：8 道 30B 可解 → L3；`real_02` / `real_10` → L4。这套题的价值在于真实仓库结构（`repo/src` + `repo/tests` + 跨模块约束），可作为 W7 上下文检索消融的天然测试场。
 
 ## 7. 已定位的工程问题
 

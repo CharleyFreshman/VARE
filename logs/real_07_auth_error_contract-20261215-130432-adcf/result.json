@@ -1,0 +1,19 @@
+{
+  "run_id": "real_07_auth_error_contract-20261215-130432-adcf",
+  "task_id": "real_07_auth_error_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 10,
+  "tool_calls": 9,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。对 `src/auth_contract.py` 做了两处最小改动：\n\n1. **第 5 行**：`raise AuthError(\"tenant membership missing\")` → `raise NoMembership(\"tenant membership missing\")`  \n   → 明确“valid identities without tenant membership”使用 `NoMembership`，与 invalid credentials (`AuthError`) 保持区分。\n\n2. **第 9 行**：`return 403` → `return 404`  \n   → 明确“resources owned by another tenant”返回 404，与 403 保持区分，且对客户端保持稳定。\n\n测试全部通过（exit code 0）。",
+  "usage": {
+    "prompt_tokens": 20469,
+    "completion_tokens": 1498,
+    "total_tokens": 21967
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 19.562,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

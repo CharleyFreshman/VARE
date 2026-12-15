@@ -1,0 +1,19 @@
+{
+  "run_id": "real_02_insufficient_peers-20261215-130225-3a1e",
+  "task_id": "real_02_insufficient_peers",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 10,
+  "tool_calls": 9,
+  "invalid_tool_calls": 0,
+  "final_content": "Both tests pass. The fix changes `gap_type` from the string `\"NONE\"` to Python `None` when the peer cohort is smaller than the configured minimum, aligning the implementation with the documented contract and preserving a distinct unavailable state through the response layer.",
+  "usage": {
+    "prompt_tokens": 19026,
+    "completion_tokens": 1574,
+    "total_tokens": 20600
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 20.949,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

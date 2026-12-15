@@ -1,0 +1,19 @@
+{
+  "run_id": "real_06_upload_retry-20261215-130414-ed48",
+  "task_id": "real_06_upload_retry",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 9,
+  "tool_calls": 8,
+  "invalid_tool_calls": 0,
+  "final_content": "The fix is complete and tests pass.\n\n**What was changed:** In `src/upload_flow.py`, the `retry_after_poll_timeout` function now only creates a new job when `attempt.job_id is None`. On subsequent retries, the existing `job_id` is reused, which also reuses the previously uploaded object (via `upload_key`).\n\n**Before:** Line 9 unconditionally called `api.create_job(attempt.upload_key)` on every attempt, creating a fresh job each time.\n\n**After:** The job is only created if `attempt.job_id` is not yet set. The test `test_retry_reuses_existing_upload_and_job` confirms that one attempt reuses the same upload key and job identifier, and both attempts poll the same `\"job-1\"`.",
+  "usage": {
+    "prompt_tokens": 18401,
+    "completion_tokens": 1366,
+    "total_tokens": 19767
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 14.211,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

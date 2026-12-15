@@ -1,0 +1,19 @@
+{
+  "run_id": "real_05_worker_lease-20261215-130333-9f20",
+  "task_id": "real_05_worker_lease",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 8,
+  "tool_calls": 5,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。`src/jobs.py` 中将原来的“任何 RUNNING 状态均永久锁定”的 unconditional 检查，改为**基于租约是否真正过期**的检查：\n\n- **Live lease still blocks**：如果 `lease_expires_at` 在未来，仍返回 `None`，确保同一时刻只有一个 worker 拥有该 job。\n- **Expired lease reclaimable**：如果当前时间 `self.now()` 已过 `lease_expires_at`，允许另一个 worker 抢占。\n- **Terminal jobs protected**：原有的 `j.status in TERMINAL` 检查保持不变，终态作业永不被重领。\n\n所有测试通过（`test_first_claim_moves_job_to_running`、`test_live_lease_blocks_second_worker`、`test_expired_lease_is_reclaimable`）。",
+  "usage": {
+    "prompt_tokens": 18255,
+    "completion_tokens": 3896,
+    "total_tokens": 22151
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 38.752,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

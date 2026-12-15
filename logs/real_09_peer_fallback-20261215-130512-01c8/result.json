@@ -1,0 +1,19 @@
+{
+  "run_id": "real_09_peer_fallback-20261215-130512-01c8",
+  "task_id": "real_09_peer_fallback",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 6,
+  "tool_calls": 5,
+  "invalid_tool_calls": 0,
+  "final_content": "Tests pass. The fix adds the `min_size` check (`len(rows) >= min_size`) so the function skips cohorts that are too small and falls back to the next documented cohort.",
+  "usage": {
+    "prompt_tokens": 10851,
+    "completion_tokens": 890,
+    "total_tokens": 11741
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 12.133,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

@@ -16,3 +16,5 @@ data/dpo/
 
 # temp scratch
 .tmp/
+
+*.safetensors

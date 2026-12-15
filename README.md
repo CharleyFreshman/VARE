@@ -235,6 +235,19 @@ python -m vare generate --count 10 --out benchmark/generated
 
 初始缺陷由变异构造而不是模型自述，是因为小模型经常写出「能过自己公开测试的缺陷代码」（实测接受率约 1/3，主因 `initial_fail=False`）；改成构造后初始失败是确定性的。生成题只落 `benchmark/generated/`，不进 `manifest.json`，不参与正式评测。
 
+### 真实仓库 pilot（CS5224）
+
+从 `sctham26/CS5224-Project@219273c2` 裁剪的 10 道离线可测任务，目录 `benchmark/VARE_CS5224_realrepo_pilot/`（`repo/src` + `repo/tests` + `hidden_tests` + `solution` + `gold.patch`）。每题补了一条**可见失败断言**，因此 Agent 有可执行反馈；`check-tasks` 10/10 `ok=True`。
+
+作为独立套件运行（不改 w3 的题目集与历史口径）：
+
+```bash
+python -m vare -c configs/pilot.yaml evaluate --levels all --repeat 1
+python -m vare -c configs/pilot.yaml run --task real_05_worker_lease --keep
+```
+
+30B direct 基线：**8/10**（public 1.00 / hidden 0.80），8.8 步、6.9 次调用、21.2k Token/题、33.6s/题；失败两题 `real_02`（peer 不足应返回 `gap_type=None`）、`real_10`（ListBucket 需 `s3:prefix` 条件）。按结果分级：8 题 L3、2 题 L4。
+
 ### 分级
 
 `level` 按实测结果与设计难度统一排序，新旧任务合并在同一把尺子上：
@@ -285,8 +298,8 @@ VARE/
     evaluation/     指标汇总与报告
     data/           轨迹数据管线（logs/experiments → SFT JSONL；同任务成功/失败 → DPO 偏好对）
     train/          SFT（chat template 损失掩码 + LoRA）与 DPO（TRL DPOTrainer）
-  benchmark/        manifest.json + 56 个任务；benchmark/generated/ 为 AI 生成题与单步校准集（不参与正式评测）；benchmark/VARE_CS5224_realrepo_pilot/ 为真实仓库 pilot（10 题已过 check-tasks，未入 manifest）
-  configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft/local-dpo.yaml（本地服务配对）
+  benchmark/        manifest.json + 56 个任务；benchmark/generated/ 为 AI 生成题与单步校准集（不参与正式评测）；benchmark/VARE_CS5224_realrepo_pilot/ 为真实仓库 pilot（独立套件，30B 8/10）
+  configs/          default.yaml、nim.yaml、pilot.yaml、local-base/local-sft/local-dpo.yaml（本地服务配对）
   docker/           执行沙箱镜像 Dockerfile
   scripts/          run_matrix.py 四策略对照；train_sft/train_dpo/train_grpo.pbs 训练；serve_smoke/eval_sft/step_eval/step_pipeline.pbs 配对评测；make_step_set.py 单步题生成；sample_rft.pbs 拒绝采样
   adapters/         LoRA adapter 与归档清单（MANIFEST.md：8 个 adapter 的基座/超参/种子/复现命令）

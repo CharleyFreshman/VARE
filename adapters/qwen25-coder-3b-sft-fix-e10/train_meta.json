@@ -1,0 +1,80 @@
+{
+  "config": {
+    "data": "data/train.jsonl",
+    "out": "adapters/qwen25-coder-3b-sft-fix-e10",
+    "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+    "quality": [
+      "success"
+    ],
+    "max_len": 8192,
+    "epochs": 10.0,
+    "lr": 0.0001,
+    "batch_size": 2,
+    "grad_accum": 8,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "limit": 40,
+    "seed": 0,
+    "dry_run": false
+  },
+  "samples": 40,
+  "tokens": 68939,
+  "label_tokens": 23570,
+  "cuda": true,
+  "device": "NVIDIA A40",
+  "log_history": [
+    {
+      "loss": 1.1817898750305176,
+      "grad_norm": 0.572029709815979,
+      "learning_rate": 9.738265855914013e-05,
+      "epoch": 1.8,
+      "step": 5
+    },
+    {
+      "loss": 0.8780353546142579,
+      "grad_norm": 0.2823166847229004,
+      "learning_rate": 8.236931423909138e-05,
+      "epoch": 3.4,
+      "step": 10
+    },
+    {
+      "loss": 0.7875386714935303,
+      "grad_norm": 0.44342753291130066,
+      "learning_rate": 5.808909982763825e-05,
+      "epoch": 5.0,
+      "step": 15
+    },
+    {
+      "loss": 0.6995516300201416,
+      "grad_norm": 0.23808206617832184,
+      "learning_rate": 3.149309223300428e-05,
+      "epoch": 6.8,
+      "step": 20
+    },
+    {
+      "loss": 0.6581918716430664,
+      "grad_norm": 0.18717089295387268,
+      "learning_rate": 1.0195346714717813e-05,
+      "epoch": 8.4,
+      "step": 25
+    },
+    {
+      "loss": 0.6820412635803222,
+      "grad_norm": 0.25901201367378235,
+      "learning_rate": 2.9310214228202013e-07,
+      "epoch": 10.0,
+      "step": 30
+    },
+    {
+      "train_runtime": 614.7435,
+      "train_samples_per_second": 0.651,
+      "train_steps_per_second": 0.049,
+      "total_flos": 1.561980776865792e+16,
+      "train_loss": 0.814524777730306,
+      "epoch": 10.0,
+      "step": 30
+    }
+  ],
+  "torch": "2.14.1+cu126"
+}

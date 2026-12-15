@@ -1,0 +1,19 @@
+{
+  "run_id": "real_01_entities_analysis-20261215-125952-f837",
+  "task_id": "real_01_entities_analysis",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 13,
+  "tool_calls": 5,
+  "invalid_tool_calls": 0,
+  "final_content": "所有测试通过。\n\n**改动内容**：\n- `src/api.py` `list_entities`：将年份筛选从“所有 present 年份”改为 `_usable(group)` 筛选后的年份。这样 discovery 返回的 `reporting_years` 只包含可分析的年份，与 `analyse` 通过 `_usable` 检查的契约一致。\n\n**验证结果**：\n- `run_tests` 退出码 0，2 个测试全部通过。",
+  "usage": {
+    "prompt_tokens": 34580,
+    "completion_tokens": 8607,
+    "total_tokens": 43187
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 150.958,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}
