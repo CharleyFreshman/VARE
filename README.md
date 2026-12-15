@@ -289,7 +289,7 @@ VARE/
   configs/          default.yaml、nim.yaml、nim-ultra.yaml、local-base/local-sft/local-dpo.yaml（本地服务配对）
   docker/           执行沙箱镜像 Dockerfile
   scripts/          run_matrix.py 四策略对照；train_sft/train_dpo/train_grpo.pbs 训练；serve_smoke/eval_sft/step_eval/step_pipeline.pbs 配对评测；make_step_set.py 单步题生成；sample_rft.pbs 拒绝采样
-  adapters/         LoRA adapter（qwen25-coder-3b-grpo-step2 已归档；SFT/DPO 的仅在集群）
+  adapters/         LoRA adapter 与归档清单（MANIFEST.md：8 个 adapter 的基座/超参/种子/复现命令）
   data/             轨迹数据集与偏好对输出（gitignore，`python -m vare data` / `pref` 生成）
   tests/            单元测试
   report/           W1/W2/W3–W5 周报

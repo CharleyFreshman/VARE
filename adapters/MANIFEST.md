@@ -1,0 +1,46 @@
+# Adapter 归档清单
+
+所有训练默认 `seed = 0`（`vare/train/*.py`），LoRA `r=16, alpha=32, dropout=0.05`，目标模块 `q/k/v/o_proj`（GRPO）或各训练脚本默认（SFT/DPO 同源）。
+基座统一 `Qwen/Qwen2.5-Coder-1.5B-Instruct` 或 `Qwen/Qwen2.5-Coder-3B-Instruct`，集群路径 `~/vare2/adapters/`。
+
+| Adapter | 基座 | 训练 | 数据 | 超参 | 本地 | 对应结论 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `qwen25-coder-1.5b-sft` | 1.5B | SFT | 61 条 success | 3 epoch / 12 步，lr 1e-4，bs2×accum8，max_len 8192 | 否 | W3 §2（1.5B 工具格式）
+| `qwen25-coder-1.5b-sft-fix` | 1.5B | SFT（渲染修复） | 61 条 success | 3 epoch / 12 步，lr 1e-4 | 否 | W3 §2
+| `qwen25-coder-3b-sft-e10` | 3B | SFT | 61 条 success | 10 epoch / 30 步，lr 1e-4 | 否 | W3 §2（L1 0/24）
+| `qwen25-coder-3b-sft-fix-e10` | 3B | SFT（渲染修复） | 61 条 success | 10 epoch / 30 步，lr 1e-4 | 否 | W3 §2
+| `qwen25-coder-3b-dpo` | 3B（续 `sft-fix-e10`） | DPO | 45 对 / 9 任务 | 2 epoch / 12 步，beta 0.1，lr 5e-5，bs1×accum8，max_len 4096 | 否 | W3 §3（L1 1/24）
+| `qwen25-coder-3b-sft-cl12` | 3B | SFT（闭环过滤） | 22 条 success | 10 epoch / 20 步，lr 1e-4 | 否 | W3 §2（L1 0/24）
+| `qwen25-coder-3b-grpo-step2` | 3B | GRPO | 14 题单步训练集 | 20 步，8 采样，lr 1e-5，bs8×accum2，max_len 512，temp 0.9，beta 0.04 | **是** | W3 §5.3（训练题 0.714）/ §5.4（留出集 0.700）
+| `qwen25-coder-3b-grpo-step40` | 3B | GRPO | 同 14 题 | 40 步，其余同 20 步 | **是** | W3 §5.6（训练题 0.679 / 留出集 0.686）
+
+## 数据划分
+
+- Agent 轨迹：`python -m vare data` 从 `~/vare/logs` 1196 条轨迹构建 784 样本，按任务内容哈希划分 train/val/test；`--max-steps 12 --closed-loop` 过滤后剩 137 条（success 51）。
+- 偏好对：`python -m vare pref --splits train --max-pairs 8` → 45 对 / 9 任务，rejected 中 `failure 43 / partial 2`。
+- 单步集：`python scripts/make_step_set.py`（14 题训练）与 `--set holdout`（14 题留出，函数名与模板族无交集），`tests/test_step_eval.py::test_holdout_set_is_disjoint_from_train_set` 守隔离。
+
+## 复现
+
+```bash
+# 1) 只评测现成 adapter（集群，全部经 auto_free 路由）
+qsub -q auto_free -v SET=benchmark/generated/step,REPEAT=5,TAG=base scripts/step_eval.pbs
+qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-base,PORT=8071 scripts/step_eval.pbs
+qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-grpo2,PORT=8072,ADAPTER=adapters/qwen25-coder-3b-grpo-step2 scripts/step_eval.pbs
+
+# 2) 重训 GRPO（20 或 40 步）
+MODEL=Qwen/Qwen2.5-Coder-3B-Instruct OUT=adapters/qwen25-coder-3b-grpo-step40 \
+  MAX_STEPS=40 NUM_GEN=8 BATCH=8 qsub -q auto_free scripts/train_grpo.pbs
+
+# 3) SFT / DPO
+EPOCHS=10 MODEL=Qwen/Qwen2.5-Coder-3B-Instruct OUT=adapters/qwen25-coder-3b-sft-fix-e10 \
+  qsub -q auto_free scripts/train_sft.pbs
+ADAPTER=adapters/qwen25-coder-3b-sft-fix-e10 OUT=adapters/qwen25-coder-3b-dpo \
+  qsub -q auto_free scripts/train_dpo.pbs
+```
+
+## 说明
+
+- 本地只归档了两个 GRPO adapter（含 `reward_rows.jsonl` 原始奖励）；SFT/DPO 的 `adapter_model.safetensors` 仍在集群 `~/vare2/adapters/`，按上表名称可直接复算。
+- 奖励分布可逐条复算：`adapters/*/reward_rows.jsonl` 每行含 `task_id / code / compiles / reward / chars`（GRPO 40 步：216×1.0 + 104×0.05，code_rate 1.0）。
+- 环境：训练 `~/vare_train`（torch 2.14.1+cu126 / transformers 5.27.1 / peft 0.22.0 / trl 1.20.0 / pytest 9.2.0），评测 `~/vare_py`。

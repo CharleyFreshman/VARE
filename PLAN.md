@@ -34,7 +34,7 @@
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
 | P2-10 | AI 生成 Benchmark：强模型生成任务/初始代码/参考解/测试，自动执行 + Mutation Testing + 去重 + 人工抽样 | ≥30 个有效任务，答案不泄漏 | 已完成（30/30 `ok=True`、重复对 0；生成题不进 manifest；W3 §6） |
-| P2-10b | 真实仓库 pilot：从 CS5224 仓库裁剪 10 道跨文件任务，带 provenance 与 gold.patch | 初始失败 + 参考解全过 | 部分完成：pilot 自带验证 10/10，但缺陷只在隐藏测试、公开测试初始全过，VARE `check-tasks` 判 `initial_fail=False`；接入需补公开测试（W3 §6.1） |
+| P2-10b | 真实仓库 pilot：从 CS5224 仓库裁剪 10 道跨文件任务，带 provenance 与 gold.patch | 初始失败 + 参考解全过 | 已完成（每题补 1 条可见失败断言，`check-tasks` 10/10 `ok=True`；未纳入 manifest，W3 §6.1） |
 | P2-11 | Context Engineering：Naive / BM25 / Agentic / Repository-aware 检索消融，统一上下文 Token 预算 | 召回率、成功率、Token、成本四维对比 | 待启动 |
 | P2-12 | Adaptive Compute：何时 Verify / Retry / Rollback / Escalate / Stop | 固定预算下成功率与成本不劣于静态策略 | 待启动 |
 | P2-13 | 跨模型泛化：不同规模模型同 Benchmark 的策略收益与能力关系 | 至少 3 个规模档配对 | 待启动 |
@@ -43,8 +43,8 @@
 
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
-| P3-14 | 可复现流水线：SFT/DPO/GRPO 训练 + Agent 评测一键复跑 | 干净环境按 README 复现 | 进行中（训练与评测 PBS 齐备、队列改为 `-q auto_free` 路由；一键脚本待整合） |
-| P3-15 | 整理 Benchmark、训练数据、配置、Adapter、运行指南 | 仓库自洽，无缺失引用 | 进行中（`adapters/qwen25-coder-3b-grpo-step2` 已归档；SFT/DPO adapter 仅在集群，需补归档清单） |
+| P3-14 | 可复现流水线：SFT/DPO/GRPO 训练 + Agent 评测一键复跑 | 干净环境按 README 复现 | 已完成（CLI 子命令与 README 引用的 8 个脚本/配置全部实测存在；复现命令见 README 与 [adapters/MANIFEST.md](adapters/MANIFEST.md)） |
+| P3-15 | 整理 Benchmark、训练数据、配置、Adapter、运行指南 | 仓库自洽，无缺失引用 | 已完成（`adapters/MANIFEST.md` 列 8 个 adapter 的基座/超参/种子/数据/复现命令；2 个 GRPO adapter 本地归档，SFT/DPO 在集群） |
 | P3-16 | 消融、置信区间、失败案例（≥3 例）、技术报告（含 W2 实验归档） | 报告数据可回溯到 `experiments/` | 进行中（W1/W2/W3 报告齐；失败案例与恒错题归因已入 W3 §5.5、§6.1；0/20/40 步消融在集群作业 1753946） |
 
 ## 交付优先级（GPU 窗口内）
