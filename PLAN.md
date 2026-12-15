@@ -13,7 +13,6 @@
 | ID | 任务 | 验收 | 状态 |
 | --- | --- | --- | --- |
 | P3-16 | 失败案例补齐「多轮 Agent 不落盘」轨迹级案例（其余 ≥3 例已在 W3 §5.5、§6.1） | 报告数据可回溯到 `logs/` 与 `experiments/` | 进行中 |
-| P2-14 | 真实仓库 pilot 接入：10 题已过 `check-tasks`，需一轮完整 Agent 评测确认难度可区分 | 30B direct 10 题 ×1 有报告；按结果决定进 L3 还是 L4 | 已完成（`experiments/20261215-130554-w1-direct`：**8/10 = 0.80**，public 1.00 / hidden 0.80，21.2k Token/题、33.6s/题；8 题 → L3、`real_02`/`real_10` → L4；独立套件 `configs/pilot.yaml`，不并入 w3 manifest） |
 | P2-15 | 单步题面补验收契约：6 道恒错题给出返回值/值域/边界，再复跑 base 与 GRPO | 恒错题 base pass@1 > 0.05；改题后同步更新留出集基线 | 待启动 |
 | P2-11 | Context Engineering：Naive / BM25 / Agentic / Repository-aware 检索消融，统一上下文 Token 预算 | 召回率、成功率、Token、成本四维对比 | 待启动 |
 | P2-12 | Adaptive Compute：何时 Verify / Retry / Rollback / Escalate / Stop | 固定预算下成功率与成本不劣于静态策略 | 待启动 |
