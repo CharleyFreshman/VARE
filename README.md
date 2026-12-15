@@ -255,11 +255,16 @@ L1 全部实测通过、对策略差异零信息，默认不参与 `evaluate`（
 
 `task_029`–`056` 分别来自真实工程代码改造、DSA5208 / Twitter / CS5224 交付子集与冻结的真实仓库，逐条对照见 [REPORT-W3.md](report/REPORT-W3.md) §6.2。W2 的 `task_011`–`028` 侧重跨文件连锁修改、复杂依赖/图算法与精确规格；W3 在其上增加并发、可恢复 checkpoint、泄漏隔离与账本审计。
 
-（CS5224 SPIP）真实仓库作为独立套件运行（不改 w3 的题目集与历史口径）：
+真实仓库 pilot（CS5224 SPIP）：从 `sctham26/CS5224-Project@219273c2` 裁剪的 10 道离线可测任务，目录 `benchmark/VARE_CS5224_realrepo_pilot/`（`repo/src` + `repo/tests` + `hidden_tests` + `solution` + `gold.patch`）。每题补了一条**可见失败断言**，因此 Agent 有可执行反馈；`check-tasks` 10/10 `ok=True`。
+
+真实仓库作为独立套件运行（不改 w3 的题目集与历史口径）：
+
 ```bash
 python -m vare -c configs/pilot.yaml evaluate --levels all --repeat 1
 python -m vare -c configs/pilot.yaml run --task real_05_worker_lease --keep
 ```
+
+30B direct 基线：**8/10**（public 1.00 / hidden 0.80），8.8 步、6.9 次调用、21.2k Token/题、33.6s/题；失败两题 `real_02`（peer 不足应返回 `gap_type=None`）、`real_10`（ListBucket 需 `s3:prefix` 条件）。按结果分级：8 题 L3、2 题 L4。
 
 ## 目录
 
