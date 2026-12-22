@@ -2,9 +2,10 @@
   "id": "step_retry_delay",
   "title": "retry_delay",
   "description": "退避时间按线性增长",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F1-boundary",
+    "D2",
+    "step_holdout"
   ]
 }

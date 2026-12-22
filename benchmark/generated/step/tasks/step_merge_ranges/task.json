@@ -1,0 +1,11 @@
+{
+  "id": "step_merge_ranges",
+  "title": "merge_ranges",
+  "description": "merge_ranges(ranges) 合并闭区间并统计覆盖点数：重叠或首尾相接（起点 ≤ 上一个终点）合并、终点取最大值，相邻但不相接（如 (1,2) 与 (3,4)）保持分开；返回 {'merged': [(起点, 终点), ...], 'total': 合并后覆盖的整数个数}，空输入返回 {'merged': [], 'total': 0}。现在相接区间不合并，total 也算成区间长度之和。",
+  "difficulty": "hard",
+  "tags": [
+    "F5-aggregate",
+    "D3",
+    "step"
+  ]
+}

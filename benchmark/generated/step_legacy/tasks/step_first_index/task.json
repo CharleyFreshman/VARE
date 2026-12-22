@@ -1,0 +1,11 @@
+{
+  "id": "step_first_index",
+  "title": "first_index",
+  "description": "first_index(xs, x) 返回的下标偏移了一位。请修复为返回 x 在列表 xs 中第一次出现的 0-based 下标；例如 first_index(['a', 'b'], 'b') 返回 1。",
+  "difficulty": "easy",
+  "tags": [
+    "F1-boundary",
+    "D1",
+    "step_legacy"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "step_sum_upto",
+  "title": "sum_upto",
+  "description": "sum_upto 少加了上界 n",
+  "difficulty": "easy",
+  "tags": [
+    "F1-boundary",
+    "D1",
+    "step"
+  ]
+}

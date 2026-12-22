@@ -1,0 +1,11 @@
+{
+  "id": "step_strip_prefix",
+  "title": "strip_prefix",
+  "description": "前缀剥离多切一位",
+  "difficulty": "easy",
+  "tags": [
+    "F1-boundary",
+    "D1",
+    "step_legacy"
+  ]
+}

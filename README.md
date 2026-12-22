@@ -203,12 +203,25 @@ ssh songsifan@vanda "cd ~/vare2 && MODEL=Qwen/Qwen2.5-Coder-3B-Instruct LIMIT=8 
 单步能力单独评测（不经过 Agent 循环）：
 
 ```bash
-python scripts/make_step_set.py                 # 训练集 14 题 → benchmark/generated/step
-python scripts/make_step_set.py --set holdout   # 留出集 14 题 → benchmark/generated/step_holdout
-python -m vare step-eval --dir benchmark/generated/step_holdout --repeat 5 --out experiments/step-base
+python scripts/make_step_set.py                     # 训练集 15 题（5 族 × 3 档）→ benchmark/generated/step
+python scripts/make_step_set.py --set holdout_same  # 同族留出 5 题 → benchmark/generated/step_holdout_same
+python scripts/make_step_set.py --set holdout       # 跨族留出 14 题 → benchmark/generated/step_holdout
+python scripts/make_step_set.py --set legacy        # 旧题归档 7 题 → benchmark/generated/step_legacy
+python -m vare step-eval --dir benchmark/generated/step_holdout_same --repeat 5 --out experiments/step-base
 ```
 
-两套题按函数名与模板族隔离：GRPO 只用 `step` 训练，泛化结论只看 `step_holdout`。集群提交需走路由队列：`qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-base scripts/step_eval.pbs`。
+四套题的分工（`test_step_eval.py` 守函数名两两不重叠、每族 3 题且 D1/D2/D3 各一）：
+
+| 集合 | 题量 | 用途 |
+| --- | --- | --- |
+| `step` | 15 = 5 族 × 3 档 | GRPO 训练集。族按修法分（F1 边界差一 / F2 空值缺省 / F3 返回契约 / F4 文本规范化 / F5 聚合结构），档按「改几处 + 几条契约」分（D1 单行、D2 2–3 行 + 边界、D3 ≥3 个语义点）；D2/D3 用多断言，靠 `0.05 + 0.95 × 通过比例` 产生分层奖励 |
+| `step_holdout_same` | 5 | 同族新题，测「同族修法」能否迁移到没见过的函数 |
+| `step_holdout` | 14 | 跨族留出，保留 W3 §5.4 的「跨族迁移」口径，与上一行构成同族/跨族双对照 |
+| `step_legacy` | 7 | 改题前的旧训练题，不参与训练与评测，只用于历史数字回归 |
+
+GRPO 只用 `step` 训练。集群提交需走路由队列：`qsub -q auto_free -v SET=benchmark/generated/step_holdout_same,REPEAT=5,TAG=same-base scripts/step_eval.pbs`。
+
+6 道曾恒错的题（`first_index` / `normalize_space` / `parse_bool` / `safe_div` / `percent_change` / `reverse_words`）题面已补输入/输出/边界契约，`tests/test_step_eval.py::test_six_contract_tasks_have_explicit_contract` 守回归；改题后的 base / GRPO 重评已完成（W3 §5.9），结论是题面补全会把题打穿，需靠上面的族内扩容与难度上探恢复区分度。
 
 ## Benchmark
 

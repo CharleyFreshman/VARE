@@ -1,0 +1,11 @@
+{
+  "id": "step_mean",
+  "title": "mean",
+  "description": "均值分母差一",
+  "difficulty": "easy",
+  "tags": [
+    "F5-aggregate",
+    "D1",
+    "step_legacy"
+  ]
+}

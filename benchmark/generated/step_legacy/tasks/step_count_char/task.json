@@ -1,0 +1,11 @@
+{
+  "id": "step_count_char",
+  "title": "count_char",
+  "description": "计数少一",
+  "difficulty": "easy",
+  "tags": [
+    "F1-boundary",
+    "D1",
+    "step_legacy"
+  ]
+}

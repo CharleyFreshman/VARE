@@ -2,9 +2,10 @@
   "id": "step_group_by_key",
   "title": "group_by_key",
   "description": "分组时缺桶直接 KeyError",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F2-empty",
+    "D2",
+    "step_holdout"
   ]
 }

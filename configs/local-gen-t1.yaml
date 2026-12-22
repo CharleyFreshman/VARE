@@ -1,0 +1,46 @@
+# 组内方差探针：与 local-gen.yaml 完全一致，只把 temperature 提到 1.0
+# 用途：离线校准「同一题多次采样是否有方差」，判断 GRPO 能否拿到梯度
+model:
+  name: qwen25-coder-3b-gen-base
+  base_url: http://127.0.0.1:8051/v1
+  api_key_env: VARE_LOCAL_KEY
+  temperature: 1.0
+  max_tokens: 1024
+  timeout_s: 600.0
+  max_retries: 2
+  prompt_usd_per_1m: 0.0
+  completion_usd_per_1m: 0.0
+
+agent:
+  max_steps: 12
+  token_budget: 120000
+  cost_budget_usd: 1.0
+  wall_clock_s: 600.0
+  max_output_chars: 8000
+  goal_suffix: "\n请先运行测试确认失败原因，修改代码后再运行测试验证。"
+
+tools:
+  root: .
+  max_file_chars: 200000
+  max_search_results: 50
+  max_output_chars: 8000
+  shell_timeout_s: 120.0
+  allow_write: true
+  denied_globs:
+    - "**/hidden_tests/**"
+    - "**/solution*"
+    - ".git/**"
+
+runner:
+  python: /home/svu/songsifan/vare_py/bin/python
+  pytest_args: ["-q", "--no-header", "-p", "no:cacheprovider"]
+  test_timeout_s: 300.0
+  benchmark_dir: benchmark/generated
+  workdir_root: .vare_workspaces
+  logs_dir: logs
+  experiments_dir: experiments
+  keep_workspaces: false
+  strategy: verifier
+  max_rounds: 3
+  repeat: 6
+  sandbox_backend: local

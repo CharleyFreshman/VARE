@@ -2,9 +2,10 @@
   "id": "step_valid_email",
   "title": "valid_email",
   "description": "只检查有没有 @",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F3-contract",
+    "D2",
+    "step_holdout"
   ]
 }

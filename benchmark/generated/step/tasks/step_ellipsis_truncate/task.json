@@ -1,0 +1,11 @@
+{
+  "id": "step_ellipsis_truncate",
+  "title": "ellipsis_truncate",
+  "description": "ellipsis_truncate(s, max_bytes) 按 UTF-8 字节上限截断：不切断多字节字符，发生截断时追加 '…' 且总字节数不超过 max_bytes；max_bytes 小于 3 时返回空串；未发生截断时原样返回、不加省略号。",
+  "difficulty": "hard",
+  "tags": [
+    "F4-text",
+    "D3",
+    "step"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "step_snake_case",
+  "title": "snake_case",
+  "description": "snake_case(s) 把空格与连字符统一成小写下划线：连续分隔符合并为一个，首尾不留下划线；驼峰不做拆分。现在只替换了空格，连字符与连续分隔符都没处理。",
+  "difficulty": "medium",
+  "tags": [
+    "F4-text",
+    "D2",
+    "step"
+  ]
+}

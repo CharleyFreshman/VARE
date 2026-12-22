@@ -1,0 +1,11 @@
+{
+  "id": "step_stable_unique",
+  "title": "stable_unique",
+  "description": "stable_unique(xs) 去重时保留首次出现的顺序，元素可能是不可哈希的 list/dict，需按相等性比较；现在直接 set()，顺序会乱且不可哈希元素会抛 TypeError。",
+  "difficulty": "medium",
+  "tags": [
+    "F5-aggregate",
+    "D2",
+    "step"
+  ]
+}

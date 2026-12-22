@@ -1,10 +1,11 @@
 {
   "id": "step_max_or_none",
   "title": "max_or_none",
-  "description": "空列表应返回 None",
+  "description": "max_or_none 空列表应返回 None",
   "difficulty": "easy",
   "tags": [
-    "single-line",
-    "train"
+    "F2-empty",
+    "D1",
+    "step"
   ]
 }

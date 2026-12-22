@@ -1,0 +1,11 @@
+{
+  "id": "step_get_or",
+  "title": "get_or",
+  "description": "get_or(d, key, default) 取嵌套值：key 支持 'a.b' 两级路径，任一层缺键或值为 None 时返回 default。现在缺键直接 KeyError，也不支持路径。",
+  "difficulty": "medium",
+  "tags": [
+    "F2-empty",
+    "D2",
+    "step"
+  ]
+}

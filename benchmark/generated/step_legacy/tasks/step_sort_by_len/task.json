@@ -1,0 +1,11 @@
+{
+  "id": "step_sort_by_len",
+  "title": "sort_by_len",
+  "description": "排序方向反了",
+  "difficulty": "easy",
+  "tags": [
+    "F1-boundary",
+    "D1",
+    "step_legacy"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "step_prefix_sums",
+  "title": "prefix_sums",
+  "description": "prefix_sums 漏掉最后一项的累加",
+  "difficulty": "easy",
+  "tags": [
+    "F5-aggregate",
+    "D1",
+    "step"
+  ]
+}

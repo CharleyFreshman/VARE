@@ -1,0 +1,11 @@
+{
+  "id": "step_dict_chain",
+  "title": "dict_chain",
+  "description": "dict_chain(d, keys, default) 沿 keys 逐层取值，任一层缺键或不是 dict 时返回 default；现在缺键直接 KeyError。",
+  "difficulty": "medium",
+  "tags": [
+    "F2-empty",
+    "D2",
+    "step_holdout_same"
+  ]
+}

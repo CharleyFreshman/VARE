@@ -76,7 +76,7 @@ def test_score_code_without_pytest_output_returns_zero(monkeypatch):
     assert score_code({"impl.py": "x = 1\n"}, ["test_impl.py"], "impl.py", "x = 1\n") == 0.0
 
 
-def test_holdout_set_is_disjoint_from_train_set():
+def _load_generator():
     import importlib.util
     from pathlib import Path
 
@@ -85,8 +85,53 @@ def test_holdout_set_is_disjoint_from_train_set():
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    train = {row[0] for row in mod.TASKS}
-    holdout = {row[0] for row in mod.HOLDOUT_TASKS}
-    assert len(train) == len(mod.TASKS) == 14
-    assert len(holdout) == len(mod.HOLDOUT_TASKS) == 14
-    assert train.isdisjoint(holdout)
+    return mod
+
+
+def test_step_sets_have_disjoint_function_names():
+    mod = _load_generator()
+    sets = {
+        "train": [row[0] for row in mod.TASKS],
+        "holdout": [row[0] for row in mod.HOLDOUT_TASKS],
+        "holdout_same": [row[0] for row in mod.SAME_TASKS],
+        "legacy": [row[0] for row in mod.LEGACY_TASKS],
+    }
+    assert {name: len(items) for name, items in sets.items()} == {
+        "train": 15,
+        "holdout": 14,
+        "holdout_same": 5,
+        "legacy": 7,
+    }
+    names = list(sets)
+    for i, left in enumerate(names):
+        for right in names[i + 1:]:
+            assert set(sets[left]).isdisjoint(sets[right]), f"{left} 与 {right} 函数名重叠"
+
+
+def test_train_set_covers_every_family_with_three_levels():
+    """P2-16 方向 2：每族 3 题、D1/D2/D3 各一，同族留出集覆盖全部族。"""
+    mod = _load_generator()
+    by_family: dict[str, list[str]] = {}
+    for _name, family, level, *_rest in mod.TASKS:
+        by_family.setdefault(family, []).append(level)
+    assert len(by_family) == 5, f"族数应为 5，实际 {sorted(by_family)}"
+    for family, levels in by_family.items():
+        assert sorted(levels) == ["D1", "D2", "D3"], f"{family} 档位分布不对: {levels}"
+    assert {row[1] for row in mod.SAME_TASKS} == set(by_family), "同族留出集未覆盖全部族"
+
+
+def test_six_contract_tasks_have_explicit_contract():
+    """6 道曾恒错的题必须在题面里写明输入/输出/边界契约，不能只描述缺陷位置。"""
+    mod = _load_generator()
+    descs = {row[0]: row[3] for row in mod.TASKS + mod.HOLDOUT_TASKS + mod.LEGACY_TASKS + mod.SAME_TASKS}
+    required = {
+        "first_index": ("0-based", "返回 1"),
+        "normalize_space": ("单个空格", "首尾空白", "'a b'"),
+        "parse_bool": ("忽略大小写", "'1'", "'yes'", "False"),
+        "safe_div": ("0.0", "不抛异常"),
+        "percent_change": ("old", "分母", "10.0"),
+        "reverse_words": ("按空格", "词内", "'c b a'"),
+    }
+    for name, tokens in required.items():
+        for token in tokens:
+            assert token in descs[name], f"{name} 题面缺契约标记 {token!r}: {descs[name]}"

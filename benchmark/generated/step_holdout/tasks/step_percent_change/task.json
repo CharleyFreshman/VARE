@@ -1,10 +1,11 @@
 {
   "id": "step_percent_change",
   "title": "percent_change",
-  "description": "百分比变化用新值做分母",
-  "difficulty": "easy",
+  "description": "percent_change(old, new) 的百分比变化用新值做了分母。请修复为返回 (new - old) / old * 100（以旧值 old 为分母）；例如 percent_change(100, 110) 返回 10.0。",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F3-contract",
+    "D2",
+    "step_holdout"
   ]
 }

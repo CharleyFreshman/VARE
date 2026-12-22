@@ -1,0 +1,11 @@
+{
+  "id": "step_parse_amount",
+  "title": "parse_amount",
+  "description": "parse_amount(s) 解析金额字符串：可带 '$'、千分位逗号、括号表示负数、'%' 只作后缀（数值不除以 100）；空串、非字符串或无法解析时返回 None，不抛异常。",
+  "difficulty": "hard",
+  "tags": [
+    "F3-contract",
+    "D3",
+    "step"
+  ]
+}

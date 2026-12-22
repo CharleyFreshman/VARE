@@ -1,0 +1,11 @@
+{
+  "id": "step_round_half_up",
+  "title": "round_half_up",
+  "description": "round_half_up(x) 应四舍五入到最近整数（.5 向上）：2.5 → 3，-2.5 → -2，2.4 → 2。现在直接截断取整。",
+  "difficulty": "medium",
+  "tags": [
+    "F1-boundary",
+    "D2",
+    "step_holdout_same"
+  ]
+}

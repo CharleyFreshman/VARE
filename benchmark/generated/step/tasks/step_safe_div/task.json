@@ -1,10 +1,11 @@
 {
   "id": "step_safe_div",
   "title": "safe_div",
-  "description": "除零未处理",
+  "description": "safe_div(a, b) 除零未处理：b 为 0 时会抛 ZeroDivisionError。请修复为：b 为 0 时返回 0.0（不抛异常），b 非 0 时返回 a / b。",
   "difficulty": "easy",
   "tags": [
-    "single-line",
-    "train"
+    "F3-contract",
+    "D1",
+    "step"
   ]
 }

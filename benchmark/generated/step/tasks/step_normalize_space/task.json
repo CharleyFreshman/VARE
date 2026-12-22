@@ -1,10 +1,11 @@
 {
   "id": "step_normalize_space",
   "title": "normalize_space",
-  "description": "压缩空白写成删除空格",
+  "description": "normalize_space(s) 把压缩空白写成了删除全部空格。请修复为：把连续空白（空格/制表符/换行）压缩为单个空格，并去掉首尾空白；例如 normalize_space('  a  b ') 返回 'a b'。",
   "difficulty": "easy",
   "tags": [
-    "single-line",
-    "train"
+    "F4-text",
+    "D1",
+    "step"
   ]
 }

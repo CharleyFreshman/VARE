@@ -1,2 +1,3 @@
 def parse_bool(v):
-    return v.lower() in {'1', 'true', 'yes'}
+    s = str(v).strip().lower()
+    return s in {'1', 'true', 'yes'}

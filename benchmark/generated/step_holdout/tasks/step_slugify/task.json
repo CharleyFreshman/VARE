@@ -4,7 +4,8 @@
   "description": "标题连字符未小写",
   "difficulty": "easy",
   "tags": [
-    "single-line",
-    "holdout"
+    "F4-text",
+    "D1",
+    "step_holdout"
   ]
 }

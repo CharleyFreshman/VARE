@@ -1,0 +1,11 @@
+{
+  "id": "step_clamp",
+  "title": "clamp",
+  "description": "clamp(x, lo, hi) 把值限制在闭区间 [lo, hi]：x 超过 hi 时返回 hi，低于 lo 时返回 lo；lo > hi 时返回 lo；x 为 None 时返回 None。现在上界少算 1，且没处理 lo > hi。",
+  "difficulty": "medium",
+  "tags": [
+    "F1-boundary",
+    "D2",
+    "step"
+  ]
+}

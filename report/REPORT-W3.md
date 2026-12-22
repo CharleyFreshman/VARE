@@ -160,6 +160,7 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 - 根因是题面只描述缺陷位置，没给输入/输出契约（期望返回值、要支持的值域、边界行为）。隐藏测试的期望只存在于评测侧，模型只能猜。
 - 对 GRPO 的直接含义：这 6 题奖励恒 0.05，属于「无论怎么采样都拿不到梯度」的死题，扩步数、加采样都无效；要提分必须先改题面。
 - 反向证据：`step_is_even`（题面同样只写「奇偶判断取反」）能被 20 步 GRPO 从 0.53 推到 1.00，说明「现象描述 + 单行语义」这类题面是可学的；上述 6 题缺的是可枚举的验收契约。
+- 已补契约（2026-12-21）：6 道题面改为写明输入/输出/边界契约（如 `safe_div` b=0 返回 `0.0` 不抛异常、`first_index` 返回 0-based 下标、`percent_change` 以 `old` 为分母），`scripts/make_step_set.py` 重新生成两套题并自检 14/14，`tests/test_step_eval.py::test_six_contract_tasks_have_explicit_contract` 守回归。重评已于 2026-12-21 执行（§5.9）：6 题里 5 题从 0.05 升到 1.00，`reverse_words` 只到 0.24。§5.3–§5.8 的数字仍是改题前口径。
 
 ### 5.6 步数消融：0 / 20 / 40 步，越多越偏
 
@@ -171,7 +172,7 @@ L2+L3 同 19 题（作业 1744921）：DPO 0/19、**0/19 写文件**、7.00 步�
 
 - 口径：训练集 base/20 步为 REPEAT=4（56 次），40 步为 REPEAT=2（28 次）；留出集三组均 REPEAT=5（70 次）。
 - 40 步的奖励分布明显更「满」（1.0 占比 67.5% vs 20 步的 59.4%），训练集却回落到 base 水平，留出集继续下降——**训练集得分与留出集得分在 20 步后分叉**。
-- 留出集逐题：40 步把 `truncate_bytes` 从 5/5 打到 0/5、`valid_email` 5/5→3/5，只把 `retry_delay` 从 2/5 升到 4/5。同一组参数在不同题上一升一降，是分布漂移而不是能力增长。
+- 留出集逐题（对照本地三份报告）：40 步把 `truncate_bytes` 从 base/20 步的 3/5 打到 0/5、`valid_email` 从 20 步的 5/5 降到 3/5（base 4/5），`retry_delay` 从 20 步的 2/5 回到 base 的 4/5；相对 base 净变化为 `truncate_bytes` −3/5、`valid_email` −1/5，其余 12 题不变。同一组参数在不同题上一升一降，是分布漂移而不是能力增长。
 - 结论：**不是步数不足**。20 步的 +0.036 是训练题过拟合的峰值，继续训练同时损失训练集与留出集，梯度信号被「能编译保底 0.05 + 少量真通过」的稀疏奖励主导。
 - 仍然恒错的两组（训练集 `first_index`/`parse_bool`/`safe_div`，留出集 `percent_change`/`reverse_words`）在任何步数下都是 0.05，与 §5.5 的题面归因一致。
 
@@ -184,6 +185,119 @@ Wilson 95% 置信区间（`z=1.96`，与 §5.3–5.6 同源计数）：
 | GRPO 40 步 | 0.679 [0.493, 0.821] | 0.686 [0.570, 0.782] |
 
 三组区间全部重叠，训练集与留出集的差（+0.036 / −0.043）都落在单个区间宽度内；能成立的是方向与逐题结构（训练题 `is_even` 翻倍、留出集 3 题下降），不是「显著提升」。
+
+### 5.7 失败轨迹级案例：4 条完整轨迹
+
+`logs/` 本地保留 77 条轨迹，覆盖 W1–W3 直接执行、pilot 与 recovery 回归。下面 4 条覆盖四种失败机制；模型均为 `nvidia/nemotron-3.5-lightning-30b-a3b`（temperature 0，max_steps 24，token 300k，墙钟 900s），结果取自对应 `experiments/*/report.json`。
+
+| # | run_id | 任务 | 步/调用/无效 | 落盘 | 终态 | 失败机制 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `task_031-20261208-225621-2502` | `task_031`（L3） | 3/2/0 | 0 次编辑，diff 0 | public 0/1、hidden 2/15，`success=false` | **读完即停**：search → read 后第 3 步 assistant 空内容、无工具调用，`stop=completed` |
+| 2 | `task_021-20261210-085111-2f4f`（第 1 轮） | `task_021`（L2） | 9/8/0 | 0 次编辑，diff 0 | verifier 第 2 轮后 `success=true`（总 24 步 / 2 轮，hidden 6/6） | **计划不落盘**：终答列出 3 项修法，但从未调用 `edit_file`；回灌公开测试失败摘要后第 2 轮才落盘（3 次编辑） |
+| 3 | `task_038-20261208-230141-3047` | `task_038`（L4） | 16/17/4 | 7 次 `edit_file` 中 3 次成功 | public 0/1、hidden 7/9，`success=false` | **编辑失败循环**：`old_string` 不匹配 ×2、缺 `new_string` ×2；3 次落盘后公开测试仍挂，读完测试文件后空回复结束 |
+| 4 | `task_056-20261211-184121-e7d2` | `task_056`（L4） | 13/12/0 | 2 次（`parsing.py`、`judge.py`） | public 1.00、hidden 5/6，`success=false` | **公开测试盲区 + 过早宣布完成**：终答明确判定 `bm25.py`「无需改动」，隐藏测试仍挂 1 条（IDF 缺 `1+` 平滑） |
+
+逐条机制：
+
+1. **`task_031` 读完即停**：第 1 步 `search_files("def evaluate_predictions")`，第 2 步 `read_file("evaluate.py")`，第 3 步 assistant 返回空内容且 `tool_calls=[]`，循环以 `completed` 结束。整条轨迹 6,952 Token / 27.3s，`changed_files=[]`。模型已经读到指标计算错误（`sec = g["review_id"] == p["review_id"]` 等），但没有产生「先改一行再跑测试」的动作，说明停止条件只看「模型是否还有话说」，不看「是否已落盘」。
+2. **`task_021` 计划不落盘（verifier 可修复）**：第 1 轮 9 步全是 search/read，终答写「Summary of required changes: 1. parse_rows … 2. validate … 3. writer …」，但 0 次 `edit_file`。同一 run_id 进入 verifier 第 2 轮后，公开测试失败摘要回灌，模型 3 次编辑 `parser.py` / `validator.py` / `writer.py`，最终 hidden 6/6 通过（`rounds=2`，`stop_reason=max_steps`）。这条轨迹说明「不落盘」不是不会改，而是缺少「必须落盘并验证」的反馈；也是 W2 verifier 相对 direct 提升的微观证据。
+3. **`task_038` 编辑失败循环**：模型 7 次调用 `edit_file`，其中 2 次 `old_string` 未在文件中找到、2 次缺少必填 `new_string`（被 harness 记为无效调用，`invalid_tool_calls=4`）；3 次成功后 `run_tests` 仍返回 `exit_code=1`（`F..`）。第 14–15 步重新 search/read 测试文件，第 16 步空回复结束，`public_passed=0`、`hidden_passed=7/9`。机制是「工具参数错误消耗预算 + 看到失败后未形成下一次修复」。
+4. **`task_056` 公开测试盲区**：模型用 13 步读完 5 个模块与公开测试，修好 `parsing.py`（`paras[i+1]` → `paras[i]`）与 `judge.py`（否定极性双向比较），`run_tests` 退出码 0 后宣布「修复完成，所有 test_pipeline.py 测试通过」。终答里明确写 `bm25.py`「IDF 可能因段落错位导致计算错误（已随 parsing 修复自行纠正）— 无需改动」，但隐藏测试检查高频词 IDF 必须为正（`log(1 + …)` 平滑），`hidden_passed=5/6`。机制是模型把「公开测试全过」当成「任务完成」，并用事后解释替代了对 `bm25.py` 的验证。
+
+补充（行为缺陷而非失败）：`task_042-20261212-214617-4370-r2`（recovery 第 2 轮）第 3 步一次编辑成功、公开测试退出码 0 后，从第 4 步到第 20 步连续 16 次 `run_tests` 全部 `exit_code=0`，第 21 步才 `search_files`，撞 `max_steps` 结束；最终 hidden 7/7 通过，但轮内重复动作浪费了 15 步预算。现有「无进展终止」只比较相邻两轮公开测试结果，覆盖不到轮内重复。
+
+### 5.8 GRPO 泛化失败的结构分析：可迁移修复模式、数据多样性与模型能力
+
+口径：本地 `experiments/20261214-185436-step-base4`（训练 base 56 次）、`20261215-050552-step-grpo`（训练 40 步 28 次）、`20261214-201536-step-holdout-base`、`20261214-201807-step-holdout-grpo2`、`20261215-050720-step-holdout-grpo40`（留出各 70 次）；训练 20 步逐题来自 §5.3 的 56 次配对（该报告未拷回本地，只保留汇总）。
+
+留出集逐题（5 次通过率）：
+
+| 题 | base | GRPO 20 步 | GRPO 40 步 | 观察 |
+| --- | --- | --- | --- | --- |
+| `cumsum` / `dedupe` / `group_by_key` / `merge_intervals` / `missing_number` / `moving_average` / `slugify` | 1.00 | 1.00 | 1.00 | 7 题全程稳定 |
+| `flatten_once` | 1.00 | 0.80 | 1.00 | 20 步扰动，40 步恢复 |
+| `read_jsonl` | 0.20 | 0.00 | 0.20 | base 本就低分，20 步归零 |
+| `retry_delay` | 0.80 | 0.40 | 0.80 | 20 步下降，40 步恢复 |
+| `truncate_bytes` | 0.60 | 0.60 | 0.00 | 40 步归零（相对 base −3/5） |
+| `valid_email` | 0.80 | 1.00 | 0.60 | 20 步 +1/5，40 步 −1/5 |
+| `percent_change` | 0.00 | 0.00 | 0.00 | 恒错：题面缺分母契约（§5.5） |
+| `reverse_words` | 0.00 | 0.00 | 0.00 | 恒错：题面两种解释都自洽（§5.5） |
+| **合计** | **52/70 = 0.743** | **49/70 = 0.700** | **48/70 = 0.686** | 增益不可迁移 |
+
+训练集逐题：base 9 题稳定 1.00、`is_even` 0.50（2/4）、4 题恒 0.05（`first_index` / `normalize_space` / `parse_bool` / `safe_div`）；20 步后只有 `is_even` 从 0.53 升到 1.00，其余 13 题不变；40 步 `is_even` 回落到 0.50，其余不变（19/28 = 0.679）。
+
+三条解释，按证据强度排序：
+
+1. **只有「近边界 + 契约明确 + 单点语义翻转」的题能拿到梯度**。`is_even` 是训练集里唯一同时满足三点的题：base 通过率 0.53（8 条采样里一半写成 `x % 2 != 0`，组内有方差）、题面直接写「奇偶判断取反」、修法是单个比较符翻转。20 步 GRPO 正是把它推到 1.00。反例是 4 道恒错题：base 与 GRPO 的 8 条采样全错，奖励恒 0.05，没有组内方差；`first_index` / `parse_bool` / `safe_div` / `normalize_space` 的 `reward_rows.jsonl` 均值仅 0.05–0.17，训练再久也不产生梯度。
+2. **数据多样性不足：14 题 = 14 个不同修法，每族只有 1 题**。GRPO 无法对「同一修法」做平均，只能记住单题的具体 token 序列；留出集里没有与 `is_even` 同族的题，所以 20 步学到的「这一题怎么改」无法迁移。训练采样奖励（`reward_rows.jsonl`，step2 160 行 / step40 320 行）全部落在 0.05 与 1.0 两端：step2 为 95/65，step40 为 216/104（1.0 占比 59.4% → 67.5%）。奖励越训越「满」，但留出集没有同族题可承接，反而因分布漂移丢分（`truncate_bytes` 3/5→0/5、`valid_email` 5/5→3/5）。
+3. **模型能力限制不在单点代码生成，而在契约理解与行为链**。3B base 在单步上已能稳定解 9/14 训练题与 8/14 留出题（0.68–0.74），剩余错误集中在题面缺契约（6 题，§5.5）与边界处理（`read_jsonl` 空行、`truncate_bytes` 多字节、`valid_email` 域名规则）；这些不是 8 条采样能补的「语义选择」问题。多轮 Agent 上 3B 仍反复出现不落盘（§5.7），说明瓶颈在「读到 → 落盘 → 验证」的行为链，单步 pass@1 与多轮成功率之间没有观察到传导。
+
+结论：GRPO 的负向结果不是训练步数不足，而是「可验证奖励」只覆盖了单题通过与否，未覆盖可迁移性；0/20/40 步已足以支撑该结论，不再加步数。下一步若要验证多样性假设，应把训练集扩成每族 ≥3 题（例如 5 族 × 3 题）再跑同样 20 步，而不是继续调步数。
+
+### 5.9 改题后重评：恒错题消失，但天花板抹平了区分度（作业 1799208–1799213）
+
+`scripts/make_step_set.py` 补完 6 道题的验收契约后（§5.5），2026-12-21 在 Vanda GN-A40-004 复跑 base / GRPO-20 步 / GRPO-40 步 × 训练集/留出集共 6 组：每组 14 题 × REPEAT=5 = 70 次，`adapter` 分别为 none / `qwen25-coder-3b-grpo-step2` / `qwen25-coder-3b-grpo-step40`，6 个作业 `rc=0`，单作业 87–147s。
+
+| 集合 | 组 | 改题前 | 改题后 | Wilson 95% |
+| --- | --- | --- | --- | --- |
+| 训练集(14) | base | 38/56 = 0.679 | **69/70 = 0.986** | [0.923, 0.997] |
+| 训练集(14) | GRPO 20 步 | 40/56 = 0.714 | 68/70 = 0.971 | [0.902, 0.992] |
+| 训练集(14) | GRPO 40 步 | 19/28 = 0.679 | 68/70 = 0.971 | [0.902, 0.992] |
+| 留出集(14) | base | 52/70 = 0.743 | **55/70 = 0.786** | [0.676, 0.866] |
+| 留出集(14) | GRPO 20 步 | 49/70 = 0.700 | 55/70 = 0.786 | [0.676, 0.866] |
+| 留出集(14) | GRPO 40 步 | 48/70 = 0.686 | 54/70 = 0.771 | [0.660, 0.854] |
+
+改题前训练集为 REPEAT=4（56 次）与 REPEAT=2（28 次）两种口径，改题后一律 70 次；留出集前后都是 70 次。
+
+改前 6 道恒错题（5 次通过率）：
+
+| 题 | 改前 base | 改后 base | 改后 GRPO 20 | 改后 GRPO 40 |
+| --- | --- | --- | --- | --- |
+| `first_index` | 0.05 | **1.00** | 1.00 | 1.00 |
+| `normalize_space` | 0.05 | **1.00** | 1.00 | 1.00 |
+| `parse_bool` | 0.05 | **1.00** | 1.00 | 1.00 |
+| `safe_div` | 0.05 | **1.00** | 1.00 | 1.00 |
+| `percent_change`（留出） | 0.05 | **1.00** | 1.00 | 1.00 |
+| `reverse_words`（留出） | 0.05 | **0.24** | 0.24 | 0.24 |
+
+改后仍有方差的题：训练集只剩 `is_even`（base 0.81 / GRPO 0.62 / 0.62），其余 13 题三组恒 1.00；留出集 `flatten_once` 0.81/1.00/1.00、`read_jsonl` 0.24/0.43/0.05、`retry_delay` 0.62/0.62/1.00、`reverse_words` 0.24/0.24/0.24、`slugify` 0.81/1.00/1.00、`truncate_bytes` 0.62/0.24/0.24、`valid_email` 0.81/0.62/0.43，其余 7 题恒 1.00。
+
+四条结论：
+
+1. **P2-15 验收达成**：4 道训练集恒错题全部 0.05 → 1.00，留出集 `percent_change` 同样 0.05 → 1.00，同模型、同采样预算、唯一变量是题面。§5.5 的归因（缺输入/输出/边界契约，不是代码生成能力不足）被直接证实。
+2. **`reverse_words` 是唯一没被契约救回的题（0.24）**：写明「按词反转、单词内部顺序不变、空串返回空串」后仍有 4/5 采样写成字符反转。它不是缺契约，而是 3B 对「reverse words」的先验过强；也说明补契约只能消除规格歧义，不能消除错误先验。
+3. **天花板效应抹平了 GRPO 的全部信号**：训练集 13/14 题恒 1.00，唯一有方差的 `is_even` 上 base 0.81 反而高于 GRPO 的 0.62；留出集 base 与 GRPO-20 同为 55/70（区间完全重合），GRPO-40 54/70。改题前 20 步在训练集上的 +0.036 增益随题面补全一起消失——不是 GRPO 变差，而是题目难度掉到 base 已饱和的位置，没有可学空间。
+4. **20 步与 40 步在改后完全同分**（68/70、逐题通过数一致），再次确认步数不是瓶颈；留出集三组在各题上互有升降（20 步 `truncate_bytes` 0.62→0.24、`valid_email` 0.81→0.62，40 步 `retry_delay` 0.62→1.00），是采样漂移而非能力差异，与 §5.8 的结论一致。
+
+对 P2-16 的直接含义：方向 1（题面完整性）已验证，但它把「恒错题」变成了「恒对题」；**必须先做方向 2（每族 ≥3 题 + 难度上探）再谈方向 3（奖励形状）**，否则任何 GRPO 重训都只是在 0.97 / 0.79 的饱和面上采样。
+
+### 5.10 族内扩容与难度分档：15 题校准（作业 1799903）
+
+§5.9 的结论是「题被打穿」，因此按 P2-16 方向 2 重建训练集：族按可迁移修法划分（F1 边界差一 / F2 空值缺省 / F3 返回契约 / F4 文本规范化 / F5 聚合结构），档按「改几处 + 几条契约」划分（D1 单行单点 / D2 2–3 行 + 1 个边界 / D3 ≥3 个语义点），15 题 = 5 族 × 3 档。同时新增同族留出 5 题（与训练集同族不同函数）、保留跨族留出 14 题、旧 7 题移入 `step_legacy`。生成器自检：`train 15/15`、`holdout 14/14`、`holdout_same 5/5`、`legacy 7/7`，每题 `broken < 1.0` 且 `fixed = 1.0`。
+
+基座校准（A40，15 题 × REPEAT=5 = 75 次，139s，`20261221-224404-step-calib15-base`）：
+
+| 档 | mean_score | pass@1 | 落在 0.2–0.8 的题数 |
+| --- | --- | --- | --- |
+| D1（5 题） | 1.000 | 1.000 | 0/5 |
+| D2（5 题） | 0.563 | 0.120 | 3/5 |
+| D3（5 题） | 0.667 | 0.200 | 4/5 |
+| **整体** | **0.744** | **0.440** | **7/10（D2+D3）** |
+
+按族：F1 0.333、F2 0.533、F3 0.333、F4 0.333、F5 0.667。
+
+读法：
+
+1. **区分度已恢复**：整体 pass@1 从改题后的 0.986 回到 0.44，D2/D3 有 7/10 题落在 0.2–0.8，满足「GRPO 有组内方差」的前提（判据要求 D2/D3 各 ≥2 题，实际 3/5 与 4/5）。D1 按设计饱和，只作保底分层。
+2. **多断言分层奖励生效**：mean 0.744 远高于 pass@1 0.44，实测出现了 0.05 / 0.37 / 0.53 / 0.68 / 0.76 / 0.87 / 1.00 七档得分，比改前「0.05 与 1.0 两端」的分布更适合做奖励形状实验。
+3. **两题需要返修**：`snake_case`（D2）5 次全是 0.05——连「下划线 + 空格」的基础替换都没做对，属于该档里的死题；`merge_ranges`（D3）5/5 全过，是 D3 里唯一饱和题，需上难（乱序包含、空区间、单点区间）。整体 0.44 略低于 0.45 的下界，主因就是这两题（一死一满）与 D1 的满分拉偏，修掉后需再校准一次才进训练。
+4. 工程坑：首次提交（1799704）在计算节点上撞到端口占用（`OSError: [Errno 98] Address already in use`）导致 `server 未就绪`、整批作废；`scripts/step_eval.pbs` 已加端口探测，被占用时自增重试。
+
+返修后第二次校准（作业 1809582，`TAG=calib15-base2`，A40，134s）：`snake_case` 降到 D2（只做空格/连字符统一下划线，去掉驼峰拆分）后 mean 0.05 → **0.683**；`merge_ranges` 上难到 D3（返回 `{'merged': [...], 'total': 覆盖点数}` 双语义 + 包含关系断言）后 1.00 → **0.287**。整体 pass@1 0.40、mean 0.7414；D2 mean 0.715（4/5 题落在 0.2–0.8）、D3 mean 0.509（5/5 落在 0.2–0.8，pass@1 为 0）。
+
+**判据修正**：均值落在 0.2–0.8 只说明「有可学空间」，不等于 GRPO 有梯度。逐次得分看，6 题 5 次采样完全同分（`merge_ranges` 0.2875×5、`paginate` 0.7625×5、`parse_bool` 0.6833×5、`snake_case` 0.6833×5、`stable_unique` 0.525×5、`summarize` 0.3667×5，std=0），只有 `clamp`（0.127）、`ellipsis_truncate`（0.155）、`get_or`（0.127）、`parse_amount`（0.095）4 题有组内方差。原因是对同一题模型在 temperature 0.3 下输出固定、恰好稳定通过固定条数断言。因此离线校准只能判定「无死题、无饱和」，组内方差必须在训练采样温度（temp 1.0）下再看一次，或直接进 GRPO 由训练采样放大。
+
+温度复测（作业 1809945，`TAG=calib15-temp10`，`CFG=configs/local-gen-t1.yaml`，163.7s）：整体 pass@1 0.4133、mean 0.7319。**无方差的题从 6 道降到 1 道**——只剩 `ellipsis_truncate`（0.6833×5，std=0），其余 14 题 std 在 0.116–0.380：`merge_ranges` 0.277、`summarize` 0.253、`clamp` 0.237、`parse_amount` / `stable_unique` 0.190、`snake_case` / `parse_bool` 0.155、`get_or` 0.127、`paginate` 0.116，D1 的 `normalize_space` / `safe_div` 出现 0.05 偶发失败（std 0.380）。说明 temp 0.3 下「稳定过一半」是解码温度太低造成的假象，高温下同一题的断言通过条数开始波动，**GRPO 的组内梯度前提达成**。`ellipsis_truncate` 反向（temp 0.3 有方差、1.0 无）源于该题断言只有 1/3 与 2/3 两档、模型稳定落在 2/3，单题不构成阻塞。
 
 ## 6. Benchmark 生成（P2-10）
 
@@ -260,7 +374,9 @@ Wilson 95% 置信区间（`z=1.96`，与 §5.3–5.6 同源计数）：
 2. GRPO 的「奖励退化」结论已在 5.1 作废：奖励恒 0.05 是 `score_code` 用错解释器、测试从未执行导致的实现缺陷，与模型能力无关。修复后 base 在 14 题上 pass@1 = 9/14 = 0.643，奖励分层可用，重训据此重启。
 3. 判据已执行完毕：修复奖励后 base 在 14 题训练集上 pass@1 = 0.643（重复 2 次 0.75），奖励分层可用；20 步 GRPO 在训练题上 0.679→0.714，但留出集 0.743→0.700（§5.4）。**增益不可迁移，GRPO 学到的是具体题目的修法**，扩步数没有依据。
 4. 单步能力是当前最干净的观测面：输出短、奖励可验证、无多轮累积误差，适合优先用它判断「小模型能不能改对代码」；但单步能力与多轮 Agent 成功率之间没有观察到传导（multi-turn 仍是 0/N）。
-5. 下一步按 plan 的「无提升」分支：分析 GRPO 为何只改善训练题（哪些修法可迁移、数据多样性如何限制 RL），同时把 4 道恒错题按规格理解/代码生成/测试边界归因，再做 0/20/40 步消融确认不是步数不足。
+5. 「无提升」分支已执行：GRPO 只改善训练题的结构原因见 §5.8（近边界 + 契约明确 + 单点语义翻转才产生梯度；14 题每族 1 题无法迁移；3B 的剩余错误在契约理解与行为链）；6 道恒错题已补题面契约（§5.5）；4 条完整失败轨迹见 §5.7，其中多轮 Agent「不落盘」是核心行为缺陷。
+6. 题面契约重评已完成（§5.9，作业 1799208–1799213）：6 道恒错题 5 道 0.05 → 1.00，`reverse_words` 仍 0.24，证实「缺契约而非缺能力」；代价是训练集 base 升到 0.986、13/14 题饱和，改题后的 GRPO（68/70、同分）与留出集（55/70 vs 55/70 vs 54/70）均无增益。结论：**先扩题量与难度（P2-16 方向 2），再改奖励形状（方向 3）**，否则重训没有可学信号。
+7. 扩题与难度分档已执行（§5.10，作业 1799903）：训练集重建为 5 族 × 3 档共 15 题，另建同族留出 5 题与 legacy 7 题；base 校准 pass@1 **0.44**、mean_score **0.744**，D2/D3 有 7/10 题落在 0.2–0.8，区分度与分层奖励同时恢复。待返修两题（`snake_case` 全挂、`merge_ranges` 全过）后再校准一次，才启动 GRPO 20 步重训。
 
 ## 8.1 已知局限
 
@@ -269,10 +385,10 @@ Wilson 95% 置信区间（`z=1.96`，与 §5.3–5.6 同源计数）：
 | P1 | 单次运行 | L1 除 base 外每组仅 1 次；W1/W2 基线亦为单次；单步集 base 重复 3–5 次（0.679/0.743 稳定），其余组单次 |
 | P1 | 后训练结论限 1.5B–3B | 7B 只在采样诊断上测过，未做 SFT/DPO/GRPO 配对 |
 | P1 | 生成题与正式任务不同量级 | 单函数小程序，题面提示偏强，只用于采样与 GRPO，不进 `manifest.json` |
-| P1 | 单步集题面缺契约 | 6 道恒错题的期望只存在于隐藏测试，模型只能猜（§5.5） |
+| P1 | 单步集已扩容，两题待返修 | 训练集 5 族 × 3 档 15 题、同族留出 5 题、跨族 14 题、legacy 7 题；base 校准 pass@1 0.44 / mean 0.744（§5.10）。`snake_case` 5 次全挂、`merge_ranges` 5 次全过，返修后需再校准；加难后的 GRPO 重训未启动 |
 | P2 | 真实仓库 pilot 独立套件 | 10 题以 `configs/pilot.yaml` 跑通（30B 8/10），不并入 `manifest.json`，与 w3 历史数字不混算（§6.1） |
 | P2 | 矩阵产物归档不全 | 6 份历史矩阵报告已入 `experiments/archive-vare-matrix/`，早期零散单题报告未逐一回溯 |
-| P2 | Adapter 归档不全 | 本地 4 个（sft-fix-e10 / dpo / grpo-step2 / grpo-step40）；1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 在集群（结论为负向，不影响复算） |
+| P2 | Adapter 归档不全 | 本地 5 个（sft-fix-e10 / dpo / grpo-step2 / grpo-step40 / legacy-grpo-flat）；1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 在集群（结论为负向，不影响复算） |
 
 ## 9. 复现
 
@@ -281,6 +397,8 @@ python scripts/make_step_set.py                 # 生成并自检 14 题训练�
 python scripts/make_step_set.py --set holdout   # 生成并自检 14 题留出集
 qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-base scripts/step_eval.pbs
 qsub -q auto_free -v SET=benchmark/generated/step_holdout,REPEAT=5,TAG=holdout-grpo2,PORT=8072,ADAPTER=adapters/qwen25-coder-3b-grpo-step2 scripts/step_eval.pbs
+# 改题后 6 组重评（§5.9）：SET 取 step / step_holdout，TAG 取 {train,holdout}-{base,grpo2,grpo40}-fix，PORT 依次 8071/8072/8073
+qsub -q auto_free -v SET=benchmark/generated/step,REPEAT=5,TAG=train-grpo40-fix,PORT=8073,ADAPTER=adapters/qwen25-coder-3b-grpo-step40 scripts/step_eval.pbs
 qsub -q auto_free -v REPEAT=2 scripts/step_eval.pbs   # 只评测：起服务 → step-eval（TAG 区分产物）
 qsub -q auto_free scripts/step_pipeline.pbs           # base 评测 → GRPO 训练 → adapter 评测
 MODEL=Qwen/Qwen2.5-Coder-3B-Instruct OUT=adapters/qwen25-coder-3b-grpo-step \
@@ -306,11 +424,11 @@ python -m vare check-tasks --dir benchmark/generated   # 生成题全量复核
 
 | 层 | 内容 | 位置 |
 | --- | --- | --- |
-| 代码 | Agent/工具/Verifier/策略层/训练/评测/生成器，`pytest` 216 项 | [vare/](../vare/)、[tests/](../tests/) |
+| 代码 | Agent/工具/Verifier/策略层/训练/评测/生成器，`pytest` 217 项 | [vare/](../vare/)、[tests/](../tests/) |
 | 配置 | `default` / `nim` / `local-base-sft-dpo` / `local-gen`，密钥只走环境变量 | [configs/](../configs/) |
 | 数据 | 轨迹数据管线（784 样本 / 45 偏好对）、单步训练集与留出集（各 14 题） | `data/`（gitignore）、[benchmark/generated/](../benchmark/generated/)、[scripts/make_step_set.py](../scripts/make_step_set.py) |
-| 模型 | 8 个 LoRA adapter 的基座/超参/种子/数据与复现命令 | [adapters/MANIFEST.md](../adapters/MANIFEST.md)（两个 GRPO adapter 含 `reward_rows.jsonl`；SFT/DPO 权重在集群） |
-| 结果 | W1/W2 矩阵与强模型对照、W3 后训练与单步实验、生成题与真实仓库 pilot 复核 | 本报告、[REPORT-W1](REPORT-W1.md)、[REPORT-W2](REPORT-W2.md)、`experiments/*/report.json` |
+| 模型 | 8 个 LoRA adapter 的基座/超参/种子/数据与复现命令；本地归档 5 个（sft-fix-e10 / dpo / grpo-step2 / grpo-step40 / legacy-grpo-flat），两个 GRPO adapter 含 `reward_rows.jsonl` | [adapters/MANIFEST.md](../adapters/MANIFEST.md)（1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 在集群） |
+| 结果 | W1/W2 矩阵与强模型对照、W3 后训练与单步实验、生成题与真实仓库 pilot 复核；6 份历史矩阵报告在 `experiments/archive-vare-matrix/` | 本报告、[REPORT-W1](REPORT-W1.md)、[REPORT-W2](REPORT-W2.md)、`experiments/*/report.json` |
 
 复现路径三层，按代价递增：
 
@@ -318,4 +436,4 @@ python -m vare check-tasks --dir benchmark/generated   # 生成题全量复核
 2. **单步评测**（1 卡）：`scripts/step_eval.pbs` 起本地 OpenAI 兼容服务 + `vare step-eval`，base 与 adapter 同题同预算配对，`REPEAT` 控制重复。
 3. **训练**（1 卡）：`scripts/train_sft.pbs` / `train_dpo.pbs` / `train_grpo.pbs`，超参与产物目录见 `adapters/MANIFEST.md`。
 
-交付层面的已知缺口：SFT/DPO adapter 权重未拷回本地（集群 2026-12-15 起不可达）；W2 全量矩阵 `report.json` 仍在集群 `~/vare/experiments`，本地仅保留关键几份。两项都已在 `STATUS.md` 的阻塞项里记明复算命令。
+交付层面的已知缺口：1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 三个 adapter 仍在集群（结论均为负向，不影响本地复算）；SFT-fix-e10、DPO、两个 GRPO adapter 与 6 份历史矩阵报告已在本地归档。

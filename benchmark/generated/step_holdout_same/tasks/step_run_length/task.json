@@ -1,0 +1,11 @@
+{
+  "id": "step_run_length",
+  "title": "run_length",
+  "description": "run_length(xs) 把连续相同元素压缩成 (值, 次数) 列表：'aab' → [('a', 2), ('b', 1)]，空输入返回空列表。现在重复元素只记 1 次。",
+  "difficulty": "medium",
+  "tags": [
+    "F5-aggregate",
+    "D2",
+    "step_holdout_same"
+  ]
+}

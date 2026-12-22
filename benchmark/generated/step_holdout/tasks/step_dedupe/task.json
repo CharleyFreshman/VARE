@@ -4,7 +4,8 @@
   "description": "去重后顺序被打乱",
   "difficulty": "easy",
   "tags": [
-    "single-line",
-    "holdout"
+    "F5-aggregate",
+    "D1",
+    "step_holdout"
   ]
 }

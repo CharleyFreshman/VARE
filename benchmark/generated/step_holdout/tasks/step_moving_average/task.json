@@ -2,9 +2,10 @@
   "id": "step_moving_average",
   "title": "moving_average",
   "description": "窗口少取一个元素",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F5-aggregate",
+    "D2",
+    "step_holdout"
   ]
 }

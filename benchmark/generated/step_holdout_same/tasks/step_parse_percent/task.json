@@ -1,0 +1,11 @@
+{
+  "id": "step_parse_percent",
+  "title": "parse_percent",
+  "description": "parse_percent(s) 把百分比字符串解析成小数：'12.5%' → 0.125；必须以 % 结尾，否则返回 None；无法解析也返回 None，不抛异常。",
+  "difficulty": "medium",
+  "tags": [
+    "F3-contract",
+    "D2",
+    "step_holdout_same"
+  ]
+}

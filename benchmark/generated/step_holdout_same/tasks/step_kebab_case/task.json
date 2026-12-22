@@ -1,0 +1,11 @@
+{
+  "id": "step_kebab_case",
+  "title": "kebab_case",
+  "description": "kebab_case(s) 把驼峰、下划线、空格统一成小写连字符：驼峰在词间插入连字符，连续分隔符合并为一个，首尾不留连字符。现在只替换了下划线。",
+  "difficulty": "medium",
+  "tags": [
+    "F4-text",
+    "D2",
+    "step_holdout_same"
+  ]
+}

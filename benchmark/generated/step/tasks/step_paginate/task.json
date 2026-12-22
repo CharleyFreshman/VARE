@@ -1,0 +1,11 @@
+{
+  "id": "step_paginate",
+  "title": "paginate",
+  "description": "paginate(total, page, size) 返回半开区间 (start, stop)：page 从 1 开始，size 为非正时按 1 处理、上限 100，超出末页返回 (total, total)。现在起点多算一页也没有任何边界处理。",
+  "difficulty": "hard",
+  "tags": [
+    "F1-boundary",
+    "D3",
+    "step"
+  ]
+}

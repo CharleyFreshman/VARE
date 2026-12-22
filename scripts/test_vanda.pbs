@@ -1,0 +1,22 @@
+#!/bin/bash
+#PBS -N vare_test
+#PBS -P personal-songsifan
+#PBS -q auto_free
+#PBS -l select=1:ncpus=8:mem=16gb
+#PBS -l walltime=00:40:00
+#PBS -j oe
+
+# 全量单元测试：不跑模型，仅 CPU
+module load git/2.40.0 || { echo "module load git failed"; exit 1; }
+cd "$HOME/vare2" || exit 1
+export PYTHONUNBUFFERED=1
+export TOKENIZERS_PARALLELISM=false
+export VARE_LOCAL_KEY=local
+
+PY="${PY:-$HOME/vare_py/bin/python}"
+
+echo "node=$(hostname) py=$PY start=$(date)"
+"$PY" -m pytest -q -p no:cacheprovider
+rc=$?
+echo "rc=$rc end=$(date)"
+exit $rc

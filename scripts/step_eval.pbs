@@ -20,12 +20,23 @@ PORT="${PORT:-8071}"
 TAG="${TAG:-base}"
 SET="${SET:-benchmark/generated/step}"
 REPEAT="${REPEAT:-1}"
+CFG="${CFG:-configs/local-gen.yaml}"
 
 TRAIN_PY="$HOME/vare_train/bin/python"
 EVAL_PY="$HOME/vare_py/bin/python"
 
 echo "node=$(hostname) model=$MODEL adapter=${ADAPTER:-none} tag=$TAG start=$(date)"
 nvidia-smi -L || exit 1
+
+# 同节点上别的作业可能占着 PORT，被占用时自增重试，避免整批因 bind 失败而作废
+port_busy() {
+  "$EVAL_PY" -c "import socket,sys;s=socket.socket();sys.exit(0 if s.connect_ex(('127.0.0.1',int(sys.argv[1])))==0 else 1)" "$1"
+}
+for _ in $(seq 1 20); do
+  port_busy "$PORT" || break
+  echo "port $PORT 已被占用，改用 $((PORT + 1))"
+  PORT=$((PORT + 1))
+done
 
 args=(--model "$MODEL" --port "$PORT")
 [ -n "$ADAPTER" ] && args+=(--adapter "$ADAPTER")
@@ -38,7 +49,7 @@ for _ in $(seq 1 300); do
 done
 if [ "$ready" != 1 ]; then echo "server 未就绪"; tail -30 "serve_step_${TAG}.log"; kill "$pid"; exit 1; fi
 
-sed -e "s|^  base_url: .*|  base_url: http://127.0.0.1:$PORT/v1|" configs/local-gen.yaml > "cfg_step_${TAG}.yaml"
+sed -e "s|^  base_url: .*|  base_url: http://127.0.0.1:$PORT/v1|" "$CFG" > "cfg_step_${TAG}.yaml"
 "$EVAL_PY" -m vare -c "cfg_step_${TAG}.yaml" step-eval --dir "$SET" --repeat "$REPEAT" \
   --out "experiments/$(date +%Y%m%d-%H%M%S)-step-${TAG}"
 rc=$?

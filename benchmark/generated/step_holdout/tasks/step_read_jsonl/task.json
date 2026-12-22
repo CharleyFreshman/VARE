@@ -2,9 +2,10 @@
   "id": "step_read_jsonl",
   "title": "read_jsonl",
   "description": "空行导致解析崩溃",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F2-empty",
+    "D2",
+    "step_holdout"
   ]
 }

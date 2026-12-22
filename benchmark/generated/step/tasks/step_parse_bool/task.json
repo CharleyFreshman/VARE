@@ -1,10 +1,11 @@
 {
   "id": "step_parse_bool",
   "title": "parse_bool",
-  "description": "布尔解析只认 true",
-  "difficulty": "easy",
+  "description": "parse_bool(v) 布尔解析：忽略大小写与前后空白，'1'、'true'、'yes' 返回 True，'0'、'false'、'no' 及其它输入返回 False。现在只认小写 'true'。",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "train"
+    "F3-contract",
+    "D2",
+    "step"
   ]
 }

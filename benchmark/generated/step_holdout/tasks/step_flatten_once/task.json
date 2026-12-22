@@ -2,9 +2,10 @@
   "id": "step_flatten_once",
   "title": "flatten_once",
   "description": "非列表元素被直接 extend 触发 TypeError",
-  "difficulty": "easy",
+  "difficulty": "medium",
   "tags": [
-    "single-line",
-    "holdout"
+    "F5-aggregate",
+    "D2",
+    "step_holdout"
   ]
 }

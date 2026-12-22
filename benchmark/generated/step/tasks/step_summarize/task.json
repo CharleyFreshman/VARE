@@ -1,0 +1,11 @@
+{
+  "id": "step_summarize",
+  "title": "summarize",
+  "description": "summarize(records) 统计形如 {'v': 数字} 的记录：缺 'v' 或 'v' 为 None 按 0 计，其它字段忽略，空列表返回 {'n': 0, 'sum': 0}。现在缺字段就 KeyError、None 会污染求和。",
+  "difficulty": "hard",
+  "tags": [
+    "F2-empty",
+    "D3",
+    "step"
+  ]
+}
