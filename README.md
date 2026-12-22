@@ -36,7 +36,7 @@ python -m vare evaluate --suite smoke --smoke                # 5 题冒烟，验
 pytest                                                      # 单元测试 + 56 题可解性校验
 ```
 
-接模型用 `-c configs/nim.yaml`（NVIDIA NIM 免费额度，30B）；不烧 API 可用 `--mock` 脚本化 MockModel 离线跑通全流程。完整命令、配置项、训练与集群作业见 [docs/MANUAL.md](docs/MANUAL.md)。
+接模型用 `-c configs/nim.yaml`（NVIDIA NIM 免费额度，30B）；不烧 API 可用 `--mock` 脚本化 MockModel 离线跑通全流程。完整命令、配置项、训练与集群作业见 [report/MANUAL.md](report/MANUAL.md)。
 
 ## 实验证据
 
@@ -63,12 +63,12 @@ benchmark/        56 题 w3 套件 + generated/（生成题与单步集）+ 真�
 scripts/          矩阵对照、训练与评测作业（PBS）、单步题生成
 adapters/         10 个 LoRA adapter + MANIFEST（本地 7 个）
 report/           W1 / W2 / W3 实验报告
-docs/MANUAL.md    完整操作手册
+report/MANUAL.md    完整操作手册
 ```
 
 ## 深入阅读
 
 - [STATUS.md](STATUS.md) — 当前状态、已完成项索引、剩余待办
-- [docs/MANUAL.md](docs/MANUAL.md) — 安装配置、四策略与执行后端细节、数据管线、训练/评测作业、Benchmark 分级、指标与预算口径
+- [report/MANUAL.md](report/MANUAL.md) — 安装配置、四策略与执行后端细节、数据管线、训练/评测作业、Benchmark 分级、指标与预算口径
 - [report/REPORT-W1.md](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3](report/REPORT-W3.md) — 完整数据、配对置信区间、消融与失败归因
 - [adapters/MANIFEST.md](adapters/MANIFEST.md) — 每个 adapter 的训练配方与对应结论
