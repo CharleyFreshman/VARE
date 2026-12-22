@@ -99,12 +99,15 @@ def score_code(
     code: str,
     timeout: float = 120.0,
     diag: dict[str, Any] | None = None,
+    mode: str = "dense",
 ) -> float:
     """把生成的文件写进临时工作区跑公开测试，返回通过比例。
 
     用 `sys.executable` 跑 pytest：计算节点的 `/usr/bin/python` 没有 pytest，
     硬编码 `python` 会让测试从不执行、奖励退化成常数（实测整批 160 条恒 0.05）。
-    计分：0.05 + 0.95 × 通过比例（全挂仍有 0.05，全过 1.0）；
+    `mode` 控制奖励形状（P2-16 方向 3 消融）：
+    - `dense`（默认）：0.05 + 0.95 × 通过比例，全挂仍有 0.05，部分通过线性落在中间
+    - `sparse`：只有断言全过才拿 1.0，其余 0.0（检验稠密部分奖励是否让模型只学「多过一条断言」）
     pytest 没产出计数时返回 0.0，`diag` 回填返回码与输出尾部供诊断。
     """
     try:
@@ -136,6 +139,8 @@ def score_code(
                          "tail": output[-300:]})
     total = passed + failed
     if total:
+        if mode == "sparse":
+            return 1.0 if passed == total else 0.0
         # 全挂仍有 0.05 的「能跑通测试」保底，全过 1.0，部分通过线性落在中间
         return round(0.05 + 0.95 * passed / total, 4)
     # 没有测试计数 = pytest 没产出结果（多为环境缺 pytest），不给保底分
@@ -168,11 +173,12 @@ def build_rows(tasks: list[StepTask], system_prompt: str = "") -> list[dict[str,
     return rows
 
 
-def make_reward(timeout: float = 120.0):
+def make_reward(timeout: float = 120.0, mode: str = "dense"):
     """TRL 奖励函数：靠数据集列还原工作区，逐条 completion 跑公开测试。
 
     每条记录（是否解析出代码、是否编译、通过/失败数、奖励、长度）累积在
     `records` 上，训练结束由调用方落盘，用于检查奖励分布与梯度有效性。
+    `mode` 见 `score_code`：`dense`（默认）或 `sparse`。
     """
 
     records: list[dict[str, Any]] = []
@@ -192,7 +198,7 @@ def make_reward(timeout: float = 120.0):
                                 "compiles": False, "reward": 0.0, "chars": len(text)})
                 continue
             diag: dict[str, Any] = {}
-            reward = score_code(task_files, tests_list, impl_name[i], code, timeout=timeout, diag=diag)
+            reward = score_code(task_files, tests_list, impl_name[i], code, timeout=timeout, diag=diag, mode=mode)
             rewards.append(reward)
             records.append({"task_id": task_id[i] if task_id else "", "code": True,
                             "compiles": reward > 0.0, "reward": reward, "chars": len(text),
@@ -220,6 +226,7 @@ def run(
     max_steps: int = -1,
     lr: float = 1e-5,
     num_generations: int = 8,
+    reward_mode: str = "dense",
     max_completion_length: int = 768,
     batch_size: int = 8,
     grad_accum: int = 2,
@@ -265,7 +272,7 @@ def run(
         temperature=0.9,
         seed=seed,
     )
-    reward_fn = make_reward(timeout=timeout)
+    reward_fn = make_reward(timeout=timeout, mode=reward_mode)
     trainer = GRPOTrainer(
         model=net,
         reward_funcs=reward_fn,
@@ -286,11 +293,11 @@ def run(
             "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
             encoding="utf-8",
         )
-    stats = summarize_rewards(records)
+    stats = summarize_rewards(records, reward_mode)
     return {"tasks": len(tasks), "steps": trainer.state.global_step, "out": out, **stats}
 
 
-def summarize_rewards(records: list[dict[str, Any]]) -> dict[str, Any]:
+def summarize_rewards(records: list[dict[str, Any]], reward_mode: str = "dense") -> dict[str, Any]:
     """奖励分布：各取值占比、代码解析率、编译率、非零奖励比例（≈有效梯度覆盖率）。"""
     if not records:
         return {}
@@ -304,5 +311,6 @@ def summarize_rewards(records: list[dict[str, Any]]) -> dict[str, Any]:
         "code_rate": round(sum(1 for r in records if r["code"]) / len(records), 4),
         "test_pass_rate": round(nonzero / len(records), 4),
         "reward_mean": round(sum(rewards) / len(rewards), 4),
+        "reward_mode": reward_mode,
         "reward_dist": dict(sorted(dist.items(), key=lambda kv: -kv[1])[:6]),
     }

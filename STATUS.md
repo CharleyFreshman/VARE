@@ -1,28 +1,48 @@
 # STATUS
 
-**当前阶段**：交付收口完成 — 后训练四条路线（SFT / DPO / 拒绝采样 / GRPO）结论定稿；单步校准集 + 留出集 + 0/20/40 步消融跑完；生成 Benchmark 30 题与真实仓库 pilot 10 题均通过 `check-tasks`，pilot 30B direct 8/10；4 条失败轨迹（W3 §5.7）与 GRPO 泛化结构分析（W3 §5.8）已归档；6 道恒错题补契约后重评（W3 §5.9）为 5/6 题 0.05→1.00，但训练集被推到 0.986 饱和；随后按 P2-16 方向 2 重建训练集为 5 族 × 3 档 15 题并校准（W3 §5.10）：base pass@1 0.44 / mean 0.744，区分度与分层奖励恢复
-**最近更新**：2026-12-21
-**定位**：只记当前状态、阻塞与下一步。结论、数据、局限见周报；任务与验收见 [PLAN.md](PLAN.md)；用法与口径见 [README.md](README.md)。
+**当前阶段**：交付收口完成 — 后训练四条路线（SFT / DPO / 拒绝采样 / GRPO）结论定稿；单步校准集、同族/跨族留出集、0/20/40 步消融与奖励消融全部跑完；生成 Benchmark 30 题与真实仓库 pilot 10 题均通过 `check-tasks`（pilot 30B direct 8/10）
+**最近更新**：2026-12-22
+**定位**：唯一状态文件（原 `STATUS.md` + `PLAN.md` 合并）。只记当前状态、剩余待办、约束与测试；结论、数据、证据、复现路径一律在周报，已完成任务索引见 [W3 附录 C](report/REPORT-W3.md)。
 
-## 结论与局限
+## 当前状态
 
-全部归档，不在本文件重复：
+主线已完成并归档：四策略矩阵与强模型对照 → [W1](report/REPORT-W1.md) / [W2](report/REPORT-W2.md)；后训练、单步题集、GRPO 泛化与奖励消融 → [W3](report/REPORT-W3.md) §2–§5；Benchmark 生成与 pilot → W3 §6；已知局限 → W3 §8.1。
 
-- 四策略矩阵、强模型对照 → [REPORT-W1.md](report/REPORT-W1.md)、[REPORT-W2.md](report/REPORT-W2.md)
-- SFT / DPO / 采样诊断 / GRPO / 单步集 / Benchmark 生成 / pilot → [REPORT-W3.md](report/REPORT-W3.md)
-- 已知局限 → W3 §8.1；失败归因 → W3 §5.5、§6.1；工程坑 → W3 §7
+**核心结论**：3B + 单步修复形态下，20 步 GRPO 学不到可迁移的修复模式（W3 §5.13）。数据量/族覆盖（§5.10–§5.11）与奖励形状（§5.12）三个方向逐一排除后，瓶颈落在模型能力上限与实验信噪比：同配置两次训练同族差 0.08，大于任何方法差异。
 
-## 阻塞
+**归档**：本地 7 个 adapter（含 `grpo-step20-15t` / `grpo-step20-sparse`）、本轮 12 份单步评测产物在 `experiments/20261222-*`，见 [adapters/MANIFEST.md](adapters/MANIFEST.md)。
 
-无本地阻塞。P2-15 重评已完成（Vanda 作业 1799208–1799213，W3 §5.9）：题面契约救回 5/6 道恒错题，但同时把训练集推成饱和题（base 0.986、13/14 题恒 1.00）。P2-16 方向 2 已执行并两轮校准（作业 1799903 / 1809582，W3 §5.10）：训练集 5 族 × 3 档 15 题 + 同族留出 5 题 + legacy 7 题；返修 `snake_case`（降档）与 `merge_ranges`（改双语义契约）后，base pass@1 0.40、mean_score 0.7414，D2 4/5、D3 5/5 题落在 0.2–0.8，无死题无饱和；temp 1.0 复测确认 14/15 题有组内方差（std 0.116–0.380），GRPO 梯度前提达成。遗留判据问题已解决：temp 1.0 复测（作业 1809945）显示无方差题从 6 道降到 1 道（仅 `ellipsis_truncate`），其余 14 题 std 0.116–0.380，GRPO 训练前提达成。SFT-fix-e10 / DPO 权重与 6 份历史矩阵报告已归档本地，见 [adapters/MANIFEST.md](adapters/MANIFEST.md)。
+无阻塞。
 
-## 下一步
+## 待办
 
-见 [PLAN.md](PLAN.md) 待办表：GRPO 20 步重训 + 同族/跨族双留出评测 → P2-16 方向 3 奖励形状 → P2-11 离线检索消融（本地）→ P2-12 → P2-13。
+| ID | 任务 | 验收 | 状态 |
+| --- | --- | --- | --- |
+| P2-11 | Context Engineering：Naive / BM25 / Agentic / Repository-aware 检索消融，统一上下文 Token 预算 | 召回率、成功率、Token、成本四维对比 | 待启动（本地可做，不占 GPU） |
+| P2-12 | Adaptive Compute：何时 Verify / Retry / Rollback / Escalate / Stop | 固定预算下成功率与成本不劣于静态策略 | 待启动 |
+| P2-13 | 跨模型泛化：不同规模模型同 Benchmark 的策略收益与能力关系 | 至少 3 个规模档配对 | 待启动（同时是验证「能力上限」假设的路径，需 7B 与 ≥3 seed） |
+
+## 约束
+
+- 繁重长时任务走 Vanda/Atlas，本地只做 mock 冒烟与单题抽查；集群作业一律 `qsub -q auto_free` 路由（`gpu` 队列已改为 `from_route_only`）。
+- 训练资源不足时缩小模型与任务规模，并记录降级原因。
+- 不用测试集调参；不伪造结果；失败实验保留原始记录。
+- 预算超支是正常终止状态（`max(0, ...)` 夹断 + 单独记 overrun），不抛异常；单任务异常不中断整批。
+- 训练/验证/测试按任务来源隔离，隐藏测试永不落入工作区。
+- 暂停扩大 SFT/DPO 规模、暂停生成相似单函数题、暂停调 prompt/温度；GRPO 不再单纯加训练步数（0/20/40 步已证明 40 步更差），也不再靠加题量或换奖励形状推进。
+
+## 阶段门槛
+
+- 轨迹数据质量未抽查通过不启动 SFT；偏好对不一致不启动 DPO；奖励不可验证不启动 GRPO。
+- 生成 Benchmark 未独立验证不纳入最终测试集。
+- 单步题面未给验收契约前，不基于恒错题下「模型能力不足」的结论。
 
 ## 测试
 
 ```
-pytest → 276 项，275 通过 + 1 skip（Docker daemon 不可用的容器用例）
+python -m pytest tests/test_cli.py tests/test_grpo.py tests/test_step_eval.py → 25 passed（本次奖励消融改动面）
+python -m pytest tests/test_step_eval.py → 9 passed（含 dense/sparse 计分与题集隔离）
 Vanda 作业 1799408（scripts/test_vanda.pbs，~/vare2 + ~/vare_py）rc=0，耗时 2m47s
 ```
+
+遗留：本地全量 `pytest` 未跑完——`tests/test_benchmark.py::test_task_initially_failing_then_solvable` 逐个任务起子进程跑 pytest，Windows 本地极慢（已过的 35 项全绿）；集群侧全量全绿，不影响交付。

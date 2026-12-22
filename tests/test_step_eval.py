@@ -120,6 +120,33 @@ def test_train_set_covers_every_family_with_three_levels():
     assert {row[1] for row in mod.SAME_TASKS} == set(by_family), "同族留出集未覆盖全部族"
 
 
+def test_score_code_sparse_mode_only_full_pass():
+    """奖励消融：sparse 模式下只有断言全过才拿 1.0，部分通过一律 0。"""
+    files = {
+        "impl.py": "def f(x):\n    return x - 1\n",
+        "test_impl.py": "from impl import f\n\n\ndef test_f():\n    assert f(2) == 3\n",
+    }
+    good = "def f(x):\n    return x + 1\n"
+    bad = "def f(x):\n    return x - 1\n"
+    assert score_code(files, ["test_impl.py"], "impl.py", good, mode="sparse") == 1.0
+    assert score_code(files, ["test_impl.py"], "impl.py", bad, mode="sparse") == 0.0
+    # dense 模式保持原行为（0.05 保底）
+    assert score_code(files, ["test_impl.py"], "impl.py", bad, mode="dense") == 0.05
+
+
+def test_summarize_rewards_records_mode():
+    """summary 必须回填 reward_mode，否则训练结束后写 meta 会崩（实测 exit=1）。"""
+    from vare.train.grpo import summarize_rewards
+
+    records = [
+        {"code": True, "reward": 1.0},
+        {"code": True, "reward": 0.0},
+    ]
+    stats = summarize_rewards(records, "sparse")
+    assert stats["reward_mode"] == "sparse"
+    assert stats["reward_dist"] == {"1.0": 1, "0.0": 1}
+
+
 def test_six_contract_tasks_have_explicit_contract():
     """6 道曾恒错的题必须在题面里写明输入/输出/边界契约，不能只描述缺陷位置。"""
     mod = _load_generator()

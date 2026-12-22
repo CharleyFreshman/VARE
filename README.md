@@ -2,7 +2,7 @@
 
 Verifiable Agentic Reliability & Evaluation。W1 交付一个最小但完整、可复现、可评测的 LLM Coding Agent：模型通过工具调用搜索/读取/修改代码并在隔离工作区跑测试，全过程落轨迹，供后续 SFT/DPO/GRPO 使用。
 
-当前进度见 [STATUS.md](STATUS.md)，剩余待办见 [PLAN.md](PLAN.md)，分周报告见 [W1](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3](report/REPORT-W3.md)。
+当前进度与剩余待办见 [STATUS.md](STATUS.md)（已合并原 PLAN），分周报告见 [W1](report/REPORT-W1.md)｜[W2](report/REPORT-W2.md)｜[W3](report/REPORT-W3.md)。
 
 ## 安装
 
@@ -325,9 +325,9 @@ VARE/
 
 ## 实验结论
 
-一句话：策略增益有上限，模型能力是主要限制；小模型后训练在 Agent 多轮任务上全负向；GRPO 修复奖励解释器后单步 pass@1 达 0.643，但增益只存在于训练题、不可迁移。
+一句话：策略增益有上限，模型能力是主要限制；小模型后训练在 Agent 多轮任务上全负向；GRPO 修复奖励解释器后 14 题口径单步 pass@1 达 0.643，但重建 15 题集后的 20 步重训与奖励消融均无迁移增益——3B + 单步形态下学不到可迁移修法（W3 §5.13）。
 
-完整数据、配对 CI、消融与失败归因见 [REPORT-W1.md](report/REPORT-W1.md)（基础设施与首轮策略）、[REPORT-W2.md](report/REPORT-W2.md)（四策略矩阵、等预算复核、强模型对照）、[REPORT-W3.md](report/REPORT-W3.md)（SFT / DPO / 采样诊断 / GRPO / Benchmark 生成 / 交付产物）。当前进展与待办见 [STATUS.md](STATUS.md) 与 [PLAN.md](PLAN.md)。
+完整数据、配对 CI、消融与失败归因见 [REPORT-W1.md](report/REPORT-W1.md)（基础设施与首轮策略）、[REPORT-W2.md](report/REPORT-W2.md)（四策略矩阵、等预算复核、强模型对照）、[REPORT-W3.md](report/REPORT-W3.md)（SFT / DPO / 采样诊断 / GRPO / Benchmark 生成 / 交付产物）。当前状态与待办见 [STATUS.md](STATUS.md)。
 
 ## 环境约束
 

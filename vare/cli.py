@@ -158,6 +158,10 @@ def build_parser() -> argparse.ArgumentParser:
     grpo.add_argument("--grad-accum", type=int, default=2)
     grpo.add_argument("--limit", type=int, default=0, help="只用前 N 个任务（冒烟用）")
     grpo.add_argument("--timeout", type=float, default=120.0, help="单次测试超时秒数")
+    grpo.add_argument(
+        "--reward-mode", choices=["dense", "sparse"], default="dense",
+        help="奖励形状：dense=0.05+0.95×通过比例（默认），sparse=全过才 1.0",
+    )
 
     step = sub.add_parser("step-eval", help="单步修复评测：一次输出整份文件，按公开测试通过率打分")
     step.add_argument("--dir", default="benchmark/generated", help="含 tasks/ 的任务目录")
@@ -521,6 +525,7 @@ def cmd_grpo(cfg: Config, args: argparse.Namespace) -> int:
             grad_accum=args.grad_accum,
             limit=args.limit,
             timeout=args.timeout,
+            reward_mode=args.reward_mode,
         )
     except (OSError, ValueError) as exc:
         print(f"[grpo] {exc}", file=sys.stderr)

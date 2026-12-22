@@ -13,13 +13,15 @@
 | `qwen25-coder-3b-sft-cl12` | 3B | SFT（闭环过滤） | 22 条 success | 10 epoch / 20 步，lr 1e-4 | 否 | W3 §2（L1 0/24）
 | `qwen25-coder-3b-grpo-step2` | 3B | GRPO | 14 题单步训练集 | 20 步，8 采样，lr 1e-5，bs8×accum2，max_len 512，temp 0.9，beta 0.04 | **是** | W3 §5.3（训练题 0.714）/ §5.4（留出集 0.700）
 | `qwen25-coder-3b-grpo-step40` | 3B | GRPO | 同 14 题 | 40 步，其余同 20 步 | **是** | W3 §5.6（训练题 0.679 / 留出集 0.686）
+| `qwen25-coder-3b-grpo-step20-15t` | 3B | GRPO（dense） | 15 题（5 族 × 3 档） | 20 步，`reward_mode dense`，其余同上 | **是** | W3 §5.11（训练集 +0.013、同族 −0.040、跨族 −0.029，均在噪声内）
+| `qwen25-coder-3b-grpo-step20-sparse` | 3B | GRPO（sparse） | 同 15 题 | 20 步，`reward_mode sparse`（全过才 1.0），其余同上 | **是** | W3 §5.12（本地为第 2 次训练产物，`reward_dist {0.0: 84, 1.0: 76}`；两次训练互有高低）
 | `legacy-grpo-flat` | 3B | GRPO | 41 题生成题 | 40 步 / 8 采样（作业 1750816），早期直接存到 `adapters/` 根目录 | **是** | W3 §5.1（奖励恒 0.05，后证实是奖励子进程用错解释器；无复用价值，仅留档） |
 
 ## 数据划分
 
 - Agent 轨迹：`python -m vare data` 从 `~/vare/logs` 1196 条轨迹构建 784 样本，按任务内容哈希划分 train/val/test；`--max-steps 12 --closed-loop` 过滤后剩 137 条（success 51）。
 - 偏好对：`python -m vare pref --splits train --max-pairs 8` → 45 对 / 9 任务，rejected 中 `failure 43 / partial 2`。
-- 单步集：`python scripts/make_step_set.py`（14 题训练）与 `--set holdout`（14 题留出，函数名与模板族无交集），`tests/test_step_eval.py::test_holdout_set_is_disjoint_from_train_set` 守隔离。
+- 单步集：`python scripts/make_step_set.py`（15 题训练，5 族 × 3 档）与 `--set holdout`（14 题跨族留出）+ `--set holdout_same`（5 题同族留出），`tests/test_step_eval.py` 守训练/留出隔离。
 
 ## 复现
 
@@ -42,7 +44,7 @@ ADAPTER=adapters/qwen25-coder-3b-sft-fix-e10 OUT=adapters/qwen25-coder-3b-dpo \
 
 ## 说明
 
-- 本地归档 5 个 adapter（`sft-fix-e10`、`dpo`、`grpo-step2`、`grpo-step40`、`legacy-grpo-flat`）；1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 仍在集群 `~/vare2/adapters/`，按上表名称可直接复算（结论均为负向，不影响报告数字）。
+- 本地归档 7 个 adapter（`sft-fix-e10`、`dpo`、`grpo-step2`、`grpo-step40`、`grpo-step20-15t`、`grpo-step20-sparse`、`legacy-grpo-flat`）；1.5B 系列、`3b-sft-e10`、`3b-sft-cl12` 仍在集群 `~/vare2/adapters/`，按上表名称可直接复算（结论均为负向，不影响报告数字）。
 - `legacy-grpo-flat` 是唯一扁平布局的产物（早期 `--out adapters` 直接写到根目录），由 TRL `save_pretrained` 生成过一份 HF 默认 model card（全是 `[More Information Needed]` 占位），已删除，信息以本文件为准。
 - 奖励分布可逐条复算：`adapters/*/reward_rows.jsonl` 每行含 `task_id / code / compiles / reward / chars`（GRPO 40 步：216×1.0 + 104×0.05，code_rate 1.0）。
 - 环境：训练 `~/vare_train`（torch 2.14.1+cu126 / transformers 5.27.1 / peft 0.22.0 / trl 1.20.0 / pytest 9.2.0），评测 `~/vare_py`。
