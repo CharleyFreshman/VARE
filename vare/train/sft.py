@@ -82,7 +82,7 @@ def check_adapter(
     rows = read_dataset(data, ())
     if not rows:
         raise ValueError(f"没有可用样本: {data}")
-    tok = AutoTokenizer.from_pretrained(adapter_dir)
+    tok = AutoTokenizer.from_pretrained(model_name)
     base = AutoModelForCausalLM.from_pretrained(
         model_name, torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32
     )
