@@ -1,41 +1,55 @@
 @echo off
-REM Deploy script - push VARE benchmark to GitHub
-REM Auto-syncs with remote edits before pushing (推送前自动拉取并 rebase)
+setlocal
+REM Deploy script - push VARE to GitHub, rebasing on remote edits first.
+REM NOTE: keep this file CRLF + ASCII only; cmd.exe mis-parses LF-only batch files.
 
-set PATH=%PATH%;D:\Git\cmd
+set "PATH=%PATH%;D:\Git\cmd"
 cd /d "D:\TraeCN\Garth\VARE"
-
-REM Check for changes
-for /f "tokens=*" %%i in ('git status --porcelain') do set CHANGES=%%i
-if defined CHANGES (
-    echo Files have been changed, committing...
-    git add -A
-    git commit -m "Update VARE benchmark"
-) else (
-    echo No changes, nothing to commit.
+if errorlevel 1 (
+    echo [ERROR] cannot enter repo directory.
+    pause
+    exit /b 1
 )
 
-REM Fetch remote and rebase local commits on top (compatible with web edits)
-git fetch origin main
-for /f %%c in ('git rev-list --count master..origin/main') do set BEHIND=%%c
-if defined BEHIND if not "%BEHIND%"=="0" (
-    echo Remote has %BEHIND% newer commits, integrating...
-    git rebase origin/main
+git add -A
+git diff --cached --quiet
+if errorlevel 1 (
+    echo Changes found, committing...
+    git commit -m "Update VARE benchmark"
     if errorlevel 1 (
-        echo.
-        echo [CONFLICT] Web edits conflict with local edits, auto-sync stopped.
-        echo   To discard local rebase:  git rebase --abort
-        echo   To resolve manually:      fix conflicts, then git add -A and git rebase --continue
+        echo [ERROR] commit failed.
         pause
         exit /b 1
     )
+) else (
+    echo No changes to commit.
 )
 
-REM Push to remote main branch
-git push origin master:main
+git fetch origin main
+if errorlevel 1 (
+    echo [ERROR] fetch failed.
+    pause
+    exit /b 1
+)
+
+git rebase origin/main
 if errorlevel 1 (
     echo.
-    echo [ERROR] Push failed. Run "git pull --rebase origin main" and retry.
+    echo [CONFLICT] web edits conflict with local edits, auto-sync stopped.
+    echo   To discard local rebase:  git rebase --abort
+    echo   To resolve manually:      fix conflicts, then git add -A and git rebase --continue
+    pause
+    exit /b 1
 )
 
+git push origin HEAD:main
+if errorlevel 1 (
+    echo.
+    echo [ERROR] push failed. Run "git pull --rebase origin main" and retry.
+    pause
+    exit /b 1
+)
+
+echo Done.
 pause
+endlocal
