@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from vare.agent.loop import AgentLoop, Budget
 from vare.agent.tools import Workspace, truncate
@@ -52,6 +52,8 @@ class StrategyResult(BaseModel):
     final_content: str = ""
     error: str | None = None
     public: VerificationResult | None = None
+    memory_ids: list[str] = Field(default_factory=list)
+    memory_tokens: int = 0
 
 
 def _feedback(public: VerificationResult) -> str:
@@ -72,6 +74,7 @@ def execute(
     workspace: Workspace,
     strategy: str = "direct",
     max_rounds: int = 1,
+    memory: Any | None = None,
 ) -> StrategyResult:
     if strategy not in STRATEGIES:
         raise ValueError(f"未知策略: {strategy}，可选 {', '.join(STRATEGIES)}")
@@ -82,6 +85,12 @@ def execute(
     base_goal = task.description + cfg.agent.goal_suffix
     goal = base_goal
     prev_sig: tuple | None = None
+    memory_block = ""
+    if memory is not None and getattr(memory, "enabled", False):
+        usage = memory.retrieve(task.description, task_family=(task.tags[0] if task.tags else ""))
+        memory_block = usage.block
+        out.memory_ids = list(usage.memory_ids)
+        out.memory_tokens = usage.injected_tokens
 
     for round_no in range(1, total_rounds + 1):
         # 总预算 = 单轮预算：各轮共享同一份额度，已消耗的从下一轮扣减
@@ -97,7 +106,7 @@ def execute(
             sandbox.reset()
         log_id = sandbox.workdir.name if round_no == 1 else f"{sandbox.workdir.name}-r{round_no}"
         result = AgentLoop(cfg, model, workspace).run(
-            goal, task_id=task.id, run_id=log_id, budget=budget
+            goal, task_id=task.id, run_id=log_id, budget=budget, memory_block=memory_block
         )
         out.rounds = round_no
         out.steps += result.steps

@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_02_dispatch_lease-20261223-215815-feee",
+  "task_id": "mem_02_dispatch_lease",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 10,
+  "tool_calls": 9,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. The fix is complete.\n\n**Summary of changes:**\n\n- **File modified:** `src/dispatch.py`\n- **Change:** Added idempotency check in `submit()` — before creating a new `Job`, it now iterates over existing jobs in the queue. If a job with matching `tenant` and `request_id` is found, that same job object is returned immediately. Otherwise, a new job is created and submitted as before.\n\nThis satisfies the requirements:\n- `submit(queue, tenant, request_id)` is now idempotent: repeated calls with the same `tenant`/`request_id` return the exact same `Job` object\n- The returned job’s status, `attempts`, and `lease_until` are never altered by repeated submissions\n- First submission still creates a `status=QUEUED` job with `attempts=0`",
+  "usage": {
+    "prompt_tokens": 27892,
+    "completion_tokens": 2471,
+    "total_tokens": 30363
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 100.114,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

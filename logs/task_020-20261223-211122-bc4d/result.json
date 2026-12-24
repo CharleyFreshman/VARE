@@ -1,0 +1,19 @@
+{
+  "run_id": "task_020-20261223-211122-bc4d",
+  "task_id": "task_020",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 9,
+  "tool_calls": 8,
+  "invalid_tool_calls": 0,
+  "final_content": "所有测试通过。修复的内容：\n\n**lru.py** — 将原来的普通字典实现替换为 `OrderedDict`，实现了真正的 LRU 缓存：\n\n- **`get(key)`**：命中则 `hits += 1` 并把键提升为最近使用（`move_to_end`）；未命中则 `misses += 1` 返回 `None`。\n- **`put(key, value)`**：\n  - 若键已存在，只更新值并提升顺序。\n  - 若键新增且容量已满，按 FIFO（`popitem(last=False)`）淘汰最久未使用的键，再插入。\n- **`size()`**：返回当前条目数。\n\n验证：`test_get_put` 与 `test_eviction_when_full` 均通过。",
+  "usage": {
+    "prompt_tokens": 19331,
+    "completion_tokens": 1099,
+    "total_tokens": 20430
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 31.914,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

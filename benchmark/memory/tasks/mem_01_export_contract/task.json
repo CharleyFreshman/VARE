@@ -1,0 +1,7 @@
+{
+  "id": "mem_01_export_contract",
+  "title": "多租户账单导出：CSV 金额格式与可计费口径",
+  "description": "records.parse_rows 把原始行转成 Record；export.to_csv 输出 CSV，表头固定为 record_id,tenant,amount,note，行顺序与输入一致。契约：amount 以元为单位、恰好两位小数（amount_cents=1050 输出 10.50）；note 为 None 时输出空字符串而不是字面 None；tenant 缺失时回落 PUBLIC。export.summary 返回 total_cents、billable、avg_cents，其中 billable 是 amount_cents>0 的行数，avg_cents 只在可计费行上取整平均（向下取整），没有可计费行时 avg_cents 为 0、billable 为 0。空输入时 to_csv 只输出表头。不得改变 parse_rows 的签名与 Record 字段。",
+  "difficulty": "medium",
+  "tags": ["contract", "export", "multi-file"]
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "task_019-20261223-211032-f84b",
+  "task_id": "task_019",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 8,
+  "tool_calls": 7,
+  "invalid_tool_calls": 0,
+  "final_content": "All three fixes are applied and the existing tests pass.\n\n**What changed in `bus.py`:**\n\n| Issue | Fix |\n|---|---|\n| **Internal unsubscribes skip the next handler** | `publish` now takes a snapshot `snapshot = list(handlers)` before iterating, so modifications to `self._handlers` during dispatch only affect the next round. |\n| **One handler’s exception aborts the whole broadcast** | Each handler call is wrapped in `try/except Exception`; on failure `None` is recorded and the loop continues with the remaining handlers. |\n| **Unsubscribing a non‑existent handler raises `ValueError`** | `unsubscribe` checks `if handler in handlers:` before removing; if absent it silently does nothing. |\n\n**Verification:** `run_tests` exit code 0 – all three test cases (`test_publish_collects_results`, `test_unsubscribe_removes_handler`, `test_exception_isolated`) pass.",
+  "usage": {
+    "prompt_tokens": 17519,
+    "completion_tokens": 1364,
+    "total_tokens": 18883
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 41.817,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

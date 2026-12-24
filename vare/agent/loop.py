@@ -74,6 +74,7 @@ class AgentLoop:
         task_id: str | None = None,
         run_id: str | None = None,
         budget: Budget | None = None,
+        memory_block: str = "",
     ) -> AgentResult:
         run_id = run_id or f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         tracer = Trajectory(self.log_dir / run_id / "trajectory.jsonl", run_id)
@@ -95,11 +96,13 @@ class AgentLoop:
                 "workspace": str(self.workspace.root),
                 "max_steps": self.cfg.agent.max_steps,
                 "system_prompt": self.system_prompt,
+                "memory_chars": len(memory_block),
             }
         )
+        user_content = f"{memory_block}\n\n{goal}" if memory_block else goal
         messages: list[Message] = [
             Message(role="system", content=self.system_prompt),
-            Message(role="user", content=goal),
+            Message(role="user", content=user_content),
         ]
         usage = Usage()
         cost = 0.0

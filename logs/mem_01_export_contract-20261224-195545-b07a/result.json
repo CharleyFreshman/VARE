@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_01_export_contract-20261224-195545-b07a",
+  "task_id": "mem_01_export_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 17,
+  "tool_calls": 16,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n**`src/export.py`**\n\n1. **`to_csv`** — amount now formats with exactly two decimal places (`f\"{rec.amount_cents / 100:.2f}\"`), and `None` note is replaced with an empty string before writing.\n\n2. **`summary`** — `billable` counts only rows where `amount_cents > 0` (using `sum(1 for r in records if r.amount_cents > 0)`). `avg_cents` computes the floor‑division average over only the billable rows; when there are no billable rows it returns `0`.\n\nNo changes were made to `parse_rows` or the `Record` dataclass, as required.",
+  "usage": {
+    "prompt_tokens": 50341,
+    "completion_tokens": 2532,
+    "total_tokens": 52873
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 90.592,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

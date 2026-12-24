@@ -1,0 +1,28 @@
+{
+  "suite": "memory_seed_v0",
+  "note": "VARE-CM 迁移题集种子（Phase 2 前的最小可用样板）。每题多文件、无定位注释，难度待 30B 逐题校准。",
+  "task_count": 3,
+  "tasks": [
+    {
+      "id": "mem_01_export_contract",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract-missing",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_02_dispatch_lease",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Struct"
+    },
+    {
+      "id": "mem_03_cache_scope",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache-invalidation",
+      "distance": "D-Cross"
+    }
+  ]
+}
