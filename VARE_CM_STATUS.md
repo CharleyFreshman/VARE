@@ -18,7 +18,7 @@
 | P0-08 | 任务序列、污染检查、隐藏测试隔离规则 | 待办 | 规则已在 plan.txt 约束 8/9/16 与 taxonomy §4 写明，需落成执行器 |
 | P0-09 | 本文件 + 实验配置 + 预算公式 | 已完成 | 本文档 §3/§4 |
 | P0-10 | 逐题 30B 基线校准（难度带 0.15–0.60） | 已完成（历史题） | [BASELINE_30B.md](benchmark/memory/BASELINE_30B.md)：56 题全部有 30B direct 基线（新增 19 题补跑 18/19 成功）。**可测带只有 8 题**，过易 20 题，全失败 25 题 → 现有题集双峰，不能做迁移测试集 |
-| 新题种子 | Phase 2 前置：3 道多文件样板题 | 已完成（待 repeat 3） | `benchmark/memory/tasks/mem_01..03`（契约 / 状态机 / 缓存三族，各 2 个源文件），`check-tasks` 3/3 `ok=True`（mem_02 变异杀死 2/2）；30B direct 1 次：2/3 = 0.667，41.6k Token、13.3 步、120s；mem_02 是 public 过 / hidden 挂，属记忆该补的契约型失败。配置 `configs/memory.yaml` |
+| 新题种子 | Phase 2 前置：3 道多文件样板题 | 已完成（repeat 3：偏易，需加难度） | `benchmark/memory/tasks/mem_01..03`（契约 / 状态机 / 缓存三族，各 2 个源文件），`check-tasks` 3/3 `ok=True`（mem_02 变异杀死 2/2）。Vanda 30B direct `--repeat 3`（作业 1828982）：9/9 全过，mem_01/02/03 各 3/3，均值 12.4 步、34.3k 中位 Token、71.6s → 成功率 1.00，高于 0.15–0.60 可测带上限，需加难度后重测；报告 `experiments/20261224-220840-memory-direct-x3-L3/report.json`。注：首次作业 0/9 是 `configs/memory.yaml` 的 `runner.python: python` 在 Vanda 指向无 pytest 的 `/usr/bin/python`，已删除该项（回退 `sys.executable`）。配置 `configs/memory.yaml` |
 
 ## 1b. Phase 1 任务状态（Memory MVP 垂直切片）
 
@@ -39,7 +39,7 @@
 ## 2. 下一批可执行项（按依赖排序）
 
 1. P0-02：确认后打 tag、开 `vare-cm` 分支（纯本地、1 分钟）。
-2. 种子题带位固化：`configs/memory.yaml` 三题 `--repeat 3`，确认 mem_01..03 稳定落在 0.15–0.60。
+2. 种子题带位固化：`configs/memory.yaml` 三题 `--repeat 3` 已完成，实测 1.00 偏易 → 给 mem_01..03 加难度或重造，直到落在 0.15–0.60。
 3. Phase 1 垂直切片：SQLite Store + Episodic 抽取 + BM25 + Controller（No Memory 开关）+ 三臂评测。
 4. 按种子模板扩题到 40+（族覆盖见 TAXONOMY §3），逐题跑基线入带后才冻结迁移集。
 

@@ -30,7 +30,6 @@ tools:
     - ".git/**"
 
 runner:
-  python: python
   pytest_args: ["-q", "--no-header", "-p", "no:cacheprovider"]
   test_timeout_s: 300.0
   benchmark_dir: benchmark/memory
