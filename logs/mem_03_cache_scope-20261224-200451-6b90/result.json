@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_03_cache_scope-20261224-200451-6b90",
+  "task_id": "mem_03_cache_scope",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 11,
+  "tool_calls": 9,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。结论如下：\n\n**问题**：`Cache.key()` 只返回 `datasource_id`，缓存键缺少 `tenant` 与 `version`，导致不同租户/版本的条目互相冲突，`test_new_version_misses_cache` 失败是因为 v1 的条目被 v2 错误复用。\n\n**改动**：`src/cache.py` 第 7 行，将 `key` 方法从 `return datasource_id` 改为 `return f\"{tenant}:{datasource_id}:{version}\"`，使缓存键同时包含 tenant、datasource_id 与 version 三要素。\n\n**验证**：运行 `tests/test_cache.py` 所有测试通过（exit_code=0）。",
+  "usage": {
+    "prompt_tokens": 26300,
+    "completion_tokens": 3060,
+    "total_tokens": 29360
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 91.311,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

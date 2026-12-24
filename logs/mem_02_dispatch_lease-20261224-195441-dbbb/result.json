@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_02_dispatch_lease-20261224-195441-dbbb",
+  "task_id": "mem_02_dispatch_lease",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 12,
+  "invalid_tool_calls": 2,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 71151,
+    "completion_tokens": 16484,
+    "total_tokens": 87635
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 486.245,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

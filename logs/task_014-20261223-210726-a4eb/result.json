@@ -1,0 +1,19 @@
+{
+  "run_id": "task_014-20261223-210726-a4eb",
+  "task_id": "task_014",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 8,
+  "tool_calls": 7,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。在 `handlers.py` 的 lambda 中添加 `name=name` 默认参数，在 lambda 创建时即绑定当前 `name` 的值，而不是在 lambda 调用时才查找循环变量。\n\n**验证结果**：`test_handlers.py` 所有测试通过（exit_code=0），`dispatch([\"a\", \"b\", \"c\"])` 正确输出 `[\"a:evt\", \"b:evt\", \"c:evt\"]`，处理器按输入顺序绑定各自的名字。",
+  "usage": {
+    "prompt_tokens": 15304,
+    "completion_tokens": 1086,
+    "total_tokens": 16390
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 37.419,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

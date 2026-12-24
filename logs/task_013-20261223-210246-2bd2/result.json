@@ -1,0 +1,19 @@
+{
+  "run_id": "task_013-20261223-210246-2bd2",
+  "task_id": "task_013",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 8,
+  "invalid_tool_calls": 0,
+  "final_content": "修复完成。`loader.py` 中的 `load_order` 现实现了拓扑排序：\n\n- **依赖正规化**：将 `None` 依赖统一成空列表（同 `registry.normalize` 逻辑）。\n- **拓扑排序**：使用 Kahn 算法，被依赖的插件先于依赖它的插件加载。\n- **就绪节点升序**：优先队列（最小堆）保证就绪节点按名称升序输出，保证稳定性。\n- **异常检测**：\n  - 依赖缺失（引用了不存在的插件）抛出 `KeyError`。\n  - 循环依赖抛出 `ValueError`。\n- **测试通过**：`test_loader.py` 中的两个测试全部通过。",
+  "usage": {
+    "prompt_tokens": 32203,
+    "completion_tokens": 8438,
+    "total_tokens": 40641
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 264.972,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

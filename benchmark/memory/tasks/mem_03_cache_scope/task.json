@@ -1,0 +1,7 @@
+{
+  "id": "mem_03_cache_scope",
+  "title": "分析缓存：按租户与数据源版本隔离",
+  "description": "cache.Cache(ttl=60) 以内存字典保存 (value, stamp)。缓存键必须同时包含 tenant、datasource_id 与 version 三要素。Cache.get(tenant, datasource_id, version, now)：命中且 now - stamp <= ttl 时返回缓存值，否则返回 None（不删除旧条目）。Cache.put(tenant, datasource_id, version, value, now) 写入或覆盖该键。service.analyse(cache, tenant, datasource_id, version, rows, now, compute)：命中直接返回缓存值且不调用 compute；未命中时调用 compute(rows)、写入缓存并返回结果。不同租户、不同 version、不同 datasource 之间不得互相命中；ttl 边界上 now - stamp 恰好等于 ttl 仍算命中，超过才算过期。",
+  "difficulty": "medium",
+  "tags": ["cache", "multi-tenancy", "invalidation", "multi-file"]
+}

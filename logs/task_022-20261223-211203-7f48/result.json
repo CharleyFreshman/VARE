@@ -1,0 +1,19 @@
+{
+  "run_id": "task_022-20261223-211203-7f48",
+  "task_id": "task_022",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 9,
+  "tool_calls": 8,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. The fix adds:\n\n- **Validation**: Each interval is checked to be a 2‑element `(start, end)` pair with `start <= end`; otherwise `ValueError` is raised.\n- **Sorting**: Intervals are sorted by start point before merging.\n- **Merging**: Overlapping or touching (首尾相接) intervals are merged by extending the end; genuine gaps are preserved.",
+  "usage": {
+    "prompt_tokens": 18960,
+    "completion_tokens": 1396,
+    "total_tokens": 20356
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 33.978,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

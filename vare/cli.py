@@ -79,6 +79,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="从 data/stats.json 排除指定划分的任务（如 train,val），用于训练/测试隔离",
     )
+    evaluate.add_argument(
+        "--memory-db", default=None, help="启用 VARE-CM 记忆：SQLite 路径（证据存同目录 evidence/）"
+    )
+    evaluate.add_argument(
+        "--no-memory", action="store_true", help="配合 --memory-db 跑 No Memory 对照（不读不写）"
+    )
+    evaluate.add_argument("--memory-top-k", type=int, default=3, help="每题最多注入的记忆条数")
 
     data = sub.add_parser("data", help="从 logs/experiments 构建轨迹数据集")
     data.add_argument("--logs", default=None, help="轨迹目录，默认取 runner.logs_dir")
@@ -312,6 +319,19 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
             print("[evaluate] 排除后没有任务", file=sys.stderr)
             return EXIT_ERROR
     print(f"strategy      {strategy}  轮数上限={max_rounds}  重复={repeat}", flush=True)
+    memory = None
+    if args.memory_db:
+        from vare.memory.controller import MemoryController
+        from vare.memory.store import EvidenceStore, MemoryStore
+
+        db_path = cfg.resolve(args.memory_db)
+        memory = MemoryController(
+            MemoryStore(db_path),
+            evidence=EvidenceStore(db_path.parent / "evidence"),
+            enabled=not args.no_memory,
+            top_k=args.memory_top_k,
+        )
+        print(f"memory        db={db_path} enabled={memory.enabled} top_k={memory.top_k}", flush=True)
     print(
         f"{'task':<10} {'ok':<4} {'pub':<4} {'hid':<4} {'steps':>5} {'tools':>6} "
         f"{'tokens':>8} {'cost$':>9}  {'wall':>8}  round  stop",
@@ -329,10 +349,14 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
             strategy=strategy,
             repeat=repeat,
             max_rounds=max_rounds,
+            memory=memory,
         )
     except (TaskError, ConfigError) as exc:
         print(f"[evaluate] {exc}", file=sys.stderr)
         return EXIT_ERROR
+    finally:
+        if memory is not None:
+            memory.store.close()
 
     print("\n指标")
     for key, value in report.metrics.items():

@@ -1,0 +1,7 @@
+{
+  "id": "mem_02_dispatch_lease",
+  "title": "作业派发：重复提交去重与租约过期回收",
+  "description": "jobs.Queue 保存作业，clock 通过构造参数注入（默认返回 0.0）。dispatch.submit(queue, tenant, request_id) 必须幂等：同一 tenant 与 request_id 重复提交时返回已存在的同一个作业对象，且不得改动它的状态、attempts 或 lease_until；首次提交创建 status=QUEUED 的作业。Queue.claim(job_id, tenant, lease_s) 的规则：作业不存在、tenant 不匹配或已是终态（DONE/FAILED）时返回 None；RUNNING 且 lease_until 大于当前时间时返回 None（租约仍然有效）；RUNNING 且 lease_until 小于或等于当前时间时可被重新取走，status 保持 RUNNING、attempts 递增、lease_until 刷新为 now+lease_s；QUEUED 时直接取走并令 attempts=1。dispatch.run_once(queue, tenant, job_id, lease_s=30) 取走作业后立即 finish(ok=True) 并返回该作业，取不走时返回 None。Queue.finish(job_id, ok=True) 把状态置为 DONE 或 FAILED，并清空 lease_until。",
+  "difficulty": "medium",
+  "tags": ["state-machine", "idempotency", "lease", "multi-file"]
+}

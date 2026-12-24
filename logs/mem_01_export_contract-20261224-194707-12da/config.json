@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_01_export_contract-20261224-194707-12da",
+  "task_id": "mem_01_export_contract",
+  "goal": "records.parse_rows 把原始行转成 Record；export.to_csv 输出 CSV，表头固定为 record_id,tenant,amount,note，行顺序与输入一致。契约：amount 以元为单位、恰好两位小数（amount_cents=1050 输出 10.50）；note 为 None 时输出空字符串而不是字面 None；tenant 缺失时回落 PUBLIC。export.summary 返回 total_cents、billable、avg_cents，其中 billable 是 amount_cents>0 的行数，avg_cents 只在可计费行上取整平均（向下取整），没有可计费行时 avg_cents 为 0、billable 为 0。空输入时 to_csv 只输出表头。不得改变 parse_rows 的签名与 Record 字段。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

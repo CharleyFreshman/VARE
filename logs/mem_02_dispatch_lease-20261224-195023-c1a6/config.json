@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_02_dispatch_lease-20261224-195023-c1a6",
+  "task_id": "mem_02_dispatch_lease",
+  "goal": "jobs.Queue 保存作业，clock 通过构造参数注入（默认返回 0.0）。dispatch.submit(queue, tenant, request_id) 必须幂等：同一 tenant 与 request_id 重复提交时返回已存在的同一个作业对象，且不得改动它的状态、attempts 或 lease_until；首次提交创建 status=QUEUED 的作业。Queue.claim(job_id, tenant, lease_s) 的规则：作业不存在、tenant 不匹配或已是终态（DONE/FAILED）时返回 None；RUNNING 且 lease_until 大于当前时间时返回 None（租约仍然有效）；RUNNING 且 lease_until 小于或等于当前时间时可被重新取走，status 保持 RUNNING、attempts 递增、lease_until 刷新为 now+lease_s；QUEUED 时直接取走并令 attempts=1。dispatch.run_once(queue, tenant, job_id, lease_s=30) 取走作业后立即 finish(ok=True) 并返回该作业，取不走时返回 None。Queue.finish(job_id, ok=True) 把状态置为 DONE 或 FAILED，并清空 lease_until。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "python",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

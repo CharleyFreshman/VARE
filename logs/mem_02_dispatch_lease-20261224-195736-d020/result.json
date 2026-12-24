@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_02_dispatch_lease-20261224-195736-d020",
+  "task_id": "mem_02_dispatch_lease",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 12,
+  "tool_calls": 11,
+  "invalid_tool_calls": 0,
+  "final_content": "Both tests pass. The fix adds a check in `submit` to look for an existing job with the same `tenant` and `request_id` before creating a new one. If found, it returns the existing job object; otherwise, it creates and queues a new job as before.",
+  "usage": {
+    "prompt_tokens": 40908,
+    "completion_tokens": 1562,
+    "total_tokens": 42470
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 60.182,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

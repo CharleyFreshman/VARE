@@ -1,8 +1,13 @@
 # STATUS
 
 **当前阶段**：交付收口完成 — 后训练四条路线（SFT / DPO / 拒绝采样 / GRPO）结论定稿；单步校准集、同族/跨族留出集、0/20/40 步消融与奖励消融全部跑完；生成 Benchmark 30 题与真实仓库 pilot 10 题均通过 `check-tasks`（pilot 30B direct 8/10）
-**最近更新**：2026-12-22
+**最近更新**：2026-12-23
 **定位**：唯一状态文件（原 `STATUS.md` + `PLAN.md` 合并）。只记当前状态、剩余待办、约束与测试；结论、数据、证据、复现路径一律在周报，已完成任务索引见 [W3 附录 C](report/REPORT-W3.md)。
+
+## 阶段口径
+
+W1–W3 已闭环（结论见周报）。**当前进入 W4 = VARE-CM（认知记忆）**，执行计划见 [plan.txt](plan.txt)，阶段状态与协议见 [VARE_CM_STATUS.md](VARE_CM_STATUS.md)，复用映射见 [REUSE_MAP.md](REUSE_MAP.md)，任务族定义见 [TAXONOMY](benchmark/memory/TAXONOMY.md)；产物落 `experiments/`、报告写 `report/REPORT-W4.md`。P2-11 / P2-12 / P2-13 是 W3 遗留支线，在 W4 中的归属：P2-11 并入 W7 检索消融（同时作为 Memory Retriever 地基），P2-12 / P2-13 作为 W4 的适用性控制与跨模型复核支线。
+
 
 ## 当前状态
 
@@ -40,9 +45,8 @@
 ## 测试
 
 ```
-python -m pytest tests/test_cli.py tests/test_grpo.py tests/test_step_eval.py → 25 passed（本次奖励消融改动面）
-python -m pytest tests/test_step_eval.py → 9 passed（含 dense/sparse 计分与题集隔离）
-Vanda 作业 1799408（scripts/test_vanda.pbs，~/vare2 + ~/vare_py）rc=0，耗时 2m47s
+本地快子集：pytest tests/test_cli.py tests/test_grpo.py tests/test_step_eval.py → 25 passed
+Vanda 全量（scripts/test_vanda.pbs，~/vare2 + ~/vare_py）：作业 1820621 rc=0，279 项 1 skip，耗时 2m25s
 ```
 
-遗留：本地全量 `pytest` 未跑完——`tests/test_benchmark.py::test_task_initially_failing_then_solvable` 逐个任务起子进程跑 pytest，Windows 本地极慢（已过的 35 项全绿）；集群侧全量全绿，不影响交付。
+本地不完跑全量的原因：`test_benchmark.py`（逐题起 pytest 子进程）、`test_generate.py`（变异校验）、`test_strategy.py`（真实沙箱回合）在 Windows 上单个文件就要十几分钟，超过本地 15 分钟阈值后统一提交 Vanda 验证。本地改为只跑与改动面相关、1 分钟内出结果的子集。

@@ -32,6 +32,7 @@ def run_task(
     run_id: str | None = None,
     strategy: str = "direct",
     max_rounds: int | None = None,
+    memory: Any | None = None,
 ) -> TaskOutcome:
     run_id = run_id or f"{task.id}-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}"
     owns_model = model is None
@@ -55,12 +56,23 @@ def run_task(
             workspace,
             strategy=strategy,
             max_rounds=max_rounds or cfg.runner.max_rounds,
+            memory=memory,
         )
         diff = sandbox.diff()
         changed = sandbox.changed_files()
         # 策略已在轮内验过且工作区未回滚时复用结果，避免重复跑 pytest
         public = result.public or verifier.run_public(sandbox.repo)
         hidden = verifier.run_hidden(task.hidden_dir, sandbox.repo)
+        if memory is not None and getattr(memory, "enabled", False):
+            memory.observe(
+                cfg.resolve(cfg.runner.logs_dir) / run_id,
+                outcome={
+                    "success": public.ok and hidden.ok,
+                    "public_ok": public.ok,
+                    "hidden_ok": hidden.ok,
+                },
+                task_family=(task.tags[0] if task.tags else ""),
+            )
     finally:
         if owns_model:
             _close(model)
@@ -113,6 +125,7 @@ def run_suite(
     strategy: str = "direct",
     repeat: int = 1,
     max_rounds: int | None = None,
+    memory: Any | None = None,
 ) -> SuiteReport:
     benchmark = cfg.resolve(cfg.runner.benchmark_dir)
     available = list_tasks(benchmark)
@@ -142,6 +155,7 @@ def run_suite(
                     keep=keep,
                     strategy=strategy,
                     max_rounds=max_rounds,
+                    memory=memory,
                 )
             except Exception as exc:  # 单任务异常只记失败，不中断整批
                 outcome = TaskOutcome(
