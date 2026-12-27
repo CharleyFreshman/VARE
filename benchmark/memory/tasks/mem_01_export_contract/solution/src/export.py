@@ -7,8 +7,9 @@ HEADER = ["record_id", "tenant", "amount", "note"]
 
 
 def _yuan(amount_cents):
-    sign = "-" if amount_cents < 0 else ""
-    cents = abs(int(amount_cents))
+    cents = int(amount_cents)
+    sign = "-" if cents < 0 else ""
+    cents = abs(cents)
     return f"{sign}{cents // 100}.{cents % 100:02d}"
 
 
@@ -17,7 +18,8 @@ def to_csv(records):
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(HEADER)
     for rec in records:
-        writer.writerow([rec.record_id, rec.tenant, _yuan(rec.amount_cents), rec.note or ""])
+        note = rec.note if rec.note is not None else ""
+        writer.writerow([rec.record_id, rec.tenant, _yuan(rec.amount_cents), note])
     return buf.getvalue()
 
 

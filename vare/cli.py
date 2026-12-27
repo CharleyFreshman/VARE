@@ -86,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-memory", action="store_true", help="配合 --memory-db 跑 No Memory 对照（不读不写）"
     )
     evaluate.add_argument("--memory-top-k", type=int, default=3, help="每题最多注入的记忆条数")
+    evaluate.add_argument(
+        "--memory-max-age-s", type=float, default=None, help="只检索最近 N 秒内更新的记忆（默认不限）"
+    )
 
     data = sub.add_parser("data", help="从 logs/experiments 构建轨迹数据集")
     data.add_argument("--logs", default=None, help="轨迹目录，默认取 runner.logs_dir")
@@ -330,6 +333,7 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
             evidence=EvidenceStore(db_path.parent / "evidence"),
             enabled=not args.no_memory,
             top_k=args.memory_top_k,
+            max_age_s=args.memory_max_age_s,
         )
         print(f"memory        db={db_path} enabled={memory.enabled} top_k={memory.top_k}", flush=True)
     print(

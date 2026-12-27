@@ -1,10 +1,11 @@
-"""BM25 + Metadata 候选检索（P1-03）。不引第三方依赖。"""
+"""BM25 + Metadata 候选检索（P1-03）与适用性硬过滤（P0）。不引第三方依赖。"""
 
 from __future__ import annotations
 
 import math
 import re
 from collections import Counter
+from datetime import datetime, timezone
 
 from vare.memory.schemas import EvidenceStatus, MemoryRecord
 
@@ -56,15 +57,65 @@ class BM25:
         return out
 
 
+def _updated_ts(record: MemoryRecord) -> float | None:
+    raw = (record.updated_at or "").strip()
+    if not raw:
+        return None
+    try:
+        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.timestamp()
+
+
+def applicable(
+    record: MemoryRecord,
+    *,
+    task_family: str = "",
+    agent_role: str = "",
+    now: float | None = None,
+    max_age_s: float | None = None,
+) -> bool:
+    """适用性硬过滤：未归档、任务标签匹配、归属或共享授权、时间窗口内。"""
+    if record.status is EvidenceStatus.ARCHIVED:
+        return False
+    if task_family and record.task_family != task_family:
+        return False
+    if agent_role:
+        shared = record.visibility == "shared" and agent_role in record.allowed_roles
+        if record.owner_agent != agent_role and not shared:
+            return False
+    if now is not None and max_age_s is not None:
+        stamp = _updated_ts(record)
+        if stamp is None or now - stamp > max_age_s:
+            return False
+    return True
+
+
 def rank(
     records: list[MemoryRecord],
     query: str,
     *,
     k: int = 3,
     task_family: str = "",
+    agent_role: str = "",
+    now: float | None = None,
+    max_age_s: float | None = None,
 ) -> list[tuple[MemoryRecord, float]]:
-    """返回 (记录, 分数) 降序；task_family 匹配与 verified 状态给固定加成。"""
-    active = [r for r in records if r.status is not EvidenceStatus.ARCHIVED]
+    """返回 (记录, 分数) 降序；先硬过滤再打分，task_family 匹配与 verified 状态给固定加成。"""
+    active = [
+        r
+        for r in records
+        if applicable(
+            r,
+            task_family=task_family,
+            agent_role=agent_role,
+            now=now,
+            max_age_s=max_age_s,
+        )
+    ]
     if not active:
         return []
     bm25 = BM25([_doc_text(r) for r in active])

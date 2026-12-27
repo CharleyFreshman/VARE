@@ -1,0 +1,7 @@
+{
+  "id": "mem_05_reservation_lock",
+  "title": "会议室预订：幂等占位与占用过期回收",
+  "description": "locks.Hold 记录一次预订占用；locks.ReservationTable 保存占用，clock 通过构造参数注入（默认返回 0.0）。booking.reserve(table, owner, key) 必须幂等：同一 owner 与 key 重复预订时返回已存在的同一个 Hold 对象，且不得改动它的状态、attempts 或 expires_at（即使该占用已到终态也原样返回）；不同 owner 使用相同 key 视为不同预订，各自创建新对象；首次预订创建 status=PENDING、attempts=0、expires_at=None 的 Hold。ReservationTable.acquire(hold_id, owner, lease_s) 的规则：lease_s 小于或等于 0 时抛 ValueError 且不得改动任何状态；占用不存在、owner 不匹配或已是终态（COMMITTED/CANCELLED）时返回 None；HELD 且 expires_at 大于当前时间时返回 None（租约仍然有效）；HELD 且 expires_at 小于或等于当前时间时可被重新取走，status 保持 HELD、attempts 递增、expires_at 刷新为 now+lease_s；PENDING 时直接取走并令 attempts=1、expires_at=now+lease_s。ReservationTable.settle(hold_id, ok=True) 把状态置为 COMMITTED 或 CANCELLED 并清空 expires_at，占用不存在时返回 None。booking.execute_once(table, owner, hold_id, lease_s=30) 取走占用后立即 settle(ok=True) 并返回该 Hold，取不走时返回 None。",
+  "difficulty": "medium",
+  "tags": ["state-machine", "idempotency", "lease", "multi-file"]
+}

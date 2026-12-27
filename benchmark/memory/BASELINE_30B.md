@@ -129,3 +129,20 @@
 合计 2/3 = 0.667，平均 41.6k Token / 13.3 步 / 120s（现有 w3 题平均 20.3k / 8.8 步，新题明显更耗步数）。
 
 判读：mem_02 是「public 过 / hidden 挂」的契约型失败——正是记忆该补的那一类；单次 0.667 说明新题难度已进入可用区间，但要 repeat 3 才能给出稳定带位（下一步：`--repeat 3`，约 18 分钟，可放后台或 Vanda）。
+
+## 记忆题集最终校准（2026-12-25，Vanda，repeat 3，30B direct）
+
+题面经过加难/回调后冻结为 v1：3 道构建题（`mem_01..03`）+ 3 道同族留出题（`mem_04..06`），均通过 `check-tasks`（初始失败 / 参考解公开与隐藏全过 / 变异被杀死）。
+
+| 任务 | 划分 | 族 | 成功/运行 | 成功率 | 带位 | 报告 |
+| --- | --- | --- | --- | --- | --- | --- |
+| mem_01_export_contract | 构建 | 契约 | 1/3 | 0.33 | 0.15–0.60 | `experiments/20261225-210353-memory-direct-x3/report.json` |
+| mem_02_dispatch_lease | 构建 | 状态机 | 1/3 | 0.33 | 0.15–0.60 | `experiments/20261225-212527-memory-direct-x3/report.json` |
+| mem_03_cache_scope | 构建 | 缓存 | 2/6 | 0.33 | 0.15–0.60 | `experiments/20261225-204148-memory-direct-x3/report.json`（2/3）+ `experiments/20261225-210353-memory-direct-x3/report.json`（0/3） |
+| mem_04_ledger_contract | 留出 | 契约 | 1/3 | 0.33 | 0.15–0.60 | `experiments/20261225-194129-memory-direct-x3/report.json` |
+| mem_05_reservation_lock | 留出 | 状态机 | 1/3 | 0.33 | 0.15–0.60 | `experiments/20261225-194129-memory-direct-x3/report.json` |
+| mem_06_config_cache | 留出 | 缓存 | 1/3 | 0.33 | 0.15–0.60 | `experiments/20261225-194129-memory-direct-x3/report.json` |
+
+说明：mem_03 在冻结题面未改动的两次独立 repeat3 批次中分别为 2/3 与 0/3，合计 2/6=0.33；mem_01/mem_02 只计最终冻结题面的那一批 repeat3。全部 6 题落在 0.15–0.60 可测带。
+
+早前迭代记录（均因偏易/偏难被后续版本替换，仅留档）：`20261224-220840`（旧题 9/9=1.00 过易）、`20261225-201508`（中间版本种子 0/9 过难）、`20261225-210353` 中 mem_02 行为旧版（2/3）不计入最终值。

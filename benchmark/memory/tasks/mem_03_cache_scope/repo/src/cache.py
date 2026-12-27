@@ -11,7 +11,7 @@ class Cache:
         if item is None:
             return None
         value, stamp = item
-        if now - stamp > self.ttl:
+        if now - stamp >= self.ttl:
             return None
         return value
 

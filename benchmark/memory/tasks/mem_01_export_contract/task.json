@@ -1,7 +1,7 @@
 {
   "id": "mem_01_export_contract",
   "title": "多租户账单导出：CSV 金额格式与可计费口径",
-  "description": "records.parse_rows 把原始行转成 Record；export.to_csv 输出 CSV，表头固定为 record_id,tenant,amount,note，行顺序与输入一致。契约：amount 以元为单位、恰好两位小数（amount_cents=1050 输出 10.50）；note 为 None 时输出空字符串而不是字面 None；tenant 缺失时回落 PUBLIC。export.summary 返回 total_cents、billable、avg_cents，其中 billable 是 amount_cents>0 的行数，avg_cents 只在可计费行上取整平均（向下取整），没有可计费行时 avg_cents 为 0、billable 为 0。空输入时 to_csv 只输出表头。不得改变 parse_rows 的签名与 Record 字段。",
+  "description": "records.parse_rows 把原始行转成 Record；export.to_csv 输出 CSV，表头固定为 record_id,tenant,amount,note，行顺序与输入一致。契约：tenant 先去除首尾空白，去除后为空（包括缺失、None、全空白字符串）时回落 PUBLIC；amount_cents 允许缺失、None 或空白字符串，也允许为整数或带千分位逗号的字符串（允许首尾空白，如 \"1,050\" 表示 1050、\"-1,050\" 表示 -1050，逗号只是千分位分隔符，移除后按整数解析）；amount_cents 字符串先去除首尾空白，去除后为空（含只含空格的字符串）按 0，其余无法解析的写法抛 ValueError；note 为 None 时输出空字符串而不是字面 None。amount 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；CSV 的 record_id、tenant、note 字段含逗号、引号或换行时都按标准 CSV 规则加引号并双写引号转义（保证可被标准 CSV 解析器还原为原值）。export.summary 返回 total_cents、billable、avg_cents：total_cents 为所有行 amount_cents 之和（含负数与零）；billable 仅统计 amount_cents>0 的行数；avg_cents 只在可计费行上取整数向下平均（只对可计费行的 amount_cents 求平均后向下取整，不含零与负数行），没有可计费行时 avg_cents 与 billable 均为 0。空输入时 to_csv 只输出表头。不得改变 parse_rows 的签名与 Record 字段。",
   "difficulty": "medium",
   "tags": ["contract", "export", "multi-file"]
 }

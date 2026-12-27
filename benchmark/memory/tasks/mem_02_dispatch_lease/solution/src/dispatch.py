@@ -6,9 +6,8 @@ _SEQ = itertools.count(1)
 
 
 def submit(queue, tenant, request_id):
-    key = (tenant, request_id)
     for job in queue._jobs.values():
-        if (job.tenant, job.request_id) == key:
+        if job.tenant == tenant and job.request_id == request_id:
             return job
     job = Job(job_id=f"job-{next(_SEQ)}", tenant=tenant, request_id=request_id)
     return queue.put(job)

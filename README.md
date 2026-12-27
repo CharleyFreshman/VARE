@@ -45,6 +45,7 @@ pytest                                                      # 单元测试 + 56 
 | [W1](report/REPORT-W1.md) | 30B × 10 题 × 1 次 | 10/10 全过，说明题目对强模型过易，促成本题集加难 |
 | [W2](report/REPORT-W2.md) | 31 题 × 4 策略 × 3 次 = 372 次；等预算复核 120 次；550B 强模型 120 次 | 模型能力 > 策略；`verifier` 稳定正收益；`recovery` 的回滚条件暴露设计缺陷（W3 已修并 4/4 回归） |
 | [W3](report/REPORT-W3.md) | SFT / DPO / 拒绝采样 / GRPO 10 个 adapter；单步 4 套题；生成 30 题；真实仓库 pilot 10 题 | 小模型多轮后训练全负向；单步 GRPO 无迁移；奖励与题面两项排除后，瓶颈是能力上限与信噪比 |
+| [W4](report/REPORT-W4.md)（进行中） | 记忆 Module MVP（34 项单测）+ 6 道多文件记忆题（均校准到 0.33）+ 3 对留出集 No Memory/Memory 配对 pilot | 闭环可跑；首轮 Raw Episodic 注入无增益/负迁移（Memory 0/3 vs No Memory 1/3，n=3，仅方向性诊断） |
 
 所有数字来自 `experiments/*/report.json` 与集群训练日志，含全部负向结果（详见 [STATUS.md](STATUS.md) 与 [W3 §8.1](report/REPORT-W3.md)）。
 

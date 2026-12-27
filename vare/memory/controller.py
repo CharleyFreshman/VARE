@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -42,6 +43,9 @@ class MemoryController:
         top_k: int = 3,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         token_estimator: Callable[[str], int] | None = None,
+        agent_role: str = "planner",
+        max_age_s: float | None = None,
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self.store = store
         self.evidence = evidence
@@ -49,6 +53,9 @@ class MemoryController:
         self.top_k = top_k
         self.max_tokens = max_tokens
         self.estimate = token_estimator or default_token_estimator
+        self.agent_role = agent_role
+        self.max_age_s = max_age_s
+        self.clock = clock
 
     def _render_item(self, record: MemoryRecord) -> str:
         text = record.summary or record.content
@@ -60,7 +67,18 @@ class MemoryController:
     def retrieve(self, query: str, *, task_family: str = "") -> MemoryUsage:
         if not self.enabled:
             return MemoryUsage(enabled=False)
-        candidates = rank(self.store.all(), query, k=self.top_k * 3, task_family=task_family)
+        now = None
+        if self.max_age_s is not None:
+            now = self.clock() if self.clock is not None else time.time()
+        candidates = rank(
+            self.store.all(),
+            query,
+            k=self.top_k * 3,
+            task_family=task_family,
+            agent_role=self.agent_role,
+            now=now,
+            max_age_s=self.max_age_s,
+        )
         lines: list[str] = []
         ids: list[str] = []
         header_cost = self.estimate(MEMORY_HEADER + "\n")

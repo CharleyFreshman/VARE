@@ -17,7 +17,7 @@ def parse_rows(rows):
             Record(
                 record_id=str(row["record_id"]),
                 tenant=row.get("tenant") or "PUBLIC",
-                amount_cents=int(amount) if amount is not None else 0,
+                amount_cents=int(amount) if amount is not None and amount != "" else 0,
                 note=row.get("note"),
             )
         )

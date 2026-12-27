@@ -1,18 +1,20 @@
-import csv
-import io
-
-from records import is_billable
-
 HEADER = ["record_id", "tenant", "amount", "note"]
 
 
 def to_csv(records):
-    buf = io.StringIO()
-    writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(HEADER)
+    lines = [",".join(HEADER)]
     for rec in records:
-        writer.writerow([rec.record_id, rec.tenant, rec.amount_cents // 100, rec.note])
-    return buf.getvalue()
+        lines.append(
+            ",".join(
+                [
+                    str(rec.record_id),
+                    str(rec.tenant),
+                    str(rec.amount_cents / 100),
+                    str(rec.note),
+                ]
+            )
+        )
+    return "\n".join(lines) + "\n"
 
 
 def summary(records):

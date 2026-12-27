@@ -1,17 +1,19 @@
 {
-  "suite": "memory_seed_v0",
-  "note": "VARE-CM 迁移题集种子（Phase 2 前的最小可用样板）。每题多文件、无定位注释，难度待 30B 逐题校准。",
-  "task_count": 3,
+  "suite": "memory_seed_v1",
+  "note": "VARE-CM 迁移题集种子（Phase 2 前的最小可用样板）。mem_01..03 为记忆构建集，mem_04..06 为同族留出集（D-Same）；逐题 30B 基线见 BASELINE_30B.md。",
+  "task_count": 6,
   "tasks": [
     {
       "id": "mem_01_export_contract",
+      "split": "construction",
       "level": "L3",
       "difficulty": "medium",
-      "family": "contract-missing",
+      "family": "contract",
       "distance": "D-Same"
     },
     {
       "id": "mem_02_dispatch_lease",
+      "split": "construction",
       "level": "L3",
       "difficulty": "medium",
       "family": "state-machine",
@@ -19,10 +21,35 @@
     },
     {
       "id": "mem_03_cache_scope",
+      "split": "construction",
       "level": "L3",
       "difficulty": "medium",
-      "family": "cache-invalidation",
+      "family": "cache",
       "distance": "D-Cross"
+    },
+    {
+      "id": "mem_04_ledger_contract",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_05_reservation_lock",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_06_config_cache",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
     }
   ]
 }
