@@ -11,6 +11,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
+set "BRANCH="
+for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD') do set "BRANCH=%%b"
+if not defined BRANCH (
+    echo [ERROR] cannot detect current branch.
+    pause
+    exit /b 1
+)
+if /i "%BRANCH%"=="main" goto :bad_branch
+if /i "%BRANCH%"=="master" goto :bad_branch
+
 git add -A
 git diff --cached --quiet
 if errorlevel 1 (
@@ -25,14 +35,14 @@ if errorlevel 1 (
     echo No changes to commit.
 )
 
-git fetch origin main
+git fetch origin %BRANCH%
 if errorlevel 1 (
     echo [ERROR] fetch failed.
     pause
     exit /b 1
 )
 
-git rebase origin/main
+git rebase origin/%BRANCH%
 if errorlevel 1 (
     echo.
     echo [CONFLICT] web edits conflict with local edits, auto-sync stopped.
@@ -42,10 +52,10 @@ if errorlevel 1 (
     exit /b 1
 )
 
-git push origin HEAD:main
+git push origin HEAD:%BRANCH%
 if errorlevel 1 (
     echo.
-    echo [ERROR] push failed. Run "git pull --rebase origin main" and retry.
+    echo [ERROR] push failed. Run "git pull --rebase origin %BRANCH%" and retry.
     pause
     exit /b 1
 )
@@ -53,3 +63,10 @@ if errorlevel 1 (
 echo Done.
 pause
 endlocal
+goto :eof
+
+:bad_branch
+echo [ERROR] main/master is the original VARE and must never be uploaded.
+echo   Switch to vare-cm first:  git checkout vare-cm
+pause
+exit /b 1
