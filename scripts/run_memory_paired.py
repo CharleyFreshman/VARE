@@ -27,7 +27,8 @@ from vare.runner.harness import run_task
 from vare.runner.task import Task
 from vare.trace import read_trajectory
 
-ARMS = ("no_memory", "raw_episodic", "evidence_guided")
+ARMS = ("no_memory", "raw_episodic", "evidence_guided", "family_gated")
+GATE_FAMILIES = ("state-machine", "contract")
 
 
 class RecordingController(MemoryController):
@@ -105,13 +106,15 @@ def _split_tasks(benchmark: Path) -> dict[str, list[str]]:
 
 
 def _run_arm(cfg, task, arm: str, snapshot: Path | None, runs_dir: Path, evidence_dir: Path, args, rep: int):
+    family = task.tags[0] if task.tags else ""
+    gated = arm != "family_gated" or family in set(args.gate_families.split(","))
     db_path = runs_dir / f"{task.id}-r{rep}-{arm}.db"
     attempts = 0
     while True:
         attempts += 1
         if db_path.exists():
             db_path.unlink()
-        if arm == "no_memory":
+        if arm == "no_memory" or not gated:
             store = MemoryStore(db_path)
             ctrl = RecordingController(store, enabled=False)
         else:
@@ -123,7 +126,7 @@ def _run_arm(cfg, task, arm: str, snapshot: Path | None, runs_dir: Path, evidenc
                 evidence=EvidenceStore(evidence_dir),
                 top_k=args.memory_top_k,
                 max_age_s=args.max_age_s,
-                evidence_guided=(arm == "evidence_guided"),
+                evidence_guided=arm in ("evidence_guided", "family_gated"),
             )
         try:
             outcome = run_task(cfg, task, memory=ctrl)
@@ -135,7 +138,10 @@ def _run_arm(cfg, task, arm: str, snapshot: Path | None, runs_dir: Path, evidenc
             print(f"[paired] retry {task.id} r{rep} {arm} attempt={attempts} model_error", flush=True)
             continue
         break
-    return {**_outcome_dict(outcome), **meta, **tool_stats, "attempts": attempts}
+    row = {**_outcome_dict(outcome), **meta, **tool_stats, "attempts": attempts}
+    if arm == "family_gated":
+        row["gated_inject"] = gated
+    return row
 
 
 def _aggregate(arm_rows: list[dict]) -> dict:
@@ -225,6 +231,11 @@ def main() -> int:
     parser.add_argument("--tag", default="", help="实验目录后缀")
     parser.add_argument("--model-error-retries", type=int, default=2, help="单臂运行 model_error 时重跑次数")
     parser.add_argument("--resume-dir", default=None, help="复用已有实验目录，跳过 pairs.jsonl 中已完成的配对")
+    parser.add_argument(
+        "--gate-families",
+        default=",".join(GATE_FAMILIES),
+        help="family_gated 臂允许注入的任务族（逗号分隔），其余族按 no_memory 运行",
+    )
     args = parser.parse_args()
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     unknown = [a for a in arms if a not in ARMS]
@@ -275,7 +286,7 @@ def main() -> int:
         if not raw_snapshot.exists():
             print(f"[paired] 缺少快照: {raw_snapshot}", file=sys.stderr)
             return 2
-        if "evidence_guided" in arms and not guided_snapshot.exists():
+        if ("evidence_guided" in arms or "family_gated" in arms) and not guided_snapshot.exists():
             print(f"[paired] 缺少快照: {guided_snapshot}", file=sys.stderr)
             return 2
         snapshot_source = str(source)
@@ -309,7 +320,7 @@ def main() -> int:
             raw_snapshot = ctrl.snapshot(exp_dir / "raw_snapshot")
 
         guided_snapshot = None
-        if "evidence_guided" in arms:
+        if "evidence_guided" in arms or "family_gated" in arms:
             # 在 Raw 快照副本上巩固，保留原始候选记录作审计；Evidence-Guided 臂只检索 verified。
             guided_store = MemoryStore.restore(raw_snapshot.parent, exp_dir / "guided.db")
             try:
@@ -355,6 +366,7 @@ def main() -> int:
     snapshots = {
         "raw_episodic": raw_snapshot,
         "evidence_guided": guided_snapshot,
+        "family_gated": guided_snapshot,
     }
 
     pairs: list[dict] = []
@@ -414,12 +426,14 @@ def main() -> int:
             "memory_max_age_s": args.max_age_s,
             "repeat": args.repeat,
             "model_error_retries": args.model_error_retries,
+            "gate_families": args.gate_families.split(","),
             "construction_tasks": build_ids,
             "holdout_tasks": holdout_ids,
             "arms": {
                 "no_memory": "空库 + MemoryController(enabled=False)，不读不写",
                 "raw_episodic": "构建集原始 Episodic candidate 快照（成功与失败经历均保留）",
                 "evidence_guided": "Raw 快照经 consolidate 生成 verified Semantic 记忆；只注入 verified 且带证据的适用记忆",
+                "family_gated": f"同 evidence_guided，但仅 {','.join(args.gate_families.split(','))} 族注入；其余族等价 no_memory（不读不写）",
             },
             "pairing": "每道留出题同一 repeat 内运行各臂；臂顺序按 repeat 轮换；同模型/预算/温度",
             "snapshot_source": snapshot_source,

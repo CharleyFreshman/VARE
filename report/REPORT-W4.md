@@ -87,7 +87,7 @@ python scripts/run_memory_paired.py -c configs/memory.yaml --repeat 1
 
 - 题集扩到 5 族 × 8 题 = 40 题（构建/留出各 20，严格互斥，`check-tasks` 全绿，零重复）；单次 30B 基线 11/40 通过（构建 7/20、留出 4/20），报告 `experiments/20261227-122713-memory-direct/`、`20261227-124123-memory-direct/`。注意这是单次筛查，不是 repeat3 最终难度带结论；同日 mem_01 repeat3 出现 3/3 漂移，需复核。
 - P1：新增 `vare/memory/applicability.py`、`consolidation.py` 与单测，覆盖 verified 门控、过时/过期、错误记忆反馈降权与恢复、规格冲突裁决；Controller/CLI 接入 `evidence_guided`、`spec_version`。
-- 三臂配对脚本 `scripts/run_memory_paired.py` 与离线快照构建/分片合并脚本已就绪（No Memory / Raw Episodic / Evidence-Guided，逐任务胜负、负迁移率、Token/费用差、重复调用率），**尚未完成正式 Vanda 运行**，因此本报告仍只有 §2 的二臂 pilot 结果，不给出三臂结论。
+- 三臂配对脚本 `scripts/run_memory_paired.py` 与离线快照构建/分片合并脚本已就绪（No Memory / Raw Episodic / Evidence-Guided，逐任务胜负、负迁移率、Token/费用差、重复调用率）；正式运行结果见 §5。
 
 ## 4. 未完成事项（对照 plan.txt 末尾清单）
 
@@ -97,3 +97,40 @@ python scripts/run_memory_paired.py -c configs/memory.yaml --repeat 1
 - **P1 记忆使用策略指标**：配对脚本已记录 memory hit rate / 注入 Token，但召回准确度与负迁移案例分类尚未沉淀为指标模块。
 - **P2 算法整合**：未开始（仍为自研 BM25，无 embedding / 知识图谱，无跨规模模型对照）。
 - **Phase 2 迁移集扩容**：仍只有 6 道（3 构建 + 3 留出），距 ≥50 独立题缺口 44+，需按 taxonomy 继续扩题并逐题校准。
+
+## 5. 三臂配对（n=20）与 Family-Gated Memory 验证（2026-12-28 ~ 2026-12-31）
+
+### 5.1 三臂配对，repeat=1（2026-12-28）
+
+20 留出题 × 1 次 × 3 臂，快照来自 40 题基线报告离线重建，同模型/预算/温度，两分片并行。
+
+- 成功率：No Memory 7/20 (0.350)、Raw Episodic 5/20 (0.250)、Evidence-Guided 7/20 (0.350)。
+- 配对：Evidence-Guided vs No Memory gain=0.000（5 胜 5 负 10 平，负迁移 0.25）；Raw Episodic gain=−0.100（4 胜 6 负，负迁移 0.30）。
+- 记忆臂平均省 8k（Raw）/13k（Guided）Token，memory hit 20/20。
+- 分族：state-machine 0→3（唯一正增益）、contract 2→3；cache 3→0、permissions 1→0（负迁移主源）；numeric 持平。
+
+结论：整体无增益，负迁移集中在 cache/permissions；据此提出「只对 state-machine / contract 放行注入」的 family gate 假设。
+
+### 5.2 Family-Gated Memory 正式验证（2026-12-30/31）
+
+**设计**：20 留出题 × 3 臂 × repeat3 = 180 runs，4 分片各 4h walltime。新增第四臂 `family_gated`：`state-machine`/`contract` 走 Evidence-Guided 注入，`cache`/`permissions`/`numeric` 该臂以空库 + `enabled=False` 运行（等价 No Memory，不读不写），逐行记 `gated_inject`。`numeric` 因构造上与 No Memory 完全等价，同时充当**噪声对照**。temperature=0。报告 `experiments/20261230-gate-merged-report.json`（原始 4 个分片 `20261230-*-memory-paired-gate_S{1..4}/report.json`）。
+
+**总体结果（60 对）**：No Memory 14/60 (0.233)、Evidence-Guided 15/60 (0.250)、Family-Gated 14/60 (0.233)。
+
+| 区块 | n | Family-Gated vs No Memory | Evidence-Guided vs No Memory |
+| --- | --- | --- | --- |
+| 全部 | 60 | +0.000（8 胜 8 负，neg 0.133，p=1.000） | +0.017（7 胜 6 负，neg 0.100，p=1.000） |
+| 门控族（contract+state-machine） | 24 | +0.083（5 胜 3 负，neg 0.125，p=0.727） | −0.042（3 胜 4 负，p=1.000） |
+| 对照族（cache+permissions+numeric） | 36 | −0.056（3 胜 5 负，p=0.727） | +0.056（4 胜 2 负，p=0.688） |
+
+分族成功数（12 对/族）：state-machine 0 → gated 3（guided 2）；contract 8 → gated 7（guided 5）；cache 4 → 3（5）；permissions 1 → 0（0）；numeric 1 → 1（3）。
+
+**判定：未通过核心验收（失败）**。Family-Gated 在留出集上整体 gain=0.000、负迁移 13.3%，门控族 +0.083 落在对照族 −0.056 所示的噪声带内（p=0.727），不可重复。中途在 S1+S2 子集（10 题 21 对）曾出现门控族 +0.238（5 胜 0 负，p=0.062）的正向苗头，补满 24 对后回落到 +0.083 —— 这是小样本不一致对被放大的典型假信号，可作为「先看满样本再下结论」的实例。
+
+**可保留的唯一稳定信号**：state-machine 族在两次独立实验（n=20 单次、n=20×3）中都是记忆臂唯一稳定正增益（0→3 与 0/12→3/12），但绝对值太小（3/12），不足以支撑机制结论。contract 族在 repeat3 下反而从 8/12 降到 7/12（guided 5/12），说明「contract 可迁移」不成立。
+
+**噪声对照的价值**：`numeric` 族 Family-Gated 与 No Memory 构造等价，60 对聚合后完全相等（1/12 vs 1/12），证明比较链路本身无系统偏置；但单次子集上仍出现过 1/9 的偏离，说明 n≈10 量级的差异必须视为噪声。
+
+**成本**：记忆臂平均省 ~5k（gated）/~7k（guided）Token/题，无增益前提下属纯成本节约，不构成效用收益。
+
+**按 plan.txt 末尾指令**：本轮结论为「失败 → 冻结 VARE-CM，保留工程成果与负向研究结论；不开发 CML 多 Agent、不增加复杂记忆层」。失败归因优先级（按计划）：任务族定义过于粗糙（族内难度与错误机制异质，state-machine 之外无共同可迁移结构）> 记忆质量（verified Semantic 为任务级经验摘要，跨题可复用信息有限）> 模型能力（30B direct 基线在多族仅 0–1/12，缺乏可利用空间）。

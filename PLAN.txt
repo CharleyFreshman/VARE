@@ -332,16 +332,15 @@ report/REPORT-W4.md   CM_STATUS.md   REUSE_MAP.md
 
 ————————————————————————将题目转换为 VARE 使用的 task.json + repo + hidden_tests + solution 结构，并验证初始失败、参考解通过。 
 
-按优先级执行：
-1. P0：扩充 Memory Transfer Benchmark。 先将 3 道种子题重复评测，再按任务家族扩充到至少 40–50 道，严格隔离记忆构建集与留出集。
-2. P0：完成三组对照。 No Memory、Raw Episodic、Evidence-Guided Memory，固定模型、总 Token 和时间预算，报告逐任务结果。
-3. P1：实现适用性判断与证据巩固。 重点解决错误记忆、过时经验和任务规格冲突。
-4. P1：评测负迁移与净效用。 统计记忆导致的成功、失败、额外 Token 和重复操作。
-5. P2：进入 CML。 单 Agent 的记忆收益和成本边界测清后，再启用 Planner、Executor、Critic 与共享记忆。
+建议再投入一轮有限实验，验证 Family-Gated Memory。成功则进入 CML；失败则冻结 VARE-CM，保留工程成果和负向研究结论。
 
-风险与缓解建议
-负迁移风险：无过滤的经验重用可能误导 Agent，降低成功率。缓解：设计强检索/验证步骤，只在上下文高度匹配时使用历史记忆，并在测试失败时允许回退（rollback）。
-过拟合历史：Agent 可能依赖过多过去案例，不具备真正泛化能力。缓解：严格执行留出集评测，定期清理记忆库，监控新旧任务表现差异。
-性能开销：记忆检索会增加计算和存储成本（如维持索引）。缓解：限制记忆条目数量，引入淘汰机制；预估成本收益比（如每使用一次记忆需增加多少 tokens），确保收益大于开销。
-多智能体冲突：共享记忆时可能出现版本冲突或权限误用。缓解：采用基于 visibility 和 owner_agent 的权限控制（当前已实现）并充分测试，确保恶意或错误访问被隔离。
+Family-Aware Selective Memory（任务族感知的选择性记忆）具体做法：
+- State Machine、Contract：允许记忆注入。
+- Cache、Permissions：默认不注入。
+- Numeric：作为无明显记忆收益的对照组。
+- 同一模型、同一任务、同一总预算。
+- 每题至少重复 3 次。
+- 比较 No Memory、Evidence-Guided、Family-Gated Memory。
+核心验收：Family-Gated Memory 在独立留出集上获得可重复的成功率提升，同时减少负迁移，且额外成本可控。
 
+如果成功，再研究为什么这两类任务能够迁移经验；如果失败，优先检查任务族定义和记忆质量。暂时不开发 CML 多 Agent，也不增加复杂记忆层。

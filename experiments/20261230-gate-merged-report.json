@@ -1,0 +1,160 @@
+{
+ "sources": {
+  "S1": {
+   "n": 15,
+   "report": "2026-12-30T14:54:24"
+  },
+  "S2": {
+   "n": 15,
+   "report": "2026-12-30T15:26:16"
+  },
+  "S3": {
+   "n": 15,
+   "report": "2026-12-30T22:12:06"
+  },
+  "S4": {
+   "n": 15,
+   "report": "2026-12-30T23:31:54"
+  }
+ },
+ "n_pairs": 60,
+ "tasks": [
+  "mem_04_ledger_contract",
+  "mem_05_reservation_lock",
+  "mem_06_config_cache",
+  "mem_09_invoice_contract",
+  "mem_10_royalty_ledger",
+  "mem_12_stock_ledger",
+  "mem_14_order_state",
+  "mem_16_booking_lock",
+  "mem_18_subscription_lock",
+  "mem_20_theme_cache",
+  "mem_22_release_cache",
+  "mem_24_profile_cache",
+  "mem_29_secrets_acl",
+  "mem_30_queues_acl",
+  "mem_31_reports_acl",
+  "mem_32_billing_acl",
+  "mem_37_revenue_math",
+  "mem_38_commission_math",
+  "mem_39_payout_math",
+  "mem_40_interest_math"
+ ],
+ "repeats": [
+  1,
+  2,
+  3
+ ],
+ "blocks": {
+  "all": {
+   "evidence_guided": {
+    "n": 60,
+    "arm_rate": 0.25,
+    "base_rate": 0.23333333333333334,
+    "gain": 0.0167,
+    "wins": 7,
+    "losses": 6,
+    "ties": 47,
+    "neg": 0.1,
+    "p": 1.0,
+    "delta_tokens": -6510
+   },
+   "family_gated": {
+    "n": 60,
+    "arm_rate": 0.23333333333333334,
+    "base_rate": 0.23333333333333334,
+    "gain": 0.0,
+    "wins": 8,
+    "losses": 8,
+    "ties": 44,
+    "neg": 0.1333,
+    "p": 1.0,
+    "delta_tokens": -5107
+   }
+  },
+  "gated_fams": {
+   "evidence_guided": {
+    "n": 24,
+    "arm_rate": 0.2916666666666667,
+    "base_rate": 0.3333333333333333,
+    "gain": -0.0417,
+    "wins": 3,
+    "losses": 4,
+    "ties": 17,
+    "neg": 0.1667,
+    "p": 1.0,
+    "delta_tokens": -26038
+   },
+   "family_gated": {
+    "n": 24,
+    "arm_rate": 0.4166666666666667,
+    "base_rate": 0.3333333333333333,
+    "gain": 0.0833,
+    "wins": 5,
+    "losses": 3,
+    "ties": 16,
+    "neg": 0.125,
+    "p": 0.7266,
+    "delta_tokens": -14135
+   }
+  },
+  "control_fams": {
+   "evidence_guided": {
+    "n": 36,
+    "arm_rate": 0.2222222222222222,
+    "base_rate": 0.16666666666666666,
+    "gain": 0.0556,
+    "wins": 4,
+    "losses": 2,
+    "ties": 30,
+    "neg": 0.0556,
+    "p": 0.6875,
+    "delta_tokens": 6508
+   },
+   "family_gated": {
+    "n": 36,
+    "arm_rate": 0.1111111111111111,
+    "base_rate": 0.16666666666666666,
+    "gain": -0.0556,
+    "wins": 3,
+    "losses": 5,
+    "ties": 28,
+    "neg": 0.1389,
+    "p": 0.7266,
+    "delta_tokens": 912
+   }
+  }
+ },
+ "by_family": {
+  "cache": {
+   "no_memory": 4,
+   "evidence_guided": 5,
+   "family_gated": 3,
+   "n": 12
+  },
+  "contract": {
+   "no_memory": 8,
+   "evidence_guided": 5,
+   "family_gated": 7,
+   "n": 12
+  },
+  "numeric": {
+   "no_memory": 1,
+   "evidence_guided": 3,
+   "family_gated": 1,
+   "n": 12
+  },
+  "permissions": {
+   "no_memory": 1,
+   "evidence_guided": 0,
+   "family_gated": 0,
+   "n": 12
+  },
+  "state-machine": {
+   "no_memory": 0,
+   "evidence_guided": 2,
+   "family_gated": 3,
+   "n": 12
+  }
+ }
+}

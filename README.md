@@ -45,7 +45,7 @@ pytest                                                      # 单元测试 + 56 
 | [W1](report/REPORT-W1.md) | 30B × 10 题 × 1 次 | 10/10 全过，说明题目对强模型过易，促成本题集加难 |
 | [W2](report/REPORT-W2.md) | 31 题 × 4 策略 × 3 次 = 372 次；等预算复核 120 次；550B 强模型 120 次 | 模型能力 > 策略；`verifier` 稳定正收益；`recovery` 的回滚条件暴露设计缺陷（W3 已修并 4/4 回归） |
 | [W3](report/REPORT-W3.md) | SFT / DPO / 拒绝采样 / GRPO 10 个 adapter；单步 4 套题；生成 30 题；真实仓库 pilot 10 题 | 小模型多轮后训练全负向；单步 GRPO 无迁移；奖励与题面两项排除后，瓶颈是能力上限与信噪比 |
-| [W4](report/REPORT-W4.md)（进行中） | 记忆 Module MVP（46 项单测）+ 5 族 40 题迁移集（构建/留出各 20，含 P1 证据巩固/冲突模块与三臂配对脚本）+ 3 对二臂配对 pilot + 三臂配对 n=20 | 闭环可跑；40 题单次基线 11/40 通过（repeat3 校准未跑完）；三臂配对：`evidence_guided` 7/20 = `no_memory` 7/20、`raw_episodic` 5/20，无增益但 Token 省 13.5%、负迁移 25%，增益集中在 state-machine 族（0→3），cache/permissions 族记忆注入反而清零 |
+| [W4](report/REPORT-W4.md)（已收口） | 记忆 Module MVP（46 项单测）+ 5 族 40 题迁移集 + 三臂配对 n=20 + Family-Gated Memory 验证（20 题 × 3 臂 × 3 重 = 180 runs） | 记忆无整体增益：三臂 n=20 时 `evidence_guided` 与 `no_memory` 同为 7/20；Family-Gated 在 60 对配对下 gain=0.000、负迁移 13.3%，门控族 +0.083（p=0.73）落在噪声带内。唯一稳定信号是 state-machine 族两次实验均为 0→3/0→3，但 3/12 不足支撑结论。按计划冻结，转 CML 前止步 |
 
 所有数字来自 `experiments/*/report.json` 与集群训练日志，含全部负向结果（详见 [STATUS.md](STATUS.md) 与 [W3 §8.1](report/REPORT-W3.md)）。
 
