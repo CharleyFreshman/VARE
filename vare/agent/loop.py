@@ -99,7 +99,7 @@ class AgentLoop:
                 "memory_chars": len(memory_block),
             }
         )
-        user_content = f"{memory_block}\n\n{goal}" if memory_block else goal
+        user_content = f"{goal}\n\n{memory_block}" if memory_block else goal
         messages: list[Message] = [
             Message(role="system", content=self.system_prompt),
             Message(role="user", content=user_content),

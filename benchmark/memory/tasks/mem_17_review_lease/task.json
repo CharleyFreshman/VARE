@@ -1,0 +1,12 @@
+{
+  "id": "mem_17_review_lease",
+  "title": "评审租约：重复提交去重与过期重取",
+  "description": "review_store.ReviewQueue 保存作业，clock 通过构造参数注入（默认返回 0.0）。review_ops.file_review(queue, team, doc_key) 必须幂等：同一 team 与 doc_key 重复提交时返回已存在的同一个作业对象，且不得改动它的状态、tries 或 lease_end（即使该作业已到终态也原样返回）；同一 doc_key 在不同 team 下视为不同作业，各自创建新对象；首次提交创建 status=NEW、tries=0、lease_end=None 的作业。ReviewQueue.pick(review_id, team, hold_s) 的规则：hold_s 小于或等于 0 时抛 ValueError 且不得改动任何作业状态；作业不存在、team 不匹配或已是终态（APPROVED/REJECTED）时返回 None；ASSIGNED 且 lease_end 大于当前时间时返回 None（租约仍然有效）；ASSIGNED 且 lease_end 缺失（None）或小于或等于当前时间时视为租约已过期，可被重新取走，status 保持 ASSIGNED、tries 递增、lease_end 刷新为 now+hold_s；NEW 时直接取走并令 tries=1、lease_end=now+hold_s。ReviewQueue.refresh(review_id, team, hold_s) 延长租约：hold_s 小于或等于 0 时抛 ValueError；作业不存在、team 不匹配或状态不是 ASSIGNED 时返回 None；lease_end 缺失或已过期（lease_end <= 当前时间）时返回 None 且不改变状态；租约仍有效（lease_end > 当前时间）时把 lease_end 刷新为 now+hold_s 并返回该作业，tries 不变。ReviewQueue.resolve(review_id, ok=True) 把状态置为 APPROVED 或 REJECTED 并清空 lease_end，作业不存在时返回 None；对已到终态的作业再次调用时返回原作业且保持首次终态不变（不因 ok 参数翻转），lease_end 保持 None。ReviewQueue.reopen(team, review_id) 把失败作业重新入队：只有 team 匹配且状态为 REJECTED 的作业会重置为 NEW、lease_end=None、tries 保持不变并返回该作业；作业不存在、team 不匹配或状态不是 REJECTED（NEW/ASSIGNED/APPROVED）时返回 None 且不改变状态。ReviewQueue.by_team(team) 返回该 team 下所有作业组成的列表，按 review_id 字典序升序排列；无作业时返回空列表，不包含其他 team 的作业。review_ops.review_once(queue, team, review_id, hold_s=30) 取走作业后立即 resolve(ok=True) 并返回该作业，取不走时返回 None。",
+  "difficulty": "medium",
+  "tags": [
+    "state-machine",
+    "idempotency",
+    "lease",
+    "multi-file"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "mem_27_datasets_acl",
+  "title": "访问控制：grants 规则与守卫",
+  "description": "GrantTable 维护授权规则表，字段为 subject、resource、action、allow、expires_at。grant(subject, resource, action, allow=True, expires_at=None) 先对所有文本参数去除首尾空白（None 视为空串），subject、resource、action 任一为空时抛 ValueError 且不写入规则；allow 按真值保存，expires_at 为 None 或数字时间戳。资源通配仅支持末尾 * 的前缀匹配（例如 team* 匹配以 team 开头的资源），其他位置的 * 按普通字符精确匹配，* 单独出现可匹配所有资源。verify(subject, resource, action, now) 同样先去除参数首尾空白，任一为空返回 False；判定顺序：1) 在 subject、action 与资源匹配且未过期的规则中，存在 allow=False 的拒绝规则就返回 False（拒绝优先于任何允许与公共前缀）；2) 否则存在匹配且 allow=True 的规则返回 True；3) 否则若 action 为 \"read\" 且 resource 以 \"shared/\" 开头返回 True；4) 其余返回 False。过期边界：expires_at 不为 None 时仅在 now < expires_at 有效，now >= expires_at 即过期。visible(subject, resources, action, now) 对 resources 每个元素去除首尾空白（None/空白跳过），用 verify 判断后去重并按字典序升序返回。checker.assert_allowed(policy, subject, resource, action, now) 允许时返回 True，不允许抛 PermissionError；checker.visible_list(policy, subject, resources, action, now) 返回 policy.visible 的结果。",
+  "difficulty": "medium",
+  "tags": [
+    "permissions",
+    "isolation",
+    "multi-file"
+  ]
+}

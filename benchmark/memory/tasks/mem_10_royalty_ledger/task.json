@@ -1,0 +1,11 @@
+{
+  "id": "mem_10_royalty_ledger",
+  "title": "版税台账：数量解析、CSV 价格格式与汇总口径",
+  "description": "royalty_rows.load_royalty 把原始行转成 RoyaltyLine；payout.render_payout 输出 CSV，表头固定为 isbn,region,copies,price,annotation，行顺序与输入一致。契约：region 去除首尾空白，缺失、None 或全空白时回落 GLOBAL；copies 允许缺失、None 或空白字符串（按 0），或为整数、带千分位逗号的字符串（允许首尾空白，如 \"1,200\" 转 1200、\"-30\" 转 -30），无法解析时抛 ValueError；royalty_cents 缺失或 None 按 0。price 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；annotation 为 None 时输出空字符串而不是字面 None；annotation 含逗号、引号或换行时按标准 CSV 规则加引号并双写引号转义。payout.summarize 返回 total_copies、selling、payout_cents、avg_royalty_cents：total_copies 为所有行 copies 之和（含负数与零）；selling 仅统计 copies>0 的行数；payout_cents 只累加 copies>0 行的 copies*royalty_cents；avg_royalty_cents 只在 copies>0 行上对 royalty_cents 取整数向下平均，没有 selling 行时 payout_cents 与 avg_royalty_cents 均为 0。空输入时 render_payout 只输出表头。不得改变 load_royalty 的签名与 RoyaltyLine 字段。",
+  "difficulty": "medium",
+  "tags": [
+    "contract",
+    "ledger",
+    "multi-file"
+  ]
+}

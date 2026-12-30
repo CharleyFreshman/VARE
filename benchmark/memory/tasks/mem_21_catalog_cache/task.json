@@ -1,0 +1,12 @@
+{
+  "id": "mem_21_catalog_cache",
+  "title": "目录缓存：按客户与版本号隔离",
+  "description": "catalog_cache.CatalogCache(ttl=60, max_entries=None) 以内存结构保存 (value, stamp)。缓存键必须同时包含 client、catalog_id 与 release 三要素。CatalogCache.get(client, catalog_id, release, now)：命中且 now - stamp <= ttl 时返回缓存值（缓存值为 0、False、空字符串时也算命中），否则返回 None；过期条目不删除，且 get 命中只刷新 LRU 访问顺序、不改变 stamp。CatalogCache.put(client, catalog_id, release, value, now) 写入或覆盖该键（stamp=now）并刷新访问顺序。max_entries 为正整数时限制容量；写入新键后若超出容量需要淘汰：先淘汰已过期（now - stamp > ttl）的条目中最久未访问的，没有过期条目时再按 LRU 淘汰最久未访问的键；put 覆盖已有键不增加条目数也不触发淘汰；max_entries 为 0 时不保留任何条目（put 后 get 仍为 None）；max_entries 为 None 时不限容量。CatalogCache.forget(client, catalog_id) 删除该 client 与 catalog_id 下所有 release 的条目并返回删除条数，不影响其他租户或数据源。catalog_service.summarize_catalog(catalog_store, client, catalog_id, release, rows, now, compute)：命中直接返回缓存值且不调用 compute；未命中时调用 compute(rows)、写入缓存并返回结果；compute 返回 0、False 或空字符串时后续调用也必须命中。ttl 边界上 now - stamp 恰好等于 ttl 仍算命中，超过才算过期。",
+  "difficulty": "medium",
+  "tags": [
+    "cache",
+    "multi-tenancy",
+    "invalidation",
+    "multi-file"
+  ]
+}

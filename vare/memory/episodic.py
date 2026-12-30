@@ -25,6 +25,7 @@ def extract_episode(
     outcome: dict[str, Any] | None = None,
     task_family: str = "",
     memory_id: str | None = None,
+    changed_files: list[str] | None = None,
 ) -> MemoryRecord:
     """读 `logs/<run_id>/trajectory.jsonl` 与 `result.json`，产出一条 candidate 级经历。
 
@@ -35,7 +36,8 @@ def extract_episode(
     if not traj_path.exists():
         raise FileNotFoundError(f"缺少轨迹: {traj_path}")
     events = list(read_trajectory(traj_path))
-    result = _json(log_dir / "result.json")
+    result_path = log_dir / "result.json"
+    result = _json(result_path) if result_path.exists() else {}
     start = next((e for e in events if e.get("type") == "run_start"), {})
     end = next((e for e in reversed(events) if e.get("type") == "run_end"), {})
     run_id = str(result.get("run_id") or start.get("run_id") or log_dir.name)
@@ -44,7 +46,16 @@ def extract_episode(
     tools = [e.get("name", "") for e in events if e.get("type") == "tool"]
     steps = int(result.get("steps", end.get("steps", 0)) or 0)
     total_tokens = int((result.get("usage") or {}).get("total_tokens", 0) or 0)
+    if not total_tokens:
+        total_tokens = int((outcome or {}).get("total_tokens", 0) or 0)
     final_content = _snippet(result.get("final_content") or end.get("final_content") or "", 200)
+    edit_paths = {
+        str((e.get("arguments") or {}).get("path", "")).strip()
+        for e in events
+        if e.get("type") == "tool" and e.get("name") in ("edit_file", "write_file")
+    }
+    edit_paths = {p for p in edit_paths if p}
+    files = sorted({*(changed_files or []), *edit_paths})
 
     outcome = outcome or {}
     success = outcome.get("success")
@@ -63,6 +74,11 @@ def extract_episode(
         f"Token {total_tokens}。目标：{goal}。收尾：{final_content or '（无）'}"
     )
     summary = f"{task_id or 'task'} {observed}：{goal}"
+    if files:
+        summary += f"；修改：{', '.join(files)}"
+    if final_content:
+        summary += f"；收尾：{final_content}"
+    action = f"修改 {', '.join(files)}；{final_content}" if files else final_content
     return MemoryRecord(
         memory_id=memory_id or f"ep-{run_id}",
         memory_type="episodic",
@@ -72,6 +88,8 @@ def extract_episode(
         content=content,
         summary=summary,
         preconditions=[f"task_family={task_family}"] if task_family else [],
+        applicability_scope={"changed_files": files} if files else {},
+        recommended_action=action[:260],
         observed_outcome=observed,
         evidence_refs=refs,
         estimated_utility=1.0 if success else 0.0,

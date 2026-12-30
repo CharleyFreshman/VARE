@@ -1,0 +1,12 @@
+{
+  "id": "mem_15_job_lease_b",
+  "title": "任务派发：重复提交去重与租约回收",
+  "description": "worker_store.WorkerPool 保存作业，clock 通过构造参数注入（默认返回 0.0）。worker_ops.enqueue(queue, account, token_ref) 必须幂等：同一 account 与 token_ref 重复提交时返回已存在的同一个作业对象，且不得改动它的状态、retries 或 lease_end（即使该作业已到终态也原样返回）；同一 token_ref 在不同 account 下视为不同作业，各自创建新对象；首次提交创建 status=PENDING、retries=0、lease_end=None 的作业。WorkerPool.grab(work_id, account, window_s) 的规则：window_s 小于或等于 0 时抛 ValueError 且不得改动任何作业状态；作业不存在、account 不匹配或已是终态（COMPLETE/ERROR）时返回 None；ACTIVE 且 lease_end 大于当前时间时返回 None（租约仍然有效）；ACTIVE 且 lease_end 缺失（None）或小于或等于当前时间时视为租约已过期，可被重新取走，status 保持 ACTIVE、retries 递增、lease_end 刷新为 now+window_s；PENDING 时直接取走并令 retries=1、lease_end=now+window_s。WorkerPool.push_expiry(work_id, account, window_s) 延长租约：window_s 小于或等于 0 时抛 ValueError；作业不存在、account 不匹配或状态不是 ACTIVE 时返回 None；lease_end 缺失或已过期（lease_end <= 当前时间）时返回 None 且不改变状态；租约仍有效（lease_end > 当前时间）时把 lease_end 刷新为 now+window_s 并返回该作业，retries 不变。WorkerPool.mark_done(work_id, ok=True) 把状态置为 COMPLETE 或 ERROR 并清空 lease_end，作业不存在时返回 None；对已到终态的作业再次调用时返回原作业且保持首次终态不变（不因 ok 参数翻转），lease_end 保持 None。WorkerPool.retry_job(account, work_id) 把失败作业重新入队：只有 account 匹配且状态为 ERROR 的作业会重置为 PENDING、lease_end=None、retries 保持不变并返回该作业；作业不存在、account 不匹配或状态不是 ERROR（PENDING/ACTIVE/COMPLETE）时返回 None 且不改变状态。WorkerPool.list_items(account) 返回该 account 下所有作业组成的列表，按 work_id 字典序升序排列；无作业时返回空列表，不包含其他 account 的作业。worker_ops.do_once(queue, account, work_id, window_s=30) 取走作业后立即 mark_done(ok=True) 并返回该作业，取不走时返回 None。",
+  "difficulty": "medium",
+  "tags": [
+    "state-machine",
+    "idempotency",
+    "lease",
+    "multi-file"
+  ]
+}

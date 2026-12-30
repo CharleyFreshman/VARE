@@ -1,0 +1,12 @@
+{
+  "id": "mem_13_ticket_lease",
+  "title": "工单租约：重复提交去重与过期回收",
+  "description": "ticket_store.TicketBoard 保存作业，clock 通过构造参数注入（默认返回 0.0）。ticket_ops.lodge(queue, workspace, case_ref) 必须幂等：同一 workspace 与 case_ref 重复提交时返回已存在的同一个作业对象，且不得改动它的状态、tries 或 expires_at（即使该作业已到终态也原样返回）；同一 case_ref 在不同 workspace 下视为不同作业，各自创建新对象；首次提交创建 status=OPEN、tries=0、expires_at=None 的作业。TicketBoard.take(ticket_id, workspace, hold_s) 的规则：hold_s 小于或等于 0 时抛 ValueError 且不得改动任何作业状态；作业不存在、workspace 不匹配或已是终态（CLOSED/REJECTED）时返回 None；WORKING 且 expires_at 大于当前时间时返回 None（租约仍然有效）；WORKING 且 expires_at 缺失（None）或小于或等于当前时间时视为租约已过期，可被重新取走，status 保持 WORKING、tries 递增、expires_at 刷新为 now+hold_s；OPEN 时直接取走并令 tries=1、expires_at=now+hold_s。TicketBoard.renew(ticket_id, workspace, hold_s) 延长租约：hold_s 小于或等于 0 时抛 ValueError；作业不存在、workspace 不匹配或状态不是 WORKING 时返回 None；expires_at 缺失或已过期（expires_at <= 当前时间）时返回 None 且不改变状态；租约仍有效（expires_at > 当前时间）时把 expires_at 刷新为 now+hold_s 并返回该作业，tries 不变。TicketBoard.close(ticket_id, ok=True) 把状态置为 CLOSED 或 REJECTED 并清空 expires_at，作业不存在时返回 None；对已到终态的作业再次调用时返回原作业且保持首次终态不变（不因 ok 参数翻转），expires_at 保持 None。TicketBoard.reopen(workspace, ticket_id) 把失败作业重新入队：只有 workspace 匹配且状态为 REJECTED 的作业会重置为 OPEN、expires_at=None、tries 保持不变并返回该作业；作业不存在、workspace 不匹配或状态不是 REJECTED（OPEN/WORKING/CLOSED）时返回 None 且不改变状态。TicketBoard.list_tickets(workspace) 返回该 workspace 下所有作业组成的列表，按 ticket_id 字典序升序排列；无作业时返回空列表，不包含其他 workspace 的作业。ticket_ops.handle_once(queue, workspace, ticket_id, hold_s=30) 取走作业后立即 close(ok=True) 并返回该作业，取不走时返回 None。",
+  "difficulty": "medium",
+  "tags": [
+    "state-machine",
+    "idempotency",
+    "lease",
+    "multi-file"
+  ]
+}

@@ -14,9 +14,15 @@ def test_manifest_splits_are_disjoint_and_family_paired():
     entries = _manifest()["tasks"]
     build = [e for e in entries if e["split"] == "construction"]
     holdout = [e for e in entries if e["split"] == "holdout"]
-    assert len(build) == len(holdout) == 3
+    assert len(entries) >= 40
+    assert len(build) == len(holdout) == 20
     assert {e["id"] for e in build}.isdisjoint({e["id"] for e in holdout})
     assert sorted(e["family"] for e in build) == sorted(e["family"] for e in holdout)
+    families = {e["family"] for e in entries}
+    assert families == {"contract", "state-machine", "cache", "permissions", "numeric"}
+    for family in families:
+        assert sum(1 for e in build if e["family"] == family) == 4
+        assert sum(1 for e in holdout if e["family"] == family) == 4
 
 
 def test_task_directories_are_complete():

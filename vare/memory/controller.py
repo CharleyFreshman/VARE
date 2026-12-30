@@ -46,6 +46,8 @@ class MemoryController:
         agent_role: str = "planner",
         max_age_s: float | None = None,
         clock: Callable[[], float] | None = None,
+        evidence_guided: bool = False,
+        spec_version: str | None = None,
     ) -> None:
         self.store = store
         self.evidence = evidence
@@ -56,6 +58,8 @@ class MemoryController:
         self.agent_role = agent_role
         self.max_age_s = max_age_s
         self.clock = clock
+        self.evidence_guided = evidence_guided
+        self.spec_version = spec_version
 
     def _render_item(self, record: MemoryRecord) -> str:
         text = record.summary or record.content
@@ -78,6 +82,8 @@ class MemoryController:
             agent_role=self.agent_role,
             now=now,
             max_age_s=self.max_age_s,
+            verified_only=self.evidence_guided,
+            spec_version=self.spec_version,
         )
         lines: list[str] = []
         ids: list[str] = []
@@ -112,12 +118,17 @@ class MemoryController:
         outcome: dict[str, Any] | None = None,
         task_family: str = "",
         memory_id: str | None = None,
+        changed_files: list[str] | None = None,
     ) -> MemoryRecord | None:
         """任务结束后由 Verifier 结果生成 candidate 级 Episodic 记忆并入库。"""
         if not self.enabled:
             return None
         record = extract_episode(
-            log_dir, outcome=outcome, task_family=task_family, memory_id=memory_id
+            log_dir,
+            outcome=outcome,
+            task_family=task_family,
+            memory_id=memory_id,
+            changed_files=changed_files,
         )
         if self.evidence is not None:
             self.evidence.save(
@@ -130,6 +141,15 @@ class MemoryController:
                 },
             )
         return self.store.put(record)
+
+    def on_outcome(self, memory_ids: list[str], success: bool, reason: str = "") -> None:
+        """Evidence-Guided 模式下按执行结果更新被使用记忆的证据状态。"""
+        if not self.enabled or not self.evidence_guided:
+            return
+        from vare.memory.consolidation import record_feedback
+
+        for memory_id in memory_ids:
+            record_feedback(self.store, memory_id, success, reason=reason)
 
     def snapshot(self, out_dir: str | Path) -> Path:
         return self.store.snapshot(out_dir)

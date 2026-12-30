@@ -1,0 +1,12 @@
+{
+  "id": "mem_24_profile_cache",
+  "title": "画像快照缓存：按域与分级版本隔离",
+  "description": "profile_snap.ProfileCache(ttl=30, max_entries=None) 以内存结构保存 (value, stamp)。缓存键必须同时包含 domain、tier 与 rev 三要素。get(domain, tier, rev, now)：命中且 now - stamp <= ttl 时返回缓存值（缓存值为 0、False、空字符串时也算命中），否则返回 None；过期条目不删除，且 get 命中只刷新 LRU 访问顺序、不改变 stamp。put(domain, tier, rev, value, now) 写入或覆盖该键（stamp=now）并刷新访问顺序。max_entries 为正整数时限制容量，按 LRU 淘汰：get 命中与 put 都刷新访问顺序，超出容量时淘汰最久未访问的键；max_entries 为 None 时不限容量。remove_scope(domain, tier) 删除该 domain 与 tier 下所有 rev 的条目并返回删除条数，不影响其他命名空间或环境。profile_loader.load_profile(profile_store, domain, tier, rev, rows, now, parse)：命中直接返回缓存值且不调用 parse；未命中时调用 parse(rows)、写入缓存并返回结果；parse 返回 0、False 或空字符串时后续调用也必须命中。ttl 边界上 now - stamp 恰好等于 ttl 仍算命中，超过才算过期。",
+  "difficulty": "medium",
+  "tags": [
+    "cache",
+    "multi-tenancy",
+    "invalidation",
+    "multi-file"
+  ]
+}

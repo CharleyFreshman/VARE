@@ -1,11 +1,19 @@
 {
-  "suite": "memory_seed_v1",
-  "note": "VARE-CM 迁移题集种子（Phase 2 前的最小可用样板）。mem_01..03 为记忆构建集，mem_04..06 为同族留出集（D-Same）；逐题 30B 基线见 BASELINE_30B.md。",
-  "task_count": 6,
+  "suite": "memory_transfer_v2",
+  "note": "VARE-CM 记忆迁移题集：5 族 × 8 题 = 40 题，构建集/留出集各 20，严格互斥；逐题 30B 基线见 BASELINE_30B.md。",
+  "task_count": 40,
   "tasks": [
     {
       "id": "mem_01_export_contract",
       "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_04_ledger_contract",
+      "split": "holdout",
       "level": "L3",
       "difficulty": "medium",
       "family": "contract",
@@ -17,22 +25,6 @@
       "level": "L3",
       "difficulty": "medium",
       "family": "state-machine",
-      "distance": "D-Struct"
-    },
-    {
-      "id": "mem_03_cache_scope",
-      "split": "construction",
-      "level": "L3",
-      "difficulty": "medium",
-      "family": "cache",
-      "distance": "D-Cross"
-    },
-    {
-      "id": "mem_04_ledger_contract",
-      "split": "holdout",
-      "level": "L3",
-      "difficulty": "medium",
-      "family": "contract",
       "distance": "D-Same"
     },
     {
@@ -44,11 +36,291 @@
       "distance": "D-Same"
     },
     {
+      "id": "mem_03_cache_scope",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
       "id": "mem_06_config_cache",
       "split": "holdout",
       "level": "L3",
       "difficulty": "medium",
       "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_07_payroll_export",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_08_shipment_manifest",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_11_expense_export",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_09_invoice_contract",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_10_royalty_ledger",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_12_stock_ledger",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "contract",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_13_ticket_lease",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_15_job_lease_b",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_17_review_lease",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_14_order_state",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_16_booking_lock",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_18_subscription_lock",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "state-machine",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_19_metric_cache",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_21_catalog_cache",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_23_price_cache",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_20_theme_cache",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_22_release_cache",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_24_profile_cache",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "cache",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_25_docs_acl",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_26_projects_acl",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_27_datasets_acl",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_28_dashboards_acl",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_29_secrets_acl",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_30_queues_acl",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_31_reports_acl",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_32_billing_acl",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "permissions",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_33_fee_math",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_34_tax_math",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_35_rebate_math",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_36_settlement_math",
+      "split": "construction",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_37_revenue_math",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_38_commission_math",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_39_payout_math",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
+      "distance": "D-Same"
+    },
+    {
+      "id": "mem_40_interest_math",
+      "split": "holdout",
+      "level": "L3",
+      "difficulty": "medium",
+      "family": "numeric",
       "distance": "D-Same"
     }
   ]

@@ -83,6 +83,12 @@ python -m vare -c configs/memory.yaml evaluate --suite memory \
 python scripts/run_memory_paired.py -c configs/memory.yaml --repeat 1
 ```
 
+## 3b. 2026-12-27 补记：40 题迁移集、P1 证据机制与三臂脚本
+
+- 题集扩到 5 族 × 8 题 = 40 题（构建/留出各 20，严格互斥，`check-tasks` 全绿，零重复）；单次 30B 基线 11/40 通过（构建 7/20、留出 4/20），报告 `experiments/20261227-122713-memory-direct/`、`20261227-124123-memory-direct/`。注意这是单次筛查，不是 repeat3 最终难度带结论；同日 mem_01 repeat3 出现 3/3 漂移，需复核。
+- P1：新增 `vare/memory/applicability.py`、`consolidation.py` 与单测，覆盖 verified 门控、过时/过期、错误记忆反馈降权与恢复、规格冲突裁决；Controller/CLI 接入 `evidence_guided`、`spec_version`。
+- 三臂配对脚本 `scripts/run_memory_paired.py` 与离线快照构建/分片合并脚本已就绪（No Memory / Raw Episodic / Evidence-Guided，逐任务胜负、负迁移率、Token/费用差、重复调用率），**尚未完成正式 Vanda 运行**，因此本报告仍只有 §2 的二臂 pilot 结果，不给出三臂结论。
+
 ## 4. 未完成事项（对照 plan.txt 末尾清单）
 
 - **P0 适用性硬过滤**：读侧 owner / 角色 / 任务族 / 时间窗口已完成并有单测；写入侧（共享写权限、冲突处理）未做。

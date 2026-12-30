@@ -77,9 +77,18 @@ def applicable(
     agent_role: str = "",
     now: float | None = None,
     max_age_s: float | None = None,
+    query: str = "",
+    verified_only: bool = False,
+    spec_version: str | None = None,
+    min_confidence: float = 0.0,
 ) -> bool:
-    """适用性硬过滤：未归档、任务标签匹配、归属或共享授权、时间窗口内。"""
+    """适用性硬过滤：状态、证据、角色、任务族、时间窗口与作用域条件。"""
     if record.status is EvidenceStatus.ARCHIVED:
+        return False
+    if verified_only:
+        if record.status is not EvidenceStatus.VERIFIED or not record.evidence_refs:
+            return False
+    if record.confidence < min_confidence:
         return False
     if task_family and record.task_family != task_family:
         return False
@@ -91,6 +100,23 @@ def applicable(
         stamp = _updated_ts(record)
         if stamp is None or now - stamp > max_age_s:
             return False
+    scope = record.applicability_scope or {}
+    if now is not None:
+        expires = scope.get("expires_at")
+        if isinstance(expires, (int, float)) and now >= expires:
+            return False
+    if spec_version is not None:
+        rec_spec = scope.get("spec_version")
+        if rec_spec is not None and str(rec_spec) != str(spec_version):
+            return False
+    if query:
+        low = query.lower()
+        for term in scope.get("required_terms") or []:
+            if str(term).lower() not in low:
+                return False
+        for term in scope.get("forbidden_terms") or []:
+            if str(term).lower() in low:
+                return False
     return True
 
 
@@ -103,6 +129,9 @@ def rank(
     agent_role: str = "",
     now: float | None = None,
     max_age_s: float | None = None,
+    verified_only: bool = False,
+    spec_version: str | None = None,
+    min_confidence: float = 0.0,
 ) -> list[tuple[MemoryRecord, float]]:
     """返回 (记录, 分数) 降序；先硬过滤再打分，task_family 匹配与 verified 状态给固定加成。"""
     active = [
@@ -114,6 +143,10 @@ def rank(
             agent_role=agent_role,
             now=now,
             max_age_s=max_age_s,
+            query=query,
+            verified_only=verified_only,
+            spec_version=spec_version,
+            min_confidence=min_confidence,
         )
     ]
     if not active:

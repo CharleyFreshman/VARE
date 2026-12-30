@@ -1,0 +1,11 @@
+{
+  "id": "mem_12_stock_ledger",
+  "title": "库存台账：数量解析、CSV 价格格式与汇总口径",
+  "description": "inventory.parse_stock 把原始行转成 StockLine；statement.write_statement 输出 CSV，表头固定为 part_no,site,stock,price,label，行顺序与输入一致。契约：site 去除首尾空白，缺失、None 或全空白时回落 CENTRAL；stock 允许缺失、None 或空白字符串（按 0），或为整数、带千分位逗号的字符串（允许首尾空白，如 \"1,200\" 转 1200、\"-30\" 转 -30），无法解析时抛 ValueError；unit_cents 缺失或 None 按 0。price 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；label 为 None 时输出空字符串而不是字面 None；label 含逗号、引号或换行时按标准 CSV 规则加引号并双写引号转义。statement.balance 返回 total_stock、usable、value_total_cents、avg_unit_cents：total_stock 为所有行 stock 之和（含负数与零）；usable 仅统计 stock>0 的行数；value_total_cents 只累加 stock>0 行的 stock*unit_cents；avg_unit_cents 只在 stock>0 行上对 unit_cents 取整数向下平均，没有 usable 行时 value_total_cents 与 avg_unit_cents 均为 0。空输入时 write_statement 只输出表头。不得改变 parse_stock 的签名与 StockLine 字段。",
+  "difficulty": "medium",
+  "tags": [
+    "contract",
+    "ledger",
+    "multi-file"
+  ]
+}

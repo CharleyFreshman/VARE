@@ -1,0 +1,12 @@
+{
+  "id": "mem_18_subscription_lock",
+  "title": "订阅锁：重复开通幂等与权益到期边界",
+  "description": "subscriptions.Subscription 记录一次预订占用；subscriptions.SubscriptionTable 保存占用，clock 通过构造参数注入（默认返回 0.0）。sub_flow.subscribe(table, subscriber, plan_key) 必须幂等：同一 subscriber 与 plan_key 重复预订时返回已存在的同一个 Subscription 对象，且不得改动它的状态、tries 或 valid_until（即使该占用已到终态也原样返回）；不同 subscriber 使用相同 plan_key 视为不同预订，各自创建新对象；首次预订创建 status=DRAFT、tries=0、valid_until=None 的 Subscription。SubscriptionTable.activate(sub_id, subscriber, period_s) 的规则：period_s 小于或等于 0 时抛 ValueError 且不得改动任何状态；占用不存在、subscriber 不匹配或已是终态（CONFIRMED/LAPSED）时返回 None；ACTIVE 且 valid_until 大于当前时间时返回 None（租约仍然有效）；ACTIVE 且 valid_until 小于或等于当前时间时可被重新取走，status 保持 ACTIVE、tries 递增、valid_until 刷新为 now+period_s；DRAFT 时直接取走并令 tries=1、valid_until=now+period_s。SubscriptionTable.terminate(sub_id, ok=True) 把状态置为 CONFIRMED 或 LAPSED 并清空 valid_until，占用不存在时返回 None。sub_flow.activate_once(table, subscriber, sub_id, period_s=30) 取走占用后立即 terminate(ok=True) 并返回该 Subscription，取不走时返回 None。",
+  "difficulty": "medium",
+  "tags": [
+    "state-machine",
+    "idempotency",
+    "lease",
+    "multi-file"
+  ]
+}

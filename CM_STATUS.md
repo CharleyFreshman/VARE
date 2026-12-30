@@ -1,7 +1,7 @@
 # VARE-CM 状态（W4）
 
-**当前阶段**：Phase 1 垂直切片已实现（P1-01..P1-10 完成，`tests/memory` 34 项全绿）；P0 清单中「记忆适用性硬过滤」「6 道种子/留出题校准入带（各 0.33）」「留出集 No Memory vs Memory 首轮配对实验」已完成；配对 pilot 观察到负迁移（Memory 0/3 vs No Memory 2/3，n=3），证据晋级与扩题仍待做
-**最近更新**：2026-12-25
+**当前阶段**：Phase 1 垂直切片 + P0 适用性硬过滤 + 6 题 repeat3 校准 + 2 臂配对 pilot 完成；2026-12-27 将迁移题集扩到 5 族 40 题（构建/留出各 20，全部 `check-tasks` 通过）并完成 40 题单次基线筛查（11/40 通过）；2026-12-28 三臂配对正式实验 20 留出题跑完（两 shard 合并），`evidence_guided` 7/20 = `no_memory` 7/20、`raw_episodic` 5/20，无增益但省 Token、负迁移 25%，按族拆解见 §1e；40 题 repeat3 校准两次均被 4h walltime 截断（完成 26/40 半程数据，作废不入带）。
+**最近更新**：2026-12-30
 **口径**：本文件只记 W4 的阶段状态、协议与待办；研究结论写 `report/REPORT-W4.md`，W1–W3 的结论见 `report/REPORT-W1..W3.md`。计划正文见 [plan.txt](plan.txt)。
 
 ## 1. Phase 0 任务状态
@@ -42,12 +42,24 @@
 - **留出集配对实验**：新增 [scripts/run_memory_paired.py](scripts/run_memory_paired.py)：构建集按序写入记忆→快照；留出集每题从同一快照恢复 Memory 臂，配对 No Memory 臂（空库+关开关），同模型/预算/温度。
 - **结果（pilot，n=3 留出题 × 1 repeat）**：Memory 0/3 vs No Memory 1/3，`success_gain=-0.333`（0 胜 1 负 2 平），memory hit rate 1.00，Memory 臂平均少 30,985 Token / 55s；mem_06 基线可解而 Memory 臂 11 步早停失败，mem_04/05 双败。前一版 pilot 为 Memory 0/3 vs No Memory 2/3（`gain=-0.667`，平均少 45.7k Token），方向一致：Raw Episodic 注入出现负迁移/无增益。报告 `experiments/20261225-211937-memory-paired/report.json`；样本仅 3 题，属方向性诊断，下一步按 P3-05 做证据晋级/质量过滤后再配对。
 
+## 1e. 三臂配对正式实验（2026-12-28 跑完，2026-12-30 收尾）
+
+- **口径**：20 留出题 × 1 repeat × 3 臂（`no_memory` / `raw_episodic` / `evidence_guided`），构建集快照复用 `experiments/20261227-snapshots-from-baseline`（由 40 题基线报告离线重建，两臂各 20 条 verified Semantic），模型/预算/温度固定，臂序按题轮换。分片 A（state-machine+contract 前 10 题）与 B（cache/permissions/numeric 后 10 题）并行，各 4h walltime 内跑完。
+- **结果（合并报告 `experiments/20261228-paired4-merged-report.json`，原始 `20261228-174925-memory-paired-paired4{A,B}/report.json`）**：
+  - 成功率：`no_memory` 7/20 (0.350)、`raw_episodic` 5/20 (0.250)、`evidence_guided` 7/20 (0.350)。
+  - 配对胜负：`evidence_guided` vs `no_memory` gain=0.000（5 胜 5 负 10 平，负迁移 0.25）；`raw_episodic` gain=-0.100（4 胜 6 负，负迁移 0.30）。
+  - Token：记忆臂平均省 ~8k（raw）/ ~13k（guided），memory hit 20/20。
+  - 分族：`state-machine` 记忆臂 0→3（唯一正增益族）、`contract` 2→3（guided）；`cache` 3→0、`permissions` 1→0（记忆注入清零，负迁移主源）；`numeric` 持平。
+- **结论**：与 pilot 方向一致——当前注入对 cache/permissions 族造成负迁移，整体无增益；省 Token 是稳定收益。按族分层过滤（family gate 只放行 state-machine/contract 类）是下一步 P2 整合的首选改动。
+- **过程修复（2026-12-28）**：① `loop.py` 记忆 block 由 goal 前移到 goal 后（此前记忆指令压在任务描述之前导致 11 步早停）；② `harness.py` 新增 `model_error_retries`（NIM API 间歇故障自动重跑，默认 2，`--model-error-retries`），`run_memory_paired.py` 同步支持并加 `--resume-dir` 断点续跑；定向测试 96 项通过。
+- **未完成**：40 题 repeat3 校准（两次 4h 截断，半程 26/40 作废）；分族负迁移的根因定位。
+
 ## 2. 下一批可执行项（按依赖排序）
 
 1. P0 收口（已完成）：标签/分支已建；`tests/memory` 34 项全绿；适用性硬过滤（任务族/owner 或 shared 角色/时间窗口）已实现并有单测；6 道种子+留出题全部校准到 0.15–0.60；留出集 No Memory vs Memory pilot 已跑出负迁移信号（§1c）。
-2. 证据质量与晋级（P3-05）：针对 pilot 负迁移，先做记忆证据晋级/质量过滤与无记忆回退（当前只硬过滤不相关族，挡不住同族失败经历的低质注入），再复跑配对。
-3. 剩余清单：P1 共享写权限/冲突审计；P1 召回准确度与负迁移案例指标固化；P2 RAG/知识图谱与跨规模模型；题量扩到 40+（族覆盖见 TAXONOMY §3）。
-4. 迁移集冻结后按 plan P2-08 跑 G0 No Memory / G1 Raw Episodic / G4 Strong Static 等组，每组 ≥3 重复，报告配对置信区间与可检出的最小效应。
+2. 40 题 repeat=3 难度校准与题面微调：单次筛查只作初筛；需用完残留 40 题 repeat3 确认带位，并处理共享写权限、召回指标准确度、P2 算法整合等清单剩余项。
+3. 三臂正式实验：**已完成**（§1e，n=20 无增益、按族分层有正信号）；下一步做分族门控注入与 repeat3 补齐。
+4. 迁移集冻结后按 plan P2-08 跑 G0/G1/G4/G2/G3，每组 ≥3 重复，报告配对置信区间与可检出的最小效应。
 
 ## 3. 固定总预算公式
 
@@ -86,8 +98,15 @@ NetUtility = ΔSuccess × TaskValue − ΔToken × Price
 
 > P0-10 的实测结果把这条约束坐实了：现有题里只有 8 题落在可测带，缺口 40+，且 23 题是 30B 全失败（对记忆研究是「无信号」题）。Phase 2 的题量必须新建，不能靠现有 56 题扩。
 
-## 5. 仓库状态（2026-12-25）
+## 1d. 2026-12-27 进展：40 题迁移集与 P1 证据机制
 
-- 本轮新增/改动：`vare/memory/retrieval.py`（`applicable` 硬过滤）、`controller.py`（agent_role/max_age_s/clock）、`cli.py`（`--memory-max-age-s`）、`tests/memory/test_retrieval.py`、`tests/memory/test_tasks.py`；`benchmark/memory/tasks/mem_01..06`（3 构建 + 3 留出）、`manifest.json`、`BASELINE_30B.md`；`scripts/run_memory_paired.py`；`report/REPORT-W4.md`；本文件。
-- 实验产物：Vanda `~/vare/experiments/` 的 `20261225-*` 校准与配对报告，已回传对应报告目录到本地 `experiments/`。
+- **题集扩容**：`benchmark/memory/manifest.json` 升至 `memory_transfer_v2`：contract / state-machine / cache / permissions / numeric 5 族各 8 题（4 构建 + 4 留出），共 40 题；`scripts/build_memory_suite.py` 可重建，`check-tasks` 全绿，代码查重 0 对。逐题单次 30B 基线 11/40 通过（构建 7/20、留出 4/20），报告见 `experiments/20261227-122713-memory-direct/` 与 `20261227-124123-memory-direct/`；repeat=3 最终难度带校准未完成。
+- **P1 机制**：新增 `vare/memory/applicability.py`（作用域词项/版本/过期/证据门控与冲突对检测）、`vare/memory/consolidation.py`（同族成功经历合并为 verified Semantic；失败/争议降权、过期 deprecated、冲突裁决）；`MemoryController` 支持 `evidence_guided`/`spec_version` 与结果反馈 `on_outcome`；CLI 增 `--memory-evidence-guided/--memory-spec-version`。
+- **三臂评测**：`scripts/run_memory_paired.py` 支持 `no_memory/raw_episodic/evidence_guided` 三臂、固定模型/预算、逐任务结果、负迁移率、Token/费用差、重复工具调用率；`scripts/build_snapshot_from_report.py` 可离线从 direct 轨迹重建构建集快照，`scripts/merge_memory_paired.py` 合并分片报告。**尚未在 Vanda 跑完三臂正式实验**。
+- **单测**：`tests/memory` 新增 `test_applicability.py`、`test_consolidation.py`、`test_paired_metrics.py`，全部通过。
+
+## 5. 仓库状态（2026-12-30）
+
+- 本轮新增/改动：`vare/agent/loop.py`（记忆 block 移到 goal 之后）、`vare/runner/harness.py`（`model_error_retries`）、`vare/cli.py`（`--model-error-retries`）、`scripts/run_memory_paired.py`（重试 + `--resume-dir` + pairs.jsonl 落盘）；README W4 行同步三臂结果。
+- 实验产物：Vanda `~/vare/experiments/20261228-174925-memory-paired-paired4{A,B}/`；本地 `experiments/20261228-paired4-merged-report.json`。Vanda 侧临时脚本（inspect/tally/probe/early_stop、paired4/cal4 PBS）已删除，无排队作业。
 - 未提交原因：按计划待研究者审核后统一提交到 `vare-cm` 分支（不推送）。

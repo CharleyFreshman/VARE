@@ -1,0 +1,11 @@
+{
+  "id": "mem_08_shipment_manifest",
+  "title": "发货清单：数量解析、CSV 价格格式与汇总口径",
+  "description": "manifest.read_lines 把原始行转成 ManifestLine；sheet.to_sheet 输出 CSV，表头固定为 item_code,depot,cartons,price,remark，行顺序与输入一致。契约：depot 去除首尾空白，缺失、None 或全空白时回落 HUB；cartons 允许缺失、None 或空白字符串（按 0），或为整数、带千分位逗号的字符串（允许首尾空白，如 \"1,200\" 转 1200、\"-30\" 转 -30），无法解析时抛 ValueError；cost_cents 缺失或 None 按 0。price 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；remark 为 None 时输出空字符串而不是字面 None；remark 含逗号、引号或换行时按标准 CSV 规则加引号并双写引号转义。sheet.aggregate 返回 total_cartons、shipped、total_cost_cents、avg_cost_cents：total_cartons 为所有行 cartons 之和（含负数与零）；shipped 仅统计 cartons>0 的行数；total_cost_cents 只累加 cartons>0 行的 cartons*cost_cents；avg_cost_cents 只在 cartons>0 行上对 cost_cents 取整数向下平均，没有 shipped 行时 total_cost_cents 与 avg_cost_cents 均为 0。空输入时 to_sheet 只输出表头。不得改变 read_lines 的签名与 ManifestLine 字段。",
+  "difficulty": "medium",
+  "tags": [
+    "contract",
+    "ledger",
+    "multi-file"
+  ]
+}

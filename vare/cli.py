@@ -75,6 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--repeat", type=int, default=None, help="每个任务重复次数，报告给中位数与波动")
     evaluate.add_argument("--rounds", type=int, default=None, help="多轮策略的最大轮数")
     evaluate.add_argument(
+        "--model-error-retries",
+        type=int,
+        default=2,
+        help="单次运行因模型接口失败(model_error)时自动重跑次数（默认 2，不计入 repeat）",
+    )
+    evaluate.add_argument(
         "--exclude-split",
         default=None,
         help="从 data/stats.json 排除指定划分的任务（如 train,val），用于训练/测试隔离",
@@ -89,6 +95,10 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument(
         "--memory-max-age-s", type=float, default=None, help="只检索最近 N 秒内更新的记忆（默认不限）"
     )
+    evaluate.add_argument(
+        "--memory-evidence-guided", action="store_true", help="只检索 verified 且带证据的记忆（Evidence-Guided 臂）"
+    )
+    evaluate.add_argument("--memory-spec-version", default=None, help="只检索匹配该规格版本的记忆")
 
     data = sub.add_parser("data", help="从 logs/experiments 构建轨迹数据集")
     data.add_argument("--logs", default=None, help="轨迹目录，默认取 runner.logs_dir")
@@ -334,6 +344,8 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
             enabled=not args.no_memory,
             top_k=args.memory_top_k,
             max_age_s=args.memory_max_age_s,
+            evidence_guided=args.memory_evidence_guided,
+            spec_version=args.memory_spec_version,
         )
         print(f"memory        db={db_path} enabled={memory.enabled} top_k={memory.top_k}", flush=True)
     print(
@@ -354,6 +366,7 @@ def cmd_evaluate(cfg: Config, args: argparse.Namespace) -> int:
             repeat=repeat,
             max_rounds=max_rounds,
             memory=memory,
+            model_error_retries=args.model_error_retries,
         )
     except (TaskError, ConfigError) as exc:
         print(f"[evaluate] {exc}", file=sys.stderr)

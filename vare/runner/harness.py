@@ -64,15 +64,20 @@ def run_task(
         public = result.public or verifier.run_public(sandbox.repo)
         hidden = verifier.run_hidden(task.hidden_dir, sandbox.repo)
         if memory is not None and getattr(memory, "enabled", False):
+            success = public.ok and hidden.ok
             memory.observe(
                 cfg.resolve(cfg.runner.logs_dir) / run_id,
                 outcome={
-                    "success": public.ok and hidden.ok,
+                    "success": success,
                     "public_ok": public.ok,
                     "hidden_ok": hidden.ok,
                 },
                 task_family=(task.tags[0] if task.tags else ""),
+                changed_files=changed,
             )
+            on_outcome = getattr(memory, "on_outcome", None)
+            if callable(on_outcome) and result.memory_ids:
+                on_outcome(list(result.memory_ids), success)
     finally:
         if owns_model:
             _close(model)
@@ -126,6 +131,7 @@ def run_suite(
     repeat: int = 1,
     max_rounds: int | None = None,
     memory: Any | None = None,
+    model_error_retries: int = 0,
 ) -> SuiteReport:
     benchmark = cfg.resolve(cfg.runner.benchmark_dir)
     available = list_tasks(benchmark)
@@ -145,32 +151,38 @@ def run_suite(
     for task_id in ids:
         task = Task.load(benchmark / "tasks" / task_id)
         for _ in range(max(1, repeat)):
-            model = None
-            try:
-                model = factory()
-                outcome = run_task(
-                    cfg,
-                    task,
-                    model=model,
-                    keep=keep,
-                    strategy=strategy,
-                    max_rounds=max_rounds,
-                    memory=memory,
-                )
-            except Exception as exc:  # 单任务异常只记失败，不中断整批
-                outcome = TaskOutcome(
-                    task_id=task_id,
-                    run_id=f"{task_id}-{time.strftime('%Y%m%d-%H%M%S')}-err",
-                    strategy=strategy,
-                    stop_reason="harness_error",
-                    success=False,
-                    budget_steps_ceiling=cfg.agent.max_steps,
-                    budget_tokens_ceiling=cfg.agent.token_budget,
-                    budget_wall_clock_s_ceiling=cfg.agent.wall_clock_s,
-                    error=f"{type(exc).__name__}: {exc}",
-                )
-            finally:
-                _close(model)
+            attempt = 0
+            while True:
+                model = None
+                try:
+                    model = factory()
+                    outcome = run_task(
+                        cfg,
+                        task,
+                        model=model,
+                        keep=keep,
+                        strategy=strategy,
+                        max_rounds=max_rounds,
+                        memory=memory,
+                    )
+                except Exception as exc:  # 单任务异常只记失败，不中断整批
+                    outcome = TaskOutcome(
+                        task_id=task_id,
+                        run_id=f"{task_id}-{time.strftime('%Y%m%d-%H%M%S')}-err",
+                        strategy=strategy,
+                        stop_reason="harness_error",
+                        success=False,
+                        budget_steps_ceiling=cfg.agent.max_steps,
+                        budget_tokens_ceiling=cfg.agent.token_budget,
+                        budget_wall_clock_s_ceiling=cfg.agent.wall_clock_s,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+                finally:
+                    _close(model)
+                if outcome.stop_reason == "model_error" and attempt < model_error_retries:
+                    attempt += 1
+                    continue
+                break
             outcomes.append(outcome)
             if on_result:
                 on_result(outcome)

@@ -1,0 +1,11 @@
+{
+  "id": "mem_09_invoice_contract",
+  "title": "发票导出：CSV 金额格式与可计费口径",
+  "description": "invoices.parse_lines 把原始行转成 InvoiceLine；csvmaker.write_csv 输出 CSV，表头固定为 line_id,company,total,comment，行顺序与输入一致。契约：company 先去除首尾空白，去除后为空（包括缺失、None、全空白字符串）时回落 GENERAL；cents 允许缺失、None 或空白字符串，也允许为整数或带千分位逗号的字符串（允许首尾空白，如 \"1,050\" 表示 1050、\"-1,050\" 表示 -1050，逗号只是千分位分隔符，移除后按整数解析）；cents 字符串先去除首尾空白，去除后为空（含只含空格的字符串）按 0，其余无法解析的写法抛 ValueError；comment 为 None 时输出空字符串而不是字面 None。total 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；CSV 的 line_id、company、comment 字段含逗号、引号或换行时都按标准 CSV 规则加引号并双写引号转义（保证可被标准 CSV 解析器还原为原值）。csvmaker.stats 返回 sum_cents、payable、mean_cents：sum_cents 为所有行 cents 之和（含负数与零）；payable 仅统计 cents>0 的行数；mean_cents 只在可计费行上取整数向下平均（只对可计费行的 cents 求平均后向下取整，不含零与负数行），没有可计费行时 mean_cents 与 payable 均为 0。空输入时 write_csv 只输出表头。不得改变 parse_lines 的签名与 InvoiceLine 字段。",
+  "difficulty": "medium",
+  "tags": [
+    "contract",
+    "export",
+    "multi-file"
+  ]
+}
