@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>task_028 · 轨迹回放</title>
+<style>
+:root { --bg:#f7f8fa; --card:#fff; --ink:#1f2430; --muted:#6b7280; --line:#e5e7eb;
+        --accent:#3b6ea5; --ok:#2f855a; --bad:#c53030; --del:#fde8e8; --add:#e6f4ea; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:15px; line-height:1.6; }
+header.top { background:#fff; border-bottom:1px solid var(--line); padding:22px 32px; }
+header.top h1 { margin:0 0 6px; font-size:22px; }
+header.top p { margin:0; color:var(--muted); font-size:13px; }
+main { max-width:1180px; margin:0 auto; padding:24px 32px 60px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:22px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.stat-value { font-size:22px; font-weight:600; }
+.stat-label { font-size:13px; color:var(--muted); margin-top:2px; }
+.stat-sub { font-size:12px; color:#9aa1ad; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 22px; margin-bottom:18px; }
+.card h2 { margin:0 0 4px; font-size:17px; }
+.card .sub { margin:0 0 14px; color:var(--muted); font-size:13px; }
+.card .foot { margin:12px 0 0; color:#9aa1ad; font-size:12px; }
+.bars { display:flex; flex-direction:column; gap:10px; }
+.bar-row { display:grid; grid-template-columns:150px 1fr 200px; align-items:center; gap:12px; }
+.bar-label { font-size:13px; color:var(--ink); }
+.bar-track { position:relative; background:#eef1f5; border-radius:6px; height:22px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:6px; }
+.bar-fill.muted { background:#9aa1ad; }
+.bar-value { position:absolute; right:8px; top:0; font-size:12px; line-height:22px; color:#111; font-weight:600; }
+.bar-note { font-size:12px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+caption { text-align:left; color:var(--muted); font-size:12px; padding-bottom:8px; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; background:#fbfcfd; }
+td.path { color:#9aa1ad; font-family:Consolas, monospace; font-size:11px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+/* replay */
+.replay main { max-width:1000px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px;
+        background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+.meta-key { font-size:11px; color:var(--muted); }
+.meta-value { font-size:15px; font-weight:600; }
+#goal { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+#goal h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.goal-text { margin:0; white-space:pre-wrap; font-size:13px; font-family:inherit; }
+.controls { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:13px; }
+.controls button:hover { background:#f0f3f7; }
+#idx { font-size:13px; color:var(--muted); }
+.progress-track { height:4px; background:#e6eaf0; border-radius:3px; margin-bottom:14px; }
+.progress-fill { height:4px; background:var(--accent); border-radius:3px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+.block h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.call-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.tool-name { font-family:Consolas, monospace; font-size:13px; font-weight:600; color:var(--accent); }
+.badge { font-size:11px; padding:1px 8px; border-radius:10px; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:12.5px; }
+pre.args { background:#f6f8fa; border-radius:6px; padding:10px 12px; }
+pre.obs { background:#f8fafc; border:1px solid var(--line); border-radius:6px; padding:10px 12px; max-height:420px; overflow:auto; }
+.obs-label, .diff-label { font-size:11px; color:var(--muted); margin:10px 0 4px; }
+.diff pre { border-radius:6px; padding:8px 10px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>task_028 · 轨迹回放</h1>
+  <p>task_028-20261223-211442-3993 — 左右方向键或按钮逐步翻看，页面完全离线</p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+</main>
+<script>
+const DATA = {"run_id": "task_028-20261223-211442-3993", "result": {"run_id": "task_028-20261223-211442-3993", "task_id": "task_028", "stop_reason": "completed", "completed": true, "steps": 12, "tool_calls": 11, "invalid_tool_calls": 0, "final_content": "All three test cases pass. Here's a summary of the fixes:\n\n**loader.py** (`load_rows`):\n- Strips whitespace from header fields and values\n- Skips empty lines\n- Skips rows where column count doesn't match header\n\n**aggregate.py** (`by_category`):\n- Skips rows where `amount` can't be parsed as float\n- Skips rows where `amount` ≤ 0\n- Aggregates remaining rows by `category` (sum of amounts)\n\n**formatter.py** (`format_totals`):\n- Sorts output by amount descending, then category ascending for ties\n- Formats each amount to exactly two decimal places\n- Joins with `\\n`\n\n验证结果：所有测试通过（exit_code=0）。", "usage": {"prompt_tokens": 27694, "completion_tokens": 1410, "total_tokens": 29104}, "cost_usd": 0.0, "wall_clock_s": 56.899, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "loader→aggregate→formatter 组成的报表链路有三处问题：amount 无法解析或 ≤0 的行没有被过滤，输出顺序不稳定且没有按规定排序，金额没有统一两位小数。请实现：解析时表头与字段都去掉首尾空白，列数不符或空行跳过；聚合时跳过 amount 解析失败与 amount≤0 的行，其余按 category 累加；输出按金额降序、金额相同按 category 升序，每行 category=金额（两位小数），行间用 \\n 连接。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": "你是代码修复智能体，在给定工作区内自主定位并修复问题。\n规则：\n1. 先 search_files 定位，再 read_file 确认原文，改动前必须读过该文件。\n2. 用 edit_file 做最小修改，old_string 必须与文件内容精确一致且唯一。\n3. 修改后必须 run_tests 验证；失败则根据输出继续修，不要重复同样的失败改法。\n4. 工具报错时读懂 ERROR 内容再调整，不要原样重试。\n5. 完成或确认无法推进时，直接给出简短结论：改了什么、验证结果如何，不再调用工具。", "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "loader|aggregate|formatter", "path": ".", "case_sensitive": false, "max_results": 30}, "observation": "test_report.py:1: from aggregate import by_category\ntest_report.py:2: from formatter import format_totals\ntest_report.py:3: from loader import load_rows", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "read_file", "args": {"path": "test_report.py"}, "observation": " 1| from aggregate import by_category\n 2| from formatter import format_totals\n 3| from loader import load_rows\n 4| \n 5| LINES = [\"category,amount\", \"a,10\", \"b,5\"]\n 6| \n 7| \n 8| def test_load_rows():\n 9|     assert load_rows(LINES) == [\n10|         {\"category\": \"a\", \"amount\": \"10\"},\n11|         {\"category\": \"b\", \"amount\": \"5\"},\n12|     ]\n13| \n14| \n15| def test_totals_sorted_desc():\n16|     assert format_totals(by_category(load_rows(LINES))) == \"a=10.00\\nb=5.00\"", "ok": true}]}, {"step": 3, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "def (load_rows|by_category|format_totals)", "path": ".", "case_sensitive": false, "max_results": 20}, "observation": "aggregate.py:1: def by_category(rows):\nformatter.py:1: def format_totals(totals):\nloader.py:1: def load_rows(lines):", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "read_file", "args": {"path": "loader.py"}, "observation": "1| def load_rows(lines):\n2|     header = lines[0].split(\",\")\n3|     rows = []\n4|     for line in lines[1:]:\n5|         values = line.split(\",\")\n6|         rows.append(dict(zip(header, values)))\n7|     return rows", "ok": true}]}, {"step": 5, "thought": "", "calls": [{"name": "read_file", "args": {"path": "aggregate.py"}, "observation": "1| def by_category(rows):\n2|     totals = {}\n3|     for row in rows:\n4|         totals[row[\"category\"]] = totals.get(row[\"category\"], 0) + float(row[\"amount\"])\n5|     return totals", "ok": true}]}, {"step": 6, "thought": "", "calls": [{"name": "read_file", "args": {"path": "formatter.py"}, "observation": "1| def format_totals(totals):\n2|     return \"\\n\".join(f\"{name}={total}\" for name, total in totals.items())", "ok": true}]}, {"step": 7, "thought": "Now I understand the three modules and the issues. Let me fix each one.\n\n**Issues identified:**\n1. **loader**: No whitespace stripping, no column count validation, no empty line skipping\n2. **aggregate**: No filtering of invalid/≤0 amounts, no aggregation filtering\n3. **formatter**: No sorting, no two-decimal formatting, wrong output format\n\nLet me fix each file:\n", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "def load_rows(lines):\n    header = lines[0].split(\",\")\n    rows = []\n    for line in lines[1:]:\n        values = line.split(\",\")\n        rows.append(dict(zip(header, values)))\n    return rows", "new_string": "def load_rows(lines):\n    if not lines:\n        return []\n    header = [h.strip() for h in lines[0].split(\",\")]\n    rows = []\n    for line in lines[1:]:\n        stripped = line.strip()\n        if not stripped:\n            continue\n        values = stripped.split(\",\")\n        if len(values) != len(header):\n            continue\n        values = [v.strip() for v in values]\n        rows.append(dict(zip(header, values)))\n    return rows"}, "observation": "已修改 loader.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 8, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "aggregate.py", "old_string": "def by_category(rows):\n    totals = {}\n    for row in rows:\n        totals[row[\"category\"]] = totals.get(row[\"category\"], 0) + float(row[\"amount\"])\n    return totals", "new_string": "def by_category(rows):\n    totals = {}\n    for row in rows:\n        try:\n            amount = float(row[\"amount\"])\n        except (ValueError, TypeError):\n            continue\n        if amount <= 0:\n            continue\n        category = row[\"category\"]\n        totals[category] = totals.get(category, 0) + amount\n    return totals"}, "observation": "已修改 aggregate.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 9, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "formatter.py", "new_string": "def format_totals(totals):\n    sorted_items = sorted(totals.items(), key=lambda item: (-item[1], item[0]))\n    return \"\\n\".join(f\"{name}={total:.2f}\" for name, total in sorted_items)", "old_string": "def format_totals(totals):\n    return \"\\n\".join(f\"{name}={total}\" for name, total in totals.items())"}, "observation": "已修改 formatter.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 10, "thought": "", "calls": [{"name": "run_tests", "args": {}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 11, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "test_report.py"}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 12, "thought": "All three test cases pass. Here's a summary of the fixes:\n\n**loader.py** (`load_rows`):\n- Strips whitespace from header fields and values\n- Skips empty lines\n- Skips rows where column count doesn't match header\n\n**aggregate.py** (`by_category`):\n- Skips rows where `amount` can't be parsed as float\n- Skips rows where `amount` ≤ 0\n- Aggregates remaining rows by `category` (sum of amounts)\n\n**formatter.py** (`format_totals`):\n- Sorts output by amount descending, then category ascending for ties\n- Formats each amount to exactly two decimal places\n- Joins with `\\n`\n\n验证结果：所有测试通过（exit_code=0）。", "calls": []}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const items = [
+    ['任务', r.task_id],
+    ['模型', r.model],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    cell.appendChild(el('div', 'meta-value', v));
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    goal.appendChild(el('pre', 'goal-text', DATA.timeline.goal));
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>

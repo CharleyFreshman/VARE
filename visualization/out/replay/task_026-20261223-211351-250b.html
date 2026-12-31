@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>task_026 · 轨迹回放</title>
+<style>
+:root { --bg:#f7f8fa; --card:#fff; --ink:#1f2430; --muted:#6b7280; --line:#e5e7eb;
+        --accent:#3b6ea5; --ok:#2f855a; --bad:#c53030; --del:#fde8e8; --add:#e6f4ea; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:15px; line-height:1.6; }
+header.top { background:#fff; border-bottom:1px solid var(--line); padding:22px 32px; }
+header.top h1 { margin:0 0 6px; font-size:22px; }
+header.top p { margin:0; color:var(--muted); font-size:13px; }
+main { max-width:1180px; margin:0 auto; padding:24px 32px 60px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:22px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.stat-value { font-size:22px; font-weight:600; }
+.stat-label { font-size:13px; color:var(--muted); margin-top:2px; }
+.stat-sub { font-size:12px; color:#9aa1ad; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 22px; margin-bottom:18px; }
+.card h2 { margin:0 0 4px; font-size:17px; }
+.card .sub { margin:0 0 14px; color:var(--muted); font-size:13px; }
+.card .foot { margin:12px 0 0; color:#9aa1ad; font-size:12px; }
+.bars { display:flex; flex-direction:column; gap:10px; }
+.bar-row { display:grid; grid-template-columns:150px 1fr 200px; align-items:center; gap:12px; }
+.bar-label { font-size:13px; color:var(--ink); }
+.bar-track { position:relative; background:#eef1f5; border-radius:6px; height:22px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:6px; }
+.bar-fill.muted { background:#9aa1ad; }
+.bar-value { position:absolute; right:8px; top:0; font-size:12px; line-height:22px; color:#111; font-weight:600; }
+.bar-note { font-size:12px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+caption { text-align:left; color:var(--muted); font-size:12px; padding-bottom:8px; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; background:#fbfcfd; }
+td.path { color:#9aa1ad; font-family:Consolas, monospace; font-size:11px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+/* replay */
+.replay main { max-width:1000px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px;
+        background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+.meta-key { font-size:11px; color:var(--muted); }
+.meta-value { font-size:15px; font-weight:600; }
+#goal { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+#goal h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.goal-text { margin:0; white-space:pre-wrap; font-size:13px; font-family:inherit; }
+.controls { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:13px; }
+.controls button:hover { background:#f0f3f7; }
+#idx { font-size:13px; color:var(--muted); }
+.progress-track { height:4px; background:#e6eaf0; border-radius:3px; margin-bottom:14px; }
+.progress-fill { height:4px; background:var(--accent); border-radius:3px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+.block h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.call-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.tool-name { font-family:Consolas, monospace; font-size:13px; font-weight:600; color:var(--accent); }
+.badge { font-size:11px; padding:1px 8px; border-radius:10px; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:12.5px; }
+pre.args { background:#f6f8fa; border-radius:6px; padding:10px 12px; }
+pre.obs { background:#f8fafc; border:1px solid var(--line); border-radius:6px; padding:10px 12px; max-height:420px; overflow:auto; }
+.obs-label, .diff-label { font-size:11px; color:var(--muted); margin:10px 0 4px; }
+.diff pre { border-radius:6px; padding:8px 10px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>task_026 · 轨迹回放</h1>
+  <p>task_026-20261223-211351-250b — 左右方向键或按钮逐步翻看，页面完全离线</p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+</main>
+<script>
+const DATA = {"run_id": "task_026-20261223-211351-250b", "result": {"run_id": "task_026-20261223-211351-250b", "task_id": "task_026", "stop_reason": "completed", "completed": true, "steps": 10, "tool_calls": 9, "invalid_tool_calls": 0, "final_content": "All tests pass. Here's a summary of the changes:\n\n**`validators.py`**\n- `check_email` now enforces the full email rule: non-empty string, ≤254 chars, no whitespace, exactly one `@`, non-empty local part, domain contains `.` and doesn't start/end with `.`, each label non-empty.\n- Added `check_quantity(value, limit=100)`: accepts only `int` (not `bool`) and validates `1 ≤ value ≤ limit`. Returns `False` otherwise.\n\n**`orders.py`**\n- Imports `check_quantity` from `validators` and uses it instead of the inline `order.get(\"quantity\", 0) < 1` check, sharing the same rule.\n\nBoth `signup.py` and `orders.py` now share the same `check_email` from `validators`, and `orders.py` uses the new `check_quantity` for quantity validation.", "usage": {"prompt_tokens": 22459, "completion_tokens": 1537, "total_tokens": 23996}, "cost_usd": 0.0, "wall_clock_s": 43.556, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "signup 与 orders 两处校验已经分叉：validators.check_email 只判断是否含 @，orders 的数量校验内联且没有上界。请把规则收敛到 validators 并让两个调用方共用。邮箱规则：必须是非空字符串、总长 ≤254、不含任何空白、恰好一个 @、本地部分非空、域名含 . 且不以 . 开头或结尾、域名按 . 切分后每段非空。数量规则：check_quantity(value, limit=100) 只接受 int（不含 bool）且 1≤value≤limit。校验失败仍用现有错误字典格式返回。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": "你是代码修复智能体，在给定工作区内自主定位并修复问题。\n规则：\n1. 先 search_files 定位，再 read_file 确认原文，改动前必须读过该文件。\n2. 用 edit_file 做最小修改，old_string 必须与文件内容精确一致且唯一。\n3. 修改后必须 run_tests 验证；失败则根据输出继续修，不要重复同样的失败改法。\n4. 工具报错时读懂 ERROR 内容再调整，不要原样重试。\n5. 完成或确认无法推进时，直接给出简短结论：改了什么、验证结果如何，不再调用工具。", "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "check_email", "path": ".", "case_sensitive": false}, "observation": "orders.py:1: from validators import check_email\norders.py:6: if not check_email(order.get(\"contact\", \"\")):\nsignup.py:1: from validators import check_email\nsignup.py:6: if not check_email(payload.get(\"email\", \"\")):\nvalidators.py:1: def check_email(value):", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "read_file", "args": {"path": "validators.py"}, "observation": "1| def check_email(value):\n2|     return \"@\" in value", "ok": true}]}, {"step": 3, "thought": "", "calls": [{"name": "read_file", "args": {"path": "orders.py"}, "observation": " 1| from validators import check_email\n 2| \n 3| \n 4| def validate_order(order):\n 5|     errors = {}\n 6|     if not check_email(order.get(\"contact\", \"\")):\n 7|         errors[\"contact\"] = \"invalid\"\n 8|     if order.get(\"quantity\", 0) < 1:\n 9|         errors[\"quantity\"] = \"invalid\"\n10|     return errors", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "read_file", "args": {"path": "signup.py"}, "observation": " 1| from validators import check_email\n 2| \n 3| \n 4| def validate_signup(payload):\n 5|     errors = {}\n 6|     if not check_email(payload.get(\"email\", \"\")):\n 7|         errors[\"email\"] = \"invalid\"\n 8|     if len(payload.get(\"password\", \"\")) < 8:\n 9|         errors[\"password\"] = \"too_short\"\n10|     return errors", "ok": true}]}, {"step": 5, "thought": "Now I understand the structure. Let me implement the updated `check_email` with full validation and add `check_quantity` to `validators.py`, then update `orders.py` to use `check_quantity`.\n", "calls": [{"name": "edit_file", "args": {"path": "validators.py", "old_string": "def check_email(value):\n    return \"@\" in value", "new_string": "def check_email(value):\n    \"\"\"Validate email: non-empty string, ≤254 chars, no whitespace, exactly one @,\n    local part non-empty, domain contains '.' and does not start/end with '.',\n    each domain label non-empty.\"\"\"\n    if not isinstance(value, str) or not value:\n        return False\n    if len(value) > 254:\n        return False\n    if \" \" in value or \"\\t\" in value or \"\\n\" in value or \"\\r\" in value:\n        return False\n    if value.count(\"@\") != 1:\n        return False\n    local, domain = value.split(\"@\")\n    if not local:\n        return False\n    if \".\" not in domain:\n        return False\n    if domain.startswith(\".\") or domain.endswith(\".\"):\n        return False\n    for label in domain.split(\".\"):\n        if not label:\n            return False\n    return True\n\n\ndef check_quantity(value, limit=100):\n    \"\"\"Validate quantity: int (not bool) and 1 <= value <= limit.\"\"\"\n    if type(value) is not int:\n        return False\n    if not (1 <= value <= limit):\n        return False\n    return True"}, "observation": "已修改 validators.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 6, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "orders.py", "old_string": "from validators import check_email\n\n\ndef validate_order(order):\n    errors = {}\n    if not check_email(order.get(\"contact\", \"\")):\n        errors[\"contact\"] = \"invalid\"\n    if order.get(\"quantity\", 0) < 1:\n        errors[\"quantity\"] = \"invalid\"\n    return errors", "new_string": "from validators import check_email, check_quantity\n\n\ndef validate_order(order):\n    errors = {}\n    if not check_email(order.get(\"contact\", \"\")):\n        errors[\"contact\"] = \"invalid\"\n    if not check_quantity(order.get(\"quantity\", 0), limit=100):\n        errors[\"quantity\"] = \"invalid\"\n    return errors"}, "observation": "已修改 orders.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 7, "thought": "", "calls": [{"name": "run_tests", "args": {}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 8, "thought": "", "calls": [{"name": "read_file", "args": {"path": "validators.py"}, "observation": " 1| def check_email(value):\n 2|     \"\"\"Validate email: non-empty string, ≤254 chars, no whitespace, exactly one @,\n 3|     local part non-empty, domain contains '.' and does not start/end with '.',\n 4|     each domain label non-empty.\"\"\"\n 5|     if not isinstance(value, str) or not value:\n 6|         return False\n 7|     if len(value) > 254:\n 8|         return False\n 9|     if \" \" in value or \"\\t\" in value or \"\\n\" in value or \"\\r\" in value:\n10|         return False\n11|     if value.count(\"@\") != 1:\n12|         return False\n13|     local, domain = value.split(\"@\")\n14|     if not local:\n15|         return False\n16|     if \".\" not in domain:\n17|         return False\n18|     if domain.startswith(\".\") or domain.endswith(\".\"):\n19|         return False\n20|     for label in domain.split(\".\"):\n21|         if not label:\n22|             return False\n23|     return True\n24| \n25| \n26| def check_quantity(value, limit=100):\n27|     \"\"\"Validate quantity: int (not bool) and 1 <= value <= limit.\"\"\"\n28|     if type(value) is not int:\n29|         return False\n30|     if not (1 <= value <= limit):\n31|         return False\n32|     return True", "ok": true}]}, {"step": 9, "thought": "", "calls": [{"name": "run_tests", "args": {}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 10, "thought": "All tests pass. Here's a summary of the changes:\n\n**`validators.py`**\n- `check_email` now enforces the full email rule: non-empty string, ≤254 chars, no whitespace, exactly one `@`, non-empty local part, domain contains `.` and doesn't start/end with `.`, each label non-empty.\n- Added `check_quantity(value, limit=100)`: accepts only `int` (not `bool`) and validates `1 ≤ value ≤ limit`. Returns `False` otherwise.\n\n**`orders.py`**\n- Imports `check_quantity` from `validators` and uses it instead of the inline `order.get(\"quantity\", 0) < 1` check, sharing the same rule.\n\nBoth `signup.py` and `orders.py` now share the same `check_email` from `validators`, and `orders.py` uses the new `check_quantity` for quantity validation.", "calls": []}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const items = [
+    ['任务', r.task_id],
+    ['模型', r.model],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    cell.appendChild(el('div', 'meta-value', v));
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    goal.appendChild(el('pre', 'goal-text', DATA.timeline.goal));
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>

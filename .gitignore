@@ -4,7 +4,8 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
-*.txt
+PLAN.txt
+deep-research-report.md
 
 # runtime artifacts
 .vare_workspaces/

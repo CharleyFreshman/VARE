@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>task_024 · 轨迹回放</title>
+<style>
+:root { --bg:#f7f8fa; --card:#fff; --ink:#1f2430; --muted:#6b7280; --line:#e5e7eb;
+        --accent:#3b6ea5; --ok:#2f855a; --bad:#c53030; --del:#fde8e8; --add:#e6f4ea; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:15px; line-height:1.6; }
+header.top { background:#fff; border-bottom:1px solid var(--line); padding:22px 32px; }
+header.top h1 { margin:0 0 6px; font-size:22px; }
+header.top p { margin:0; color:var(--muted); font-size:13px; }
+main { max-width:1180px; margin:0 auto; padding:24px 32px 60px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:22px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.stat-value { font-size:22px; font-weight:600; }
+.stat-label { font-size:13px; color:var(--muted); margin-top:2px; }
+.stat-sub { font-size:12px; color:#9aa1ad; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 22px; margin-bottom:18px; }
+.card h2 { margin:0 0 4px; font-size:17px; }
+.card .sub { margin:0 0 14px; color:var(--muted); font-size:13px; }
+.card .foot { margin:12px 0 0; color:#9aa1ad; font-size:12px; }
+.bars { display:flex; flex-direction:column; gap:10px; }
+.bar-row { display:grid; grid-template-columns:150px 1fr 200px; align-items:center; gap:12px; }
+.bar-label { font-size:13px; color:var(--ink); }
+.bar-track { position:relative; background:#eef1f5; border-radius:6px; height:22px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:6px; }
+.bar-fill.muted { background:#9aa1ad; }
+.bar-value { position:absolute; right:8px; top:0; font-size:12px; line-height:22px; color:#111; font-weight:600; }
+.bar-note { font-size:12px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+caption { text-align:left; color:var(--muted); font-size:12px; padding-bottom:8px; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; background:#fbfcfd; }
+td.path { color:#9aa1ad; font-family:Consolas, monospace; font-size:11px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+/* replay */
+.replay main { max-width:1000px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px;
+        background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+.meta-key { font-size:11px; color:var(--muted); }
+.meta-value { font-size:15px; font-weight:600; }
+#goal { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+#goal h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.goal-text { margin:0; white-space:pre-wrap; font-size:13px; font-family:inherit; }
+.controls { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:13px; }
+.controls button:hover { background:#f0f3f7; }
+#idx { font-size:13px; color:var(--muted); }
+.progress-track { height:4px; background:#e6eaf0; border-radius:3px; margin-bottom:14px; }
+.progress-fill { height:4px; background:var(--accent); border-radius:3px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+.block h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+.call-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.tool-name { font-family:Consolas, monospace; font-size:13px; font-weight:600; color:var(--accent); }
+.badge { font-size:11px; padding:1px 8px; border-radius:10px; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:12.5px; }
+pre.args { background:#f6f8fa; border-radius:6px; padding:10px 12px; }
+pre.obs { background:#f8fafc; border:1px solid var(--line); border-radius:6px; padding:10px 12px; max-height:420px; overflow:auto; }
+.obs-label, .diff-label { font-size:11px; color:var(--muted); margin:10px 0 4px; }
+.diff pre { border-radius:6px; padding:8px 10px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>task_024 · 轨迹回放</h1>
+  <p>task_024-20261223-211244-0a72 — 左右方向键或按钮逐步翻看，页面完全离线</p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+</main>
+<script>
+const DATA = {"run_id": "task_024-20261223-211244-0a72", "result": {"run_id": "task_024-20261223-211244-0a72", "task_id": "task_024", "stop_reason": "completed", "completed": true, "steps": 11, "tool_calls": 9, "invalid_tool_calls": 1, "final_content": "修复完成。`loader.py` 现实现了 `defaults < overrides < environ` 的优先级：\n\n- **defaults**：`settings.DEFAULTS` 中的基准值\n- **overrides**：显式传入的 `overrides` 参数（键会覆盖 defaults）\n- **environ**：`APP_` 前缀 + 大写键名的环境变量（如 `APP_RETRIES`），仅对 `DEFAULTS` 已有的键生效\n\n转换规则：\n- `bool`：接受 `true/false/1/0/yes`（不区分大小写）\n- `int`：直接 `int()` 解析\n- `float`：直接 `float()` 解析\n- `str`：原样返回\n\n环境变量参数 `environ` 可注入，默认读 `os.environ`。所有测试通过。", "usage": {"prompt_tokens": 22525, "completion_tokens": 3320, "total_tokens": 25845}, "cost_usd": 0.0, "wall_clock_s": 60.215, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "loader.load 只做了默认值与文件覆盖，完全忽略环境变量。请实现优先级 defaults < overrides < environ：环境变量名是 APP_ 加键名大写（如 APP_RETRIES）；只处理 settings.DEFAULTS 中已有的键，未知的 APP_* 忽略；值类型按默认值的类型转换（bool 接受 true/false/1/0/yes/no，int、float 直接解析，字符串原样）；environ 参数可注入，默认读 os.environ。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": "你是代码修复智能体，在给定工作区内自主定位并修复问题。\n规则：\n1. 先 search_files 定位，再 read_file 确认原文，改动前必须读过该文件。\n2. 用 edit_file 做最小修改，old_string 必须与文件内容精确一致且唯一。\n3. 修改后必须 run_tests 验证；失败则根据输出继续修，不要重复同样的失败改法。\n4. 工具报错时读懂 ERROR 内容再调整，不要原样重试。\n5. 完成或确认无法推进时，直接给出简短结论：改了什么、验证结果如何，不再调用工具。", "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "loader\\.load", "path": ".", "case_sensitive": false}, "observation": "未找到匹配 /loader\\.load/ 于 .", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "def load", "path": ".", "case_sensitive": false}, "observation": "loader.py:4: def load(overrides=None, environ=None):", "ok": true}]}, {"step": 3, "thought": "", "calls": [{"name": "read_file", "args": {"path": "loader.py"}, "observation": "1| from settings import DEFAULTS\n2| \n3| \n4| def load(overrides=None, environ=None):\n5|     config = dict(DEFAULTS)\n6|     if overrides:\n7|         config.update(overrides)\n8|     return config", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "DEFAULTS", "path": ".", "case_sensitive": false}, "observation": "loader.py:1: from settings import DEFAULTS\nloader.py:5: config = dict(DEFAULTS)\nsettings.py:1: DEFAULTS = {\"debug\": False, \"retries\": 3, \"name\": \"app\", \"timeout\": 1.0}\ntest_loader.py:4: def test_defaults():\ntest_loader.py:8: def test_env_overrides_defaults():\ntest_loader.py:12: def test_overrides_beat_defaults():", "ok": true}]}, {"step": 5, "thought": "", "calls": [{"name": "read_file", "args": {"path": "settings.py"}, "observation": "1| DEFAULTS = {\"debug\": False, \"retries\": 3, \"name\": \"app\", \"timeout\": 1.0}", "ok": true}]}, {"step": 6, "thought": "", "calls": [{"name": "read_file", "args": {"path": "test_loader.py"}, "observation": " 1| from loader import load\n 2| \n 3| \n 4| def test_defaults():\n 5|     assert load()[\"retries\"] == 3\n 6| \n 7| \n 8| def test_env_overrides_defaults():\n 9|     assert load(environ={\"APP_RETRIES\": \"7\"})[\"retries\"] == 7\n10| \n11| \n12| def test_overrides_beat_defaults():\n13|     assert load({\"retries\": 5})[\"retries\"] == 5", "ok": true}]}, {"step": 7, "thought": "", "calls": []}, {"step": 8, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "from settings import DEFAULTS\n\n\ndef load(overrides=None, environ=None):\n    config = dict(DEFAULTS)\n    if overrides:\n        config.update(overrides)\n    return config"}, "observation": "ERROR: 参数非法: [{'type': 'missing', 'loc': ('new_string',), 'msg': 'Field required', 'input': {'path': 'loader.py', 'old_string': 'from settings import DEFAULTS\\n\\n\\ndef load(overrides=None, environ=None):\\n    config = dict(DEFAULTS)\\n    if overrides:\\n        config.update(overrides)\\n    return config'}}]", "ok": false}]}, {"step": 9, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "from settings import DEFAULTS\n\n\ndef load(overrides=None, environ=None):\n    config = dict(DEFAULTS)\n    if overrides:\n        config.update(overrides)\n    return config", "new_string": "import os\n\nfrom settings import DEFAULTS\n\n\ndef _convert(value, expected_type):\n    if expected_type is bool:\n        return value.lower() in (\"true\", \"1\", \"yes\")\n    if expected_type is int:\n        return int(value)\n    if expected_type is float:\n        return float(value)\n    return str(value)\n\n\ndef load(overrides=None, environ=None):\n    config = dict(DEFAULTS)\n    if environ is None:\n        environ = os.environ\n    # Apply defaults first, then overrides, then environment variables\n    if overrides:\n        config.update(overrides)\n    for key, default_value in DEFAULTS.items():\n        env_key = f\"APP_{key.upper()}\"\n        env_val = environ.get(env_key)\n        if env_val is not None:\n            converted = _convert(env_val, type(default_value))\n            config[key] = converted\n    return config"}, "observation": "已修改 loader.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 10, "thought": "", "calls": [{"name": "run_tests", "args": {}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 11, "thought": "修复完成。`loader.py` 现实现了 `defaults < overrides < environ` 的优先级：\n\n- **defaults**：`settings.DEFAULTS` 中的基准值\n- **overrides**：显式传入的 `overrides` 参数（键会覆盖 defaults）\n- **environ**：`APP_` 前缀 + 大写键名的环境变量（如 `APP_RETRIES`），仅对 `DEFAULTS` 已有的键生效\n\n转换规则：\n- `bool`：接受 `true/false/1/0/yes`（不区分大小写）\n- `int`：直接 `int()` 解析\n- `float`：直接 `float()` 解析\n- `str`：原样返回\n\n环境变量参数 `environ` 可注入，默认读 `os.environ`。所有测试通过。", "calls": []}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const items = [
+    ['任务', r.task_id],
+    ['模型', r.model],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    cell.appendChild(el('div', 'meta-value', v));
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    goal.appendChild(el('pre', 'goal-text', DATA.timeline.goal));
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>
