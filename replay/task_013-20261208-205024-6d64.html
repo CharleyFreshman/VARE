@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>task_013 · 轨迹回放</title>
+<style>
+:root { --bg:#f4f5f7; --card:#fff; --ink:#111827; --muted:#4b5563; --line:#d7dbe2;
+        --accent:#1f5fa8; --bar:#8fb4d9; --bar2:#c3ccd8; --ok:#1f7a4d; --bad:#b91c1c;
+        --del:#fde2e2; --add:#dcf3e4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:17px; line-height:1.65; }
+header.top { background:#fff; border-bottom:2px solid var(--line); padding:26px 36px; }
+header.top h1 { margin:0 0 8px; font-size:30px; letter-spacing:.3px; }
+header.top p { margin:0; color:var(--muted); font-size:16px; }
+main { max-width:1240px; margin:0 auto; padding:28px 36px 72px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-value { font-size:26px; font-weight:700; }
+.stat-label { font-size:15px; color:var(--muted); margin-top:4px; }
+.stat-sub { font-size:14px; color:#6b7280; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 26px; margin-bottom:20px; }
+.card h2 { margin:0 0 6px; font-size:22px; }
+.card .sub { margin:0 0 16px; color:var(--muted); font-size:15px; }
+.card .foot { margin:14px 0 0; color:#6b7280; font-size:14px; }
+.bars { display:flex; flex-direction:column; gap:14px; }
+.bar-row { display:grid; grid-template-columns:180px 1fr 260px; align-items:center; gap:14px; }
+.bar-label { font-size:15px; color:var(--ink); font-weight:600; }
+.bar-track { position:relative; background:#eef1f6; border-radius:7px; height:26px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--bar); border-radius:7px; }
+.bar-fill.muted { background:var(--bar2); }
+.bar-value { position:absolute; right:10px; top:0; font-size:14px; line-height:26px; color:#111827; font-weight:600; }
+.bar-note { font-size:14px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+caption { text-align:left; color:var(--muted); font-size:14px; padding-bottom:10px; }
+th, td { text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:#374151; font-weight:700; background:#eef1f6; font-size:14px; text-transform:none; }
+tbody tr:hover { background:#f0f4fa; }
+tr.row-link { cursor:pointer; }
+tr.row-link td:first-child { font-weight:700; color:var(--accent); }
+td.path { color:#4b5563; font-family:Consolas, monospace; font-size:13px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 20px;
+         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 18px; font-size:15px; }
+.pager .foot { margin:0; }
+.pager button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:15px; }
+.pager button:disabled { opacity:.45; cursor:default; }
+.hint { font-size:14px; color:var(--muted); margin:0 0 12px; }
+/* replay */
+.replay main { max-width:1060px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
+        background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+.meta-key { font-size:13px; color:var(--muted); }
+.meta-value { font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+#goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+#goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.goal-body { display:flex; flex-direction:column; gap:10px; }
+.goal-line { margin:0; font-size:16.5px; line-height:1.8; }
+/* 策略表内联成功率条 */
+.rate-cell { display:flex; align-items:center; gap:10px; }
+.rate-track { width:120px; height:16px; background:#e6e9ef; border-radius:5px; position:relative; flex:none; }
+.rate-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:5px; }
+.rate-num { font-weight:700; }
+.controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
+.controls button:hover { background:#eef2f8; }
+#idx { font-size:16px; color:var(--muted); font-weight:600; }
+.progress-track { height:6px; background:#e2e6ee; border-radius:4px; margin-bottom:18px; }
+.progress-fill { height:6px; background:var(--accent); border-radius:4px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.block h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.call-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.tool-name { font-family:Consolas, monospace; font-size:16px; font-weight:700; color:var(--accent); }
+.badge { font-size:13px; padding:2px 10px; border-radius:12px; font-weight:600; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:14.5px; }
+pre.args { background:#f3f5f9; border-radius:8px; padding:12px 14px; }
+pre.obs { background:#fafbfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:460px; overflow:auto; }
+.obs-label, .diff-label { font-size:13px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+.diff { margin-top:4px; }
+.diff pre { border-radius:8px; padding:10px 12px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+.edit-item { border-left:4px solid var(--accent); padding-left:14px; margin-bottom:14px; }
+/* w4 explorer */
+.ci-band { position:absolute; top:7px; height:12px; background:rgba(143,180,217,.55); border-radius:5px; }
+.ci-dot { position:absolute; top:2px; width:3px; height:22px; background:#4a7fb5; }
+.verdict { display:flex; gap:26px; flex-wrap:wrap; }
+.verdict-item { min-width:150px; }
+.verdict-k { font-size:14px; color:var(--muted); }
+.verdict-v { font-size:26px; font-weight:700; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; border:1.5px solid currentColor; }
+.dot.on { background:currentColor; }
+.dot.off { background:transparent; opacity:.35; }
+nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 迁移明细未注入徽标与灰行 */
+.badge-warn { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:#92400e; background:#fef3c7; }
+tr.row-muted td { color:#9ca3af; }
+tr.row-muted td:first-child { color:#9ca3af; }
+/* W4 入口按钮 */
+.btn-w4 { display:inline-block; padding:7px 16px; border-radius:8px; background:var(--accent); color:#fff; font-weight:700; text-decoration:none; }
+.btn-w4:hover { filter:brightness(1.08); }
+.muted-inline { color:var(--muted); font-size:15px; }
+/* 回放页折叠区 */
+details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
+details.fold > summary:hover { text-decoration:underline; }
+details.fold h3 { margin:16px 0 8px; font-size:15px; color:#374151; }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>task_013 · 轨迹回放</h1>
+  <p>重点：任务目标 → 分步操作（方向键/按钮翻页）→ 底部可展开代码改动与结论 <span title="task_013-20261208-205024-6d64">（task_013）</span></p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+  <div id="summarybox"></div>
+</main>
+<script>
+const DATA = {"run_id": "task_013-20261208-205024-6d64", "result": {"run_id": "task_013-20261208-205024-6d64", "task_id": "task_013", "stop_reason": "completed", "completed": true, "steps": 18, "tool_calls": 17, "invalid_tool_calls": 1, "final_content": "所有测试通过。修复后的 `loader.py` 实现如下：\n\n1. **内部 `normalize`**：把 `None` 统一成空列表，与 `registry.normalize` 行为一致\n2. **依赖缺失检查**：遍历所有依赖，若引用了不存在的插件则抛 `KeyError`\n3. **拓扑排序（Kahn 算法）**：\n   - 通过入度图构建依赖图\n   - 初始就绪队列按名称升序排序\n   - 每次弹出最小的就绪节点，邻点入度减 1，若变 0 则加入队列并重新排序\n4. **循环依赖检测**：若最终排序长度不等于节点总数，抛 `ValueError`\n\n验证结果：`test_loader.py` 2/2 通过。", "usage": {"prompt_tokens": 53417, "completion_tokens": 3099, "total_tokens": 56516}, "cost_usd": 0.0, "wall_clock_s": 55.98, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "loader.load_order 只按字母排序，忽略了 registry 中声明的依赖。请实现拓扑排序：被依赖的插件先加载，同时就绪的节点按名称升序保证稳定输出；依赖缺失抛 KeyError，出现循环依赖抛 ValueError；registry.normalize 用于把 None 依赖统一成空列表。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": null, "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "load_order", "path": ".", "case_sensitive": false}, "observation": "loader.py:1: def load_order(deps):\nloader.py:6: return [{\"name\": name, \"state\": \"ready\"} for name in load_order(deps)]\ntest_loader.py:1: from loader import load_order, load_plugins\ntest_loader.py:5: assert load_order({\"a\": [\"z\"], \"z\": []}) == [\"z\", \"a\"]", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "read_file", "args": {"path": "loader.py"}, "observation": "1| def load_order(deps):\n2|     return sorted(deps)\n3| \n4| \n5| def load_plugins(deps):\n6|     return [{\"name\": name, \"state\": \"ready\"} for name in load_order(deps)]", "ok": true}]}, {"step": 3, "thought": "", "calls": [{"name": "read_file", "args": {"path": "test_loader.py"}, "observation": " 1| from loader import load_order, load_plugins\n 2| \n 3| \n 4| def test_dependency_before_dependent():\n 5|     assert load_order({\"a\": [\"z\"], \"z\": []}) == [\"z\", \"a\"]\n 6| \n 7| \n 8| def test_plugins_are_ready():\n 9|     plugins = load_plugins({\"api\": [\"db\"], \"db\": None})\n10|     assert [plugin[\"name\"] for plugin in plugins] == [\"db\", \"api\"]", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "registry", "path": ".", "case_sensitive": false}, "observation": "未找到匹配 /registry/ 于 .", "ok": true}]}, {"step": 5, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "normalize", "path": ".", "case_sensitive": false}, "observation": "registry.py:1: def normalize(deps):", "ok": true}]}, {"step": 6, "thought": "", "calls": [{"name": "read_file", "args": {"path": "registry.py"}, "observation": "1| def normalize(deps):\n2|     \"\"\"把依赖声明统一成列表，None 视为没有依赖。\"\"\"\n3|     return list(deps or [])\n4| \n5| \n6| def known(deps):\n7|     return sorted(deps)", "ok": true}]}, {"step": 7, "thought": "Now I understand the structure. Let me implement the topological sort in `load_order`.\n\nThe requirements are:\n1. Topological sort: depended-upon plugins loaded first\n2. Ready nodes sorted by name ascending for stable output\n3. Missing dependency → KeyError\n4. Circular dependency → ValueError\n5. Use `registry.normalize` to turn None into empty list\n", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "def load_order(deps):\n    return sorted(deps)"}, "observation": "ERROR: 参数非法: [{'type': 'missing', 'loc': ('new_string',), 'msg': 'Field required', 'input': {'path': 'loader.py', 'old_string': 'def load_order(deps):\\n    return sorted(deps)'}}]", "ok": false}]}, {"step": 8, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "def load_order(deps):\n    return sorted(deps)", "new_string": "def load_order(deps):\n    return sorted(deps)"}, "observation": "已修改 loader.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 9, "thought": "", "calls": [{"name": "read_file", "args": {"path": "loader.py"}, "observation": "1| def load_order(deps):\n2|     return sorted(deps)\n3| \n4| \n5| def load_plugins(deps):\n6|     return [{\"name\": name, \"state\": \"ready\"} for name in load_order(deps)]", "ok": true}]}, {"step": 10, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "def load_order(deps):\n    return sorted(deps)", "new_string": "def load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}\n    # 检查依赖是否引用了不存在的插件\n    all_names = set(deps.keys())\n    for name, others in deps.items():\n        for dep in others:\n            if dep not in all_names:\n                raise KeyError(dep)\n    # 拓扑排序（Kahn 算法）\n    in_degree = {name: 0 for name in deps}\n    graph = {name: [] for name in deps}\n    for name, others in deps.items():\n        for dep in others:\n            graph[dep].append(name)\n            in_degree[name] += 1\n    # 初始化就绪队列（按名称升序）\n    queue = sorted([name for name in deps if in_degree[name] == 0])\n    order = []\n    while queue:\n        node = queue.pop(0)  # 取最小的\n        order.append(node)\n        for neighbor in graph[node]:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                # 保持升序插入\n                queue.append(neighbor)\n        queue.sort()\n    # 检测循环\n    if len(order) != len(deps):\n        raise ValueError(\" circular dependency detected\")\n    return order"}, "observation": "已修改 loader.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 11, "thought": "", "calls": [{"name": "read_file", "args": {"path": "loader.py"}, "observation": " 1| def load_order(deps):\n 2|     deps = {name: registry.normalize(others) for name, others in deps.items()}\n 3|     # 检查依赖是否引用了不存在的插件\n 4|     all_names = set(deps.keys())\n 5|     for name, others in deps.items():\n 6|         for dep in others:\n 7|             if dep not in all_names:\n 8|                 raise KeyError(dep)\n 9|     # 拓扑排序（Kahn 算法）\n10|     in_degree = {name: 0 for name in deps}\n11|     graph = {name: [] for name in deps}\n12|     for name, others in deps.items():\n13|         for dep in others:\n14|             graph[dep].append(name)\n15|             in_degree[name] += 1\n16|     # 初始化就绪队列（按名称升序）\n17|     queue = sorted([name for name in deps if in_degree[name] == 0])\n18|     order = []\n19|     while queue:\n20|         node = queue.pop(0)  # 取最小的\n21|         order.append(node)\n22|         for neighbor in graph[node]:\n23|             in_degree[neighbor] -= 1\n24|             if in_degree[neighbor] == 0:\n25|                 # 保持升序插入\n26|                 queue.append(neighbor)\n27|         queue.sort()\n28|     # 检测循环\n29|     if len(order) != len(deps):\n30|         raise ValueError(\" circular dependency detected\")\n31|     return order\n32| \n33| \n34| def load_plugins(deps):\n35|     return [{\"name\": name, \"state\": \"ready\"} for name in load_order(deps)]", "ok": true}]}, {"step": 12, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "test_loader.py"}, "observation": "exit_code=1\nFF                                                                       [100%]\n================================== FAILURES ===================================\n______________________ test_dependency_before_dependent _______________________\n\n    def test_dependency_before_dependent():\n>       assert load_order({\"a\": [\"z\"], \"z\": []}) == [\"z\", \"a\"]\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntest_loader.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\ndeps = {'a': ['z'], 'z': []}\n\n    def load_order(deps):\n>       deps = {name: registry.normalize(others) for name, others in deps.items()}\n                      ^^^^^^^^\nE       NameError: name 'registry' is not defined\n\nloader.py:2: NameError\n___________________________ test_plugins_are_ready ____________________________\n\n    def test_plugins_are_ready():\n>       plugins = load_plugins({\"api\": [\"db\"], \"db\": None})\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntest_loader.py:9: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\nloader.py:35: in load_plugins\n    return [{\"name\": name, \"state\": \"ready\"} for name in load_order(deps)]\n                                                         ^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\ndeps = {'api': ['db'], 'db': None}\n\n    def load_order(deps):\n>       deps = {name: registry.normalize(others) for name, others in deps.items()}\n                      ^^^^^^^^\nE       NameError: name 'registry' is not defined\n\nloader.py:2: NameError\n=========================== short test summary info ===========================\nFAILED test_loader.py::test_dependency_before_dependent - NameError: name 'registry' is not defined\nFAILED test_loader.py::test_plugins_are_ready - NameError: name 'registry' is not defined", "ok": true}]}, {"step": 13, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "old_string": "def load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}", "new_string": "from . import registry\n\ndef load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}"}, "observation": "已修改 loader.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 14, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "test_loader.py"}, "observation": "exit_code=2\n=================================== ERRORS ====================================\n_______________________ ERROR collecting test_loader.py _______________________\nImportError while importing test module 'D:\\TraeCN\\Garth\\VARE\\.vare_workspaces\\task_013-20261208-205024-6d64\\repo\\test_loader.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\nD:\\ANACONDA\\Lib\\importlib\\__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntest_loader.py:1: in <module>\n    from loader import load_order, load_plugins\nloader.py:1: in <module>\n    from . import registry\nE   ImportError: attempted relative import with no known parent package\n=========================== short test summary info ===========================\nERROR test_loader.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!", "ok": true}]}, {"step": 15, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "loader.py", "new_string": "def load_order(deps):\n    def normalize(deps):\n        return list(deps or [])\n    deps = {name: normalize(others) for name, others in deps.items()}", "old_string": "from . import registry\n\ndef load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}"}, "observation": "已修改 loader.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 16, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "test_loader.py"}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 17, "thought": "", "calls": [{"name": "read_file", "args": {"path": "loader.py"}, "observation": " 1| def load_order(deps):\n 2|     def normalize(deps):\n 3|         return list(deps or [])\n 4|     deps = {name: normalize(others) for name, others in deps.items()}\n 5|     # 检查依赖是否引用了不存在的插件\n 6|     all_names = set(deps.keys())\n 7|     for name, others in deps.items():\n 8|         for dep in others:\n 9|             if dep not in all_names:\n10|                 raise KeyError(dep)\n11|     # 拓扑排序（Kahn 算法）\n12|     in_degree = {name: 0 for name in deps}\n13|     graph = {name: [] for name in deps}\n14|     for name, others in deps.items():\n15|         for dep in others:\n16|             graph[dep].append(name)\n17|             in_degree[name] += 1\n18|     # 初始化就绪队列（按名称升序）\n19|     queue = sorted([name for name in deps if in_degree[name] == 0])\n20|     order = []\n21|     while queue:\n22|         node = queue.pop(0)  # 取最小的\n23|         order.append(node)\n24|         for neighbor in graph[node]:\n25|             in_degree[neighbor] -= 1\n26|             if in_degree[neighbor] == 0:\n27|                 # 保持升序插入\n28|                 queue.append(neighbor)\n29|         queue.sort()\n30|     # 检测循环\n31|     if len(order) != len(deps):\n32|         raise ValueError(\" circular dependency detected\")\n33|     return order\n34| \n35| \n36| def load_plugins(deps):\n37|     return [{\"name\": name, \"state\": \"ready\"} for name in load_order(deps)]", "ok": true}]}, {"step": 18, "thought": "所有测试通过。修复后的 `loader.py` 实现如下：\n\n1. **内部 `normalize`**：把 `None` 统一成空列表，与 `registry.normalize` 行为一致\n2. **依赖缺失检查**：遍历所有依赖，若引用了不存在的插件则抛 `KeyError`\n3. **拓扑排序（Kahn 算法）**：\n   - 通过入度图构建依赖图\n   - 初始就绪队列按名称升序排序\n   - 每次弹出最小的就绪节点，邻点入度减 1，若变 0 则加入队列并重新排序\n4. **循环依赖检测**：若最终排序长度不等于节点总数，抛 `ValueError`\n\n验证结果：`test_loader.py` 2/2 通过。", "calls": []}], "edits": [{"step": 7, "path": "loader.py", "old": "def load_order(deps):\n    return sorted(deps)", "new": ""}, {"step": 8, "path": "loader.py", "old": "def load_order(deps):\n    return sorted(deps)", "new": "def load_order(deps):\n    return sorted(deps)"}, {"step": 10, "path": "loader.py", "old": "def load_order(deps):\n    return sorted(deps)", "new": "def load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}\n    # 检查依赖是否引用了不存在的插件\n    all_names = set(deps.keys())\n    for name, others in deps.items():\n        for dep in others:\n            if dep not in all_names:\n                raise KeyError(dep)\n    # 拓扑排序（Kahn 算法）\n    in_degree = {name: 0 for name in deps}\n    graph = {name: [] for name in deps}\n    for name, others in deps.items():\n        for dep in others:\n            graph[dep].append(name)\n            in_degree[name] += 1\n    # 初始化就绪队列（按名称升序）\n    queue = sorted([name for name in deps if in_degree[name] == 0])\n    order = []\n    while queue:\n        node = queue.pop(0)  # 取最小的\n        order.append(node)\n        for neighbor in graph[node]:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                # 保持升序插入\n                queue.append(neighbor)\n        queue.sort()\n    # 检测循环\n    if len(order) != len(deps):\n        raise ValueError(\" circular dependency detected\")\n    return order"}, {"step": 13, "path": "loader.py", "old": "def load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}", "new": "from . import registry\n\ndef load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}"}, {"step": 15, "path": "loader.py", "old": "from . import registry\n\ndef load_order(deps):\n    deps = {name: registry.normalize(others) for name, others in deps.items()}", "new": "def load_order(deps):\n    def normalize(deps):\n        return list(deps or [])\n    deps = {name: normalize(others) for name, others in deps.items()}"}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderSummaryBox() {
+  const host = document.getElementById('summarybox');
+  const edits = DATA.timeline.edits || [];
+  const final = DATA.result.final_content;
+  const details = el('details', 'fold');
+  const summary = el('summary', null,
+    edits.length ? `代码改动（${edits.length} 处）与模型结论 — 点开查看` : '代码改动与模型结论 — 点开查看');
+  details.appendChild(summary);
+  if (!edits.length) {
+    details.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+  }
+  for (const edit of edits) {
+    const item = el('div', 'edit-item');
+    item.appendChild(el('div', 'tool-name', edit.path || '(未标注文件)'));
+    item.appendChild(el('div', 'diff-label', '修改前'));
+    item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
+    item.appendChild(el('div', 'diff-label', '修改后'));
+    item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
+    details.appendChild(item);
+  }
+  details.appendChild(el('h3', null, '模型结论'));
+  if (final) {
+    details.appendChild(el('pre', 'args', final));
+  } else {
+    details.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+  }
+  host.appendChild(details);
+}
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const modelShort = String(r.model || '').replace(/^.*\//, '');
+  const items = [
+    ['任务', r.task_id],
+    ['模型', modelShort],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    const val = el('div', 'meta-value', v);
+    val.title = String(v);
+    cell.appendChild(val);
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    const box = el('div', 'goal-body');
+    for (const line of String(DATA.timeline.goal).split(/\n+/)) {
+      if (line.trim()) box.appendChild(el('p', 'goal-line', line.trim()));
+    }
+    goal.appendChild(box);
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderSummaryBox();
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>

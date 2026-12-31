@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mem_10_royalty_ledger · 轨迹回放</title>
+<style>
+:root { --bg:#f4f5f7; --card:#fff; --ink:#111827; --muted:#4b5563; --line:#d7dbe2;
+        --accent:#1f5fa8; --bar:#8fb4d9; --bar2:#c3ccd8; --ok:#1f7a4d; --bad:#b91c1c;
+        --del:#fde2e2; --add:#dcf3e4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:17px; line-height:1.65; }
+header.top { background:#fff; border-bottom:2px solid var(--line); padding:26px 36px; }
+header.top h1 { margin:0 0 8px; font-size:30px; letter-spacing:.3px; }
+header.top p { margin:0; color:var(--muted); font-size:16px; }
+main { max-width:1240px; margin:0 auto; padding:28px 36px 72px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-value { font-size:26px; font-weight:700; }
+.stat-label { font-size:15px; color:var(--muted); margin-top:4px; }
+.stat-sub { font-size:14px; color:#6b7280; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 26px; margin-bottom:20px; }
+.card h2 { margin:0 0 6px; font-size:22px; }
+.card .sub { margin:0 0 16px; color:var(--muted); font-size:15px; }
+.card .foot { margin:14px 0 0; color:#6b7280; font-size:14px; }
+.bars { display:flex; flex-direction:column; gap:14px; }
+.bar-row { display:grid; grid-template-columns:180px 1fr 260px; align-items:center; gap:14px; }
+.bar-label { font-size:15px; color:var(--ink); font-weight:600; }
+.bar-track { position:relative; background:#eef1f6; border-radius:7px; height:26px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--bar); border-radius:7px; }
+.bar-fill.muted { background:var(--bar2); }
+.bar-value { position:absolute; right:10px; top:0; font-size:14px; line-height:26px; color:#111827; font-weight:600; }
+.bar-note { font-size:14px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+caption { text-align:left; color:var(--muted); font-size:14px; padding-bottom:10px; }
+th, td { text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:#374151; font-weight:700; background:#eef1f6; font-size:14px; text-transform:none; }
+tbody tr:hover { background:#f0f4fa; }
+tr.row-link { cursor:pointer; }
+tr.row-link td:first-child { font-weight:700; color:var(--accent); }
+td.path { color:#4b5563; font-family:Consolas, monospace; font-size:13px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 20px;
+         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 18px; font-size:15px; }
+.pager .foot { margin:0; }
+.pager button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:15px; }
+.pager button:disabled { opacity:.45; cursor:default; }
+.hint { font-size:14px; color:var(--muted); margin:0 0 12px; }
+/* replay */
+.replay main { max-width:1060px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
+        background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+.meta-key { font-size:13px; color:var(--muted); }
+.meta-value { font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+#goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+#goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.goal-body { display:flex; flex-direction:column; gap:10px; }
+.goal-line { margin:0; font-size:16.5px; line-height:1.8; }
+/* 策略表内联成功率条 */
+.rate-cell { display:flex; align-items:center; gap:10px; }
+.rate-track { width:120px; height:16px; background:#e6e9ef; border-radius:5px; position:relative; flex:none; }
+.rate-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:5px; }
+.rate-num { font-weight:700; }
+.controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
+.controls button:hover { background:#eef2f8; }
+#idx { font-size:16px; color:var(--muted); font-weight:600; }
+.progress-track { height:6px; background:#e2e6ee; border-radius:4px; margin-bottom:18px; }
+.progress-fill { height:6px; background:var(--accent); border-radius:4px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.block h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.call-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.tool-name { font-family:Consolas, monospace; font-size:16px; font-weight:700; color:var(--accent); }
+.badge { font-size:13px; padding:2px 10px; border-radius:12px; font-weight:600; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:14.5px; }
+pre.args { background:#f3f5f9; border-radius:8px; padding:12px 14px; }
+pre.obs { background:#fafbfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:460px; overflow:auto; }
+.obs-label, .diff-label { font-size:13px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+.diff { margin-top:4px; }
+.diff pre { border-radius:8px; padding:10px 12px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+.edit-item { border-left:4px solid var(--accent); padding-left:14px; margin-bottom:14px; }
+/* w4 explorer */
+.ci-band { position:absolute; top:7px; height:12px; background:rgba(143,180,217,.55); border-radius:5px; }
+.ci-dot { position:absolute; top:2px; width:3px; height:22px; background:#4a7fb5; }
+.verdict { display:flex; gap:26px; flex-wrap:wrap; }
+.verdict-item { min-width:150px; }
+.verdict-k { font-size:14px; color:var(--muted); }
+.verdict-v { font-size:26px; font-weight:700; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; border:1.5px solid currentColor; }
+.dot.on { background:currentColor; }
+.dot.off { background:transparent; opacity:.35; }
+nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 迁移明细未注入徽标与灰行 */
+.badge-warn { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:#92400e; background:#fef3c7; }
+tr.row-muted td { color:#9ca3af; }
+tr.row-muted td:first-child { color:#9ca3af; }
+/* W4 入口按钮 */
+.btn-w4 { display:inline-block; padding:7px 16px; border-radius:8px; background:var(--accent); color:#fff; font-weight:700; text-decoration:none; }
+.btn-w4:hover { filter:brightness(1.08); }
+.muted-inline { color:var(--muted); font-size:15px; }
+/* 回放页折叠区 */
+details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
+details.fold > summary:hover { text-decoration:underline; }
+details.fold h3 { margin:16px 0 8px; font-size:15px; color:#374151; }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>mem_10_royalty_ledger · 轨迹回放</h1>
+  <p>重点：任务目标 → 分步操作（方向键/按钮翻页）→ 底部可展开代码改动与结论 <span title="mem_10_royalty_ledger-20261230-173328-088e">（mem_10_royalty_ledger）</span></p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+  <div id="summarybox"></div>
+</main>
+<script>
+const DATA = {"run_id": "mem_10_royalty_ledger-20261230-173328-088e", "result": {"run_id": "mem_10_royalty_ledger-20261230-173328-088e", "task_id": "mem_10_royalty_ledger", "stop_reason": "completed", "completed": true, "steps": 11, "tool_calls": 13, "invalid_tool_calls": 1, "final_content": "All tests pass. Here's a summary of the changes made:\n\n**`src/royalty_rows.py`:**\n- Added `_parse_region()`: strips whitespace from region, falls back to `\"GLOBAL\"` if empty/missing/None\n- Added `_parse_copies()`: handles None/blank→0, integer parsing, and thousand-separator commas (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`); raises `ValueError` if unparseable\n- Added `_parse_royalty_cents()`: missing/None→0, otherwise `int()` parse\n- Added `_format_price()`: formats cents as `$XX.XX` with exactly two decimal places, negative sign out front\n- Added `_format_annotation()`: None→empty string; escapes CSV special chars (comma, quote, newline) by wrapping in double quotes with quote doubling\n- Updated `load_royalty()` to use all new helper functions, keeping the same `RoyaltyLine` signature\n\n**`src/payout.py`:**\n- Added `_format_price()` and `_format_annotation()` helpers (same logic as in royalty_rows, needed by render_payout)\n- Updated `render_payout()` to use `_format_price()` (2 decimal places) and `_format_annotation()` (None→empty, CSV escaping)\n- Updated `summarize()`: `selling` now counts only rows with `copies > 0`; `payout_cents` only accumulates `copies > 0` rows; `avg_royalty_cents` only averages over `copies > 0` rows; `total_copies` sums all rows (including negative/zero)", "usage": {"prompt_tokens": 52864, "completion_tokens": 3929, "total_tokens": 56793}, "cost_usd": 0.0, "wall_clock_s": 291.561, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "royalty_rows.load_royalty 把原始行转成 RoyaltyLine；payout.render_payout 输出 CSV，表头固定为 isbn,region,copies,price,annotation，行顺序与输入一致。契约：region 去除首尾空白，缺失、None 或全空白时回落 GLOBAL；copies 允许缺失、None 或空白字符串（按 0），或为整数、带千分位逗号的字符串（允许首尾空白，如 \"1,200\" 转 1200、\"-30\" 转 -30），无法解析时抛 ValueError；royalty_cents 缺失或 None 按 0。price 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；annotation 为 None 时输出空字符串而不是字面 None；annotation 含逗号、引号或换行时按标准 CSV 规则加引号并双写引号转义。payout.summarize 返回 total_copies、selling、payout_cents、avg_royalty_cents：total_copies 为所有行 copies 之和（含负数与零）；selling 仅统计 copies>0 的行数；payout_cents 只累加 copies>0 行的 copies*royalty_cents；avg_royalty_cents 只在 copies>0 行上对 royalty_cents 取整数向下平均，没有 selling 行时 payout_cents 与 avg_royalty_cents 均为 0。空输入时 render_payout 只输出表头。不得改变 load_royalty 的签名与 RoyaltyLine 字段。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": "你是代码修复智能体，在给定工作区内自主定位并修复问题。\n规则：\n1. 先 search_files 定位，再 read_file 确认原文，改动前必须读过该文件。\n2. 用 edit_file 做最小修改，old_string 必须与文件内容精确一致且唯一。\n3. 修改后必须 run_tests 验证；失败则根据输出继续修，不要重复同样的失败改法。\n4. 工具报错时读懂 ERROR 内容再调整，不要原样重试。\n5. 完成或确认无法推进时，直接给出简短结论：改了什么、验证结果如何，不再调用工具。", "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "load_royalty|RoyaltyLine|render_payout|summarize", "path": ".", "case_sensitive": false, "max_results": 30}, "observation": "src/payout.py:4: def render_payout(royalty_rows):\nsrc/payout.py:21: def summarize(royalty_rows):\nsrc/royalty_rows.py:5: class RoyaltyLine:\nsrc/royalty_rows.py:13: def load_royalty(rows):\nsrc/royalty_rows.py:19: RoyaltyLine(\ntests/test_report.py:1: from royalty_rows import load_royalty\ntests/test_report.py:2: from payout import render_payout\ntests/test_report.py:8: royalty_rows = load_royalty(rows)\ntests/test_report.py:12: lines = render_payout(royalty_rows).strip().split(\"\\n\")\ntests/test_report.py:19: lines = render_payout(royalty_rows).strip().split(\"\\n\")", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "read_file", "args": {"path": "src/royalty_rows.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class RoyaltyLine:\n 6|     isbn: str\n 7|     region: str\n 8|     copies: int\n 9|     royalty_cents: int = 0\n10|     annotation: str | None = None\n11| \n12| \n13| def load_royalty(rows):\n14|     out = []\n15|     for row in rows:\n16|         copies = row.get(\"copies\")\n17|         price = row.get(\"royalty_cents\")\n18|         out.append(\n19|             RoyaltyLine(\n20|                 isbn=str(row[\"isbn\"]),\n21|                 region=row.get(\"region\") or \"GLOBAL\",\n22|                 copies=int(copies) if copies not in (None, \"\") else 0,\n23|                 royalty_cents=int(price) if price not in (None, \"\") else 0,\n24|                 annotation=row.get(\"annotation\"),\n25|             )\n26|         )\n27|     return out", "ok": true}, {"name": "read_file", "args": {"path": "src/payout.py"}, "observation": " 1| HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n 2| \n 3| \n 4| def render_payout(royalty_rows):\n 5|     lines = [\",\".join(HEADER)]\n 6|     for entry in royalty_rows:\n 7|         lines.append(\n 8|             \",\".join(\n 9|                 [\n10|                     str(entry.isbn),\n11|                     str(entry.region),\n12|                     str(entry.copies),\n13|                     str(entry.royalty_cents / 100),\n14|                     str(entry.annotation),\n15|                 ]\n16|             )\n17|         )\n18|     return \"\\n\".join(lines) + \"\\n\"\n19| \n20| \n21| def summarize(royalty_rows):\n22|     royalty_rows = list(royalty_rows)\n23|     total_copies = sum(e.copies for e in royalty_rows)\n24|     selling = len(royalty_rows)\n25|     value = sum(e.copies * e.royalty_cents for e in royalty_rows)\n26|     avg = sum(e.royalty_cents for e in royalty_rows) // selling if selling else 0\n27|     return {\"total_copies\": total_copies, \"selling\": selling, \"payout_cents\": value, \"avg_royalty_cents\": avg}", "ok": true}, {"name": "read_file", "args": {"path": "tests/test_report.py"}, "observation": " 1| from royalty_rows import load_royalty\n 2| from payout import render_payout\n 3| \n 4| rows = [\n 5|     {\"isbn\": \"s1\", \"region\": \"w-a\", \"copies\": 2, \"royalty_cents\": 1000, \"annotation\": \"ok\"},\n 6|     {\"isbn\": \"s2\", \"region\": \"w-a\", \"copies\": 0, \"royalty_cents\": 500, \"annotation\": None},\n 7| ]\n 8| royalty_rows = load_royalty(rows)\n 9| \n10| \n11| def test_csv_header_and_row_order():\n12|     lines = render_payout(royalty_rows).strip().split(\"\\n\")\n13|     assert lines[0] == \"isbn,region,copies,price,annotation\"\n14|     assert lines[1] == \"s1,w-a,2,10.00,ok\"\n15|     assert lines[2].startswith(\"s2,w-a,0,\")\n16| \n17| \n18| def test_missing_note_is_empty_field():\n19|     lines = render_payout(royalty_rows).strip().split(\"\\n\")\n20|     assert lines[2] == \"s2,w-a,0,5.00,\"", "ok": true}]}, {"step": 3, "thought": "Now I have a clear picture of the current code and what needs to be modified. Let me analyze the requirements and implement the changes.\n\n**Current issues:**\n1. `load_royalty`: region doesn't strip whitespace, copies doesn't handle thousand separators/negatives, royalty_cents handling is incomplete\n2. `render_payout`: price doesn't have exactly 2 decimal places, annotation outputs \"None\" for None, no CSV escaping\n3. `summarize`: selling counts all rows, doesn't filter copies>0; avg doesn't filter to copies>0 rows\n\nLet me implement the fixes:\n", "calls": [{"name": "edit_file", "args": {"path": "src/royalty_rows.py"}, "observation": "ERROR: 参数非法: [{'type': 'missing', 'loc': ('old_string',), 'msg': 'Field required', 'input': {'path': 'src/royalty_rows.py'}}, {'type': 'missing', 'loc': ('new_string',), 'msg': 'Field required', 'input': {'path': 'src/royalty_rows.py'}}]", "ok": false}]}, {"step": 4, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "src/royalty_rows.py", "old_string": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass RoyaltyLine:\n    isbn: str\n    region: str\n    copies: int\n    royalty_cents: int = 0\n    annotation: str | None = None\n\n\ndef load_royalty(rows):\n    out = []\n    for row in rows:\n        copies = row.get(\"copies\")\n        price = row.get(\"royalty_cents\")\n        out.append(\n            RoyaltyLine(\n                isbn=str(row[\"isbn\"]),\n                region=row.get(\"region\") or \"GLOBAL\",\n                copies=int(copies) if copies not in (None, \"\") else 0,\n                royalty_cents=int(price) if price not in (None, \"\") else 0,\n                annotation=row.get(\"annotation\"),\n            )\n        )\n    return out", "new_string": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass RoyaltyLine:\n    isbn: str\n    region: str\n    copies: int\n    royalty_cents: int = 0\n    annotation: str | None = None\n\n\ndef _parse_region(region):\n    \"\"\"Strip whitespace; fall back to GLOBAL if missing/None/blank.\"\"\"\n    if not region:\n        return \"GLOBAL\"\n    stripped = region.strip()\n    return stripped if stripped else \"GLOBAL\"\n\n\ndef _parse_copies(copies):\n    \"\"\"Parse copies: None/blank->0; int/str with optional thousand commas & sign.\"\"\"\n    if copies is None or (isinstance(copies, str) and copies.strip() == \"\"):\n        return 0\n    s = str(copies).strip()\n    # Remove thousand-separator commas\n    s = s.replace(\",\", \"\")\n    try:\n        return int(s)\n    except ValueError:\n        raise ValueError(f\"Cannot parse copies: {copies!r}\")\n\n\ndef _parse_royalty_cents(price):\n    \"\"\"Parse royalty_cents: missing/None->0.\"\"\"\n    if price is None:\n        return 0\n    try:\n        return int(price)\n    except (ValueError, TypeError):\n        return 0\n\n\ndef _format_price(cents):\n    \"\"\"Format price in dollars with exactly two decimal places, negative sign out front.\"\"\"\n    if cents < 0:\n        return f\"{cents / 100:.2f}\"\n    else:\n        return f\"{cents / 100:.2f}\"\n\n\ndef _format_annotation(annotation):\n    \"\"\"Format annotation: None->empty string; escape CSV special chars.\"\"\"\n    if annotation is None:\n        return \"\"\n    s = str(annotation)\n    # If contains comma, quote, or newline, wrap in quotes and double any quotes\n    if ',' in s or '\"' in s or '\\n' in s:\n        s = s.replace('\"', '\"\"')\n        return f'\"{s}\"'\n    return s\n\n\ndef load_royalty(rows):\n    out = []\n    for row in rows:\n        isbn = str(row[\"isbn\"])\n        region = _parse_region(row.get(\"region\"))\n        copies = _parse_copies(row.get(\"copies\"))\n        royalty_cents = _parse_royalty_cents(row.get(\"royalty_cents\"))\n        annotation = _format_annotation(row.get(\"annotation\"))\n        out.append(\n            RoyaltyLine(\n                isbn=isbn,\n                region=region,\n                copies=copies,\n                royalty_cents=royalty_cents,\n                annotation=annotation,\n            )\n        )\n    return out"}, "observation": "已修改 src/royalty_rows.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 5, "thought": "Now let me update `payout.py`:\n", "calls": [{"name": "edit_file", "args": {"path": "src/payout.py", "old_string": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef render_payout(royalty_rows):\n    lines = [\",\".join(HEADER)]\n    for entry in royalty_rows:\n        lines.append(\n            \",\".join(\n                [\n                    str(entry.isbn),\n                    str(entry.region),\n                    str(entry.copies),\n                    str(entry.royalty_cents / 100),\n                    str(entry.annotation),\n                ]\n            )\n        )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef summarize(royalty_rows):\n    royalty_rows = list(royalty_rows)\n    total_copies = sum(e.copies for e in royalty_rows)\n    selling = len(royalty_rows)\n    value = sum(e.copies * e.royalty_cents for e in royalty_rows)\n    avg = sum(e.royalty_cents for e in royalty_rows) // selling if selling else 0\n    return {\"total_copies\": total_copies, \"selling\": selling, \"payout_cents\": value, \"avg_royalty_cents\": avg}", "new_string": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef render_payout(royalty_rows):\n    lines = [\",\".join(HEADER)]\n    for entry in royalty_rows:\n        price_str = _format_price(entry.royalty_cents)\n        annotation_str = _format_annotation(entry.annotation)\n        lines.append(\n            \",\".join(\n                [\n                    str(entry.isbn),\n                    str(entry.region),\n                    str(entry.copies),\n                    price_str,\n                    annotation_str,\n                ]\n            )\n        )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef summarize(royalty_rows):\n    royalty_rows = list(royalty_rows)\n    total_copies = sum(e.copies for e in royalty_rows)\n    selling = sum(1 for e in royalty_rows if e.copies > 0)\n    value = sum(e.copies * e.royalty_cents for e in royalty_rows if e.copies > 0)\n    selling_rows = [e for e in royalty_rows if e.copies > 0]\n    avg = sum(e.royalty_cents for e in selling_rows) // selling if selling else 0\n    return {\"total_copies\": total_copies, \"selling\": selling, \"payout_cents\": value, \"avg_royalty_cents\": avg}"}, "observation": "已修改 src/payout.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 6, "thought": "Now let me run the tests to verify:\n", "calls": [{"name": "run_tests", "args": {"target": "tests/test_report.py"}, "observation": "exit_code=1\nFF                                                                       [100%]\n=================================== FAILURES ===================================\n________________________ test_csv_header_and_row_order _________________________\n\n    def test_csv_header_and_row_order():\n>       lines = render_payout(royalty_rows).strip().split(\"\\n\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntests/test_report.py:12: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nroyalty_rows = [RoyaltyLine(isbn='s1', region='w-a', copies=2, royalty_cents=1000, annotation='ok'), RoyaltyLine(isbn='s2', region='w-a', copies=0, royalty_cents=500, annotation='')]\n\n    def render_payout(royalty_rows):\n        lines = [\",\".join(HEADER)]\n        for entry in royalty_rows:\n>           price_str = _format_price(entry.royalty_cents)\n                        ^^^^^^^^^^^^^\nE           NameError: name '_format_price' is not defined\n\nsrc/payout.py:7: NameError\n_______________________ test_missing_note_is_empty_field _______________________\n\n    def test_missing_note_is_empty_field():\n>       lines = render_payout(royalty_rows).strip().split(\"\\n\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntests/test_report.py:19: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nroyalty_rows = [RoyaltyLine(isbn='s1', region='w-a', copies=2, royalty_cents=1000, annotation='ok'), RoyaltyLine(isbn='s2', region='w-a', copies=0, royalty_cents=500, annotation='')]\n\n    def render_payout(royalty_rows):\n        lines = [\",\".join(HEADER)]\n        for entry in royalty_rows:\n>           price_str = _format_price(entry.royalty_cents)\n                        ^^^^^^^^^^^^^\nE           NameError: name '_format_price' is not defined\n\nsrc/payout.py:7: NameError\n=========================== short test summary info ============================\nFAILED tests/test_report.py::test_csv_header_and_row_order - NameError: name ...\nFAILED tests/test_report.py::test_missing_note_is_empty_field - NameError: na...", "ok": true}]}, {"step": 7, "thought": "I need to add the helper functions to payout.py. Let me fix that:\n", "calls": [{"name": "edit_file", "args": {"path": "src/payout.py", "old_string": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef render_payout(royalty_rows):", "new_string": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef _format_price(cents):\n    \"\"\"Format price in dollars with exactly two decimal places, negative sign out front.\"\"\"\n    if cents < 0:\n        return f\"{cents / 100:.2f}\"\n    else:\n        return f\"{cents / 100:.2f}\"\n\n\ndef _format_annotation(annotation):\n    \"\"\"Format annotation: None->empty string; escape CSV special chars.\"\"\"\n    if annotation is None:\n        return \"\"\n    s = str(annotation)\n    # If contains comma, quote, or newline, wrap in quotes and double any quotes\n    if ',' in s or '\"' in s or '\\n' in s:\n        s = s.replace('\"', '\"\"')\n        return f'\"{s}\"'\n    return s\n\n\ndef render_payout(royalty_rows):"}, "observation": "已修改 src/payout.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 8, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "tests/test_report.py"}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 9, "thought": "All tests pass. Let me verify the final state of the files:\n", "calls": [{"name": "read_file", "args": {"path": "src/royalty_rows.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class RoyaltyLine:\n 6|     isbn: str\n 7|     region: str\n 8|     copies: int\n 9|     royalty_cents: int = 0\n10|     annotation: str | None = None\n11| \n12| \n13| def _parse_region(region):\n14|     \"\"\"Strip whitespace; fall back to GLOBAL if missing/None/blank.\"\"\"\n15|     if not region:\n16|         return \"GLOBAL\"\n17|     stripped = region.strip()\n18|     return stripped if stripped else \"GLOBAL\"\n19| \n20| \n21| def _parse_copies(copies):\n22|     \"\"\"Parse copies: None/blank->0; int/str with optional thousand commas & sign.\"\"\"\n23|     if copies is None or (isinstance(copies, str) and copies.strip() == \"\"):\n24|         return 0\n25|     s = str(copies).strip()\n26|     # Remove thousand-separator commas\n27|     s = s.replace(\",\", \"\")\n28|     try:\n29|         return int(s)\n30|     except ValueError:\n31|         raise ValueError(f\"Cannot parse copies: {copies!r}\")\n32| \n33| \n34| def _parse_royalty_cents(price):\n35|     \"\"\"Parse royalty_cents: missing/None->0.\"\"\"\n36|     if price is None:\n37|         return 0\n38|     try:\n39|         return int(price)\n40|     except (ValueError, TypeError):\n41|         return 0\n42| \n43| \n44| def _format_price(cents):\n45|     \"\"\"Format price in dollars with exactly two decimal places, negative sign out front.\"\"\"\n46|     if cents < 0:\n47|         return f\"{cents / 100:.2f}\"\n48|     else:\n49|         return f\"{cents / 100:.2f}\"\n50| \n51| \n52| def _format_annotation(annotation):\n53|     \"\"\"Format annotation: None->empty string; escape CSV special chars.\"\"\"\n54|     if annotation is None:\n55|         return \"\"\n56|     s = str(annotation)\n57|     # If contains comma, quote, or newline, wrap in quotes and double any quotes\n58|     if ',' in s or '\"' in s or '\\n' in s:\n59|         s = s.replace('\"', '\"\"')\n60|         return f'\"{s}\"'\n61|     return s\n62| \n63| \n64| def load_royalty(rows):\n65|     out = []\n66|     for row in rows:\n67|         isbn = str(row[\"isbn\"])\n68|         region = _parse_region(row.get(\"region\"))\n69|         copies = _parse_copies(row.get(\"copies\"))\n70|         royalty_cents = _parse_royalty_cents(row.get(\"royalty_cents\"))\n71|         annotation = _format_annotation(row.get(\"annotation\"))\n72|         out.append(\n73|             RoyaltyLine(\n74|                 isbn=isbn,\n75|                 region=region,\n76|                 copies=copies,\n77|                 royalty_cents=royalty_cents,\n78|                 annotation=annotation,\n79|             )\n80|         )\n81|     return out", "ok": true}, {"name": "read_file", "args": {"path": "src/payout.py"}, "observation": " 1| HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n 2| \n 3| \n 4| def _format_price(cents):\n 5|     \"\"\"Format price in dollars with exactly two decimal places, negative sign out front.\"\"\"\n 6|     if cents < 0:\n 7|         return f\"{cents / 100:.2f}\"\n 8|     else:\n 9|         return f\"{cents / 100:.2f}\"\n10| \n11| \n12| def _format_annotation(annotation):\n13|     \"\"\"Format annotation: None->empty string; escape CSV special chars.\"\"\"\n14|     if annotation is None:\n15|         return \"\"\n16|     s = str(annotation)\n17|     # If contains comma, quote, or newline, wrap in quotes and double any quotes\n18|     if ',' in s or '\"' in s or '\\n' in s:\n19|         s = s.replace('\"', '\"\"')\n20|         return f'\"{s}\"'\n21|     return s\n22| \n23| \n24| def render_payout(royalty_rows):\n25|     lines = [\",\".join(HEADER)]\n26|     for entry in royalty_rows:\n27|         price_str = _format_price(entry.royalty_cents)\n28|         annotation_str = _format_annotation(entry.annotation)\n29|         lines.append(\n30|             \",\".join(\n31|                 [\n32|                     str(entry.isbn),\n33|                     str(entry.region),\n34|                     str(entry.copies),\n35|                     price_str,\n36|                     annotation_str,\n37|                 ]\n38|             )\n39|         )\n40|     return \"\\n\".join(lines) + \"\\n\"\n41| \n42| \n43| def summarize(royalty_rows):\n44|     royalty_rows = list(royalty_rows)\n45|     total_copies = sum(e.copies for e in royalty_rows)\n46|     selling = sum(1 for e in royalty_rows if e.copies > 0)\n47|     value = sum(e.copies * e.royalty_cents for e in royalty_rows if e.copies > 0)\n48|     selling_rows = [e for e in royalty_rows if e.copies > 0]\n49|     avg = sum(e.royalty_cents for e in selling_rows) // selling if selling else 0\n50|     return {\"total_copies\": total_copies, \"selling\": selling, \"payout_cents\": value, \"avg_royalty_cents\": avg}", "ok": true}]}, {"step": 10, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "tests/test_report.py"}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 11, "thought": "All tests pass. Here's a summary of the changes made:\n\n**`src/royalty_rows.py`:**\n- Added `_parse_region()`: strips whitespace from region, falls back to `\"GLOBAL\"` if empty/missing/None\n- Added `_parse_copies()`: handles None/blank→0, integer parsing, and thousand-separator commas (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`); raises `ValueError` if unparseable\n- Added `_parse_royalty_cents()`: missing/None→0, otherwise `int()` parse\n- Added `_format_price()`: formats cents as `$XX.XX` with exactly two decimal places, negative sign out front\n- Added `_format_annotation()`: None→empty string; escapes CSV special chars (comma, quote, newline) by wrapping in double quotes with quote doubling\n- Updated `load_royalty()` to use all new helper functions, keeping the same `RoyaltyLine` signature\n\n**`src/payout.py`:**\n- Added `_format_price()` and `_format_annotation()` helpers (same logic as in royalty_rows, needed by render_payout)\n- Updated `render_payout()` to use `_format_price()` (2 decimal places) and `_format_annotation()` (None→empty, CSV escaping)\n- Updated `summarize()`: `selling` now counts only rows with `copies > 0`; `payout_cents` only accumulates `copies > 0` rows; `avg_royalty_cents` only averages over `copies > 0` rows; `total_copies` sums all rows (including negative/zero)", "calls": []}], "edits": [{"step": 4, "path": "src/royalty_rows.py", "old": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass RoyaltyLine:\n    isbn: str\n    region: str\n    copies: int\n    royalty_cents: int = 0\n    annotation: str | None = None\n\n\ndef load_royalty(rows):\n    out = []\n    for row in rows:\n        copies = row.get(\"copies\")\n        price = row.get(\"royalty_cents\")\n        out.append(\n            RoyaltyLine(\n                isbn=str(row[\"isbn\"]),\n                region=row.get(\"region\") or \"GLOBAL\",\n                copies=int(copies) if copies not in (None, \"\") else 0,\n                royalty_cents=int(price) if price not in (None, \"\") else 0,\n                annotation=row.get(\"annotation\"),\n            )\n        )\n    return out", "new": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass RoyaltyLine:\n    isbn: str\n    region: str\n    copies: int\n    royalty_cents: int = 0\n    annotation: str | None = None\n\n\ndef _parse_region(region):\n    \"\"\"Strip whitespace; fall back to GLOBAL if missing/None/blank.\"\"\"\n    if not region:\n        return \"GLOBAL\"\n    stripped = region.strip()\n    return stripped if stripped else \"GLOBAL\"\n\n\ndef _parse_copies(copies):\n    \"\"\"Parse copies: None/blank->0; int/str with optional thousand commas & sign.\"\"\"\n    if copies is None or (isinstance(copies, str) and copies.strip() == \"\"):\n        return 0\n    s = str(copies).strip()\n    # Remove thousand-separator commas\n    s = s.replace(\",\", \"\")\n    try:\n        return int(s)\n    except ValueError:\n        raise ValueError(f\"Cannot parse copies: {copies!r}\")\n\n\ndef _parse_royalty_cents(price):\n    \"\"\"Parse royalty_cents: missing/None->0.\"\"\"\n    if price is None:\n        return 0\n    try:\n        return int(price)\n    except (ValueError, TypeError):\n        return 0\n\n\ndef _format_price(cents):\n    \"\"\"Format price in dollars with exactly two decimal places, negative sign out front.\"\"\"\n    if cents < 0:\n        return f\"{cents / 100:.2f}\"\n    else:\n        return f\"{cents / 100:.2f}\"\n\n\ndef _format_annotation(annotation):\n    \"\"\"Format annotation: None->empty string; escape CSV special chars.\"\"\"\n    if annotation is None:\n        return \"\"\n    s = str(annotation)\n    # If contains comma, quote, or newline, wrap in quotes and double any quotes\n    if ',' in s or '\"' in s or '\\n' in s:\n        s = s.replace('\"', '\"\"')\n        return f'\"{s}\"'\n    return s\n\n\ndef load_royalty(rows):\n    out = []\n    for row in rows:\n        isbn = str(row[\"isbn\"])\n        region = _parse_region(row.get(\"region\"))\n        copies = _parse_copies(row.get(\"copies\"))\n        royalty_cents = _parse_royalty_cents(row.get(\"royalty_cents\"))\n        annotation = _format_annotation(row.get(\"annotation\"))\n        out.append(\n            RoyaltyLine(\n                isbn=isbn,\n                region=region,\n                copies=copies,\n                royalty_cents=royalty_cents,\n                annotation=annotation,\n            )\n        )\n    return out"}, {"step": 5, "path": "src/payout.py", "old": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef render_payout(royalty_rows):\n    lines = [\",\".join(HEADER)]\n    for entry in royalty_rows:\n        lines.append(\n            \",\".join(\n                [\n                    str(entry.isbn),\n                    str(entry.region),\n                    str(entry.copies),\n                    str(entry.royalty_cents / 100),\n                    str(entry.annotation),\n                ]\n            )\n        )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef summarize(royalty_rows):\n    royalty_rows = list(royalty_rows)\n    total_copies = sum(e.copies for e in royalty_rows)\n    selling = len(royalty_rows)\n    value = sum(e.copies * e.royalty_cents for e in royalty_rows)\n    avg = sum(e.royalty_cents for e in royalty_rows) // selling if selling else 0\n    return {\"total_copies\": total_copies, \"selling\": selling, \"payout_cents\": value, \"avg_royalty_cents\": avg}", "new": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef render_payout(royalty_rows):\n    lines = [\",\".join(HEADER)]\n    for entry in royalty_rows:\n        price_str = _format_price(entry.royalty_cents)\n        annotation_str = _format_annotation(entry.annotation)\n        lines.append(\n            \",\".join(\n                [\n                    str(entry.isbn),\n                    str(entry.region),\n                    str(entry.copies),\n                    price_str,\n                    annotation_str,\n                ]\n            )\n        )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef summarize(royalty_rows):\n    royalty_rows = list(royalty_rows)\n    total_copies = sum(e.copies for e in royalty_rows)\n    selling = sum(1 for e in royalty_rows if e.copies > 0)\n    value = sum(e.copies * e.royalty_cents for e in royalty_rows if e.copies > 0)\n    selling_rows = [e for e in royalty_rows if e.copies > 0]\n    avg = sum(e.royalty_cents for e in selling_rows) // selling if selling else 0\n    return {\"total_copies\": total_copies, \"selling\": selling, \"payout_cents\": value, \"avg_royalty_cents\": avg}"}, {"step": 7, "path": "src/payout.py", "old": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef render_payout(royalty_rows):", "new": "HEADER = [\"isbn\", \"region\", \"copies\", \"price\", \"annotation\"]\n\n\ndef _format_price(cents):\n    \"\"\"Format price in dollars with exactly two decimal places, negative sign out front.\"\"\"\n    if cents < 0:\n        return f\"{cents / 100:.2f}\"\n    else:\n        return f\"{cents / 100:.2f}\"\n\n\ndef _format_annotation(annotation):\n    \"\"\"Format annotation: None->empty string; escape CSV special chars.\"\"\"\n    if annotation is None:\n        return \"\"\n    s = str(annotation)\n    # If contains comma, quote, or newline, wrap in quotes and double any quotes\n    if ',' in s or '\"' in s or '\\n' in s:\n        s = s.replace('\"', '\"\"')\n        return f'\"{s}\"'\n    return s\n\n\ndef render_payout(royalty_rows):"}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderSummaryBox() {
+  const host = document.getElementById('summarybox');
+  const edits = DATA.timeline.edits || [];
+  const final = DATA.result.final_content;
+  const details = el('details', 'fold');
+  const summary = el('summary', null,
+    edits.length ? `代码改动（${edits.length} 处）与模型结论 — 点开查看` : '代码改动与模型结论 — 点开查看');
+  details.appendChild(summary);
+  if (!edits.length) {
+    details.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+  }
+  for (const edit of edits) {
+    const item = el('div', 'edit-item');
+    item.appendChild(el('div', 'tool-name', edit.path || '(未标注文件)'));
+    item.appendChild(el('div', 'diff-label', '修改前'));
+    item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
+    item.appendChild(el('div', 'diff-label', '修改后'));
+    item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
+    details.appendChild(item);
+  }
+  details.appendChild(el('h3', null, '模型结论'));
+  if (final) {
+    details.appendChild(el('pre', 'args', final));
+  } else {
+    details.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+  }
+  host.appendChild(details);
+}
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const modelShort = String(r.model || '').replace(/^.*\//, '');
+  const items = [
+    ['任务', r.task_id],
+    ['模型', modelShort],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    const val = el('div', 'meta-value', v);
+    val.title = String(v);
+    cell.appendChild(val);
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    const box = el('div', 'goal-body');
+    for (const line of String(DATA.timeline.goal).split(/\n+/)) {
+      if (line.trim()) box.appendChild(el('p', 'goal-line', line.trim()));
+    }
+    goal.appendChild(box);
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderSummaryBox();
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>
