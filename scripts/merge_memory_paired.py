@@ -35,6 +35,20 @@ def main() -> int:
             seen.add(key)
             pairs.append(pair)
     pairs.sort(key=lambda p: (p["task_id"], p["repeat"]))
+    arms = [a for a in arms if any(a in p for p in pairs)]  # protocol 是模板，以实际跑过的臂为准
+    bad = [
+        f"{p['task_id']} r{p['repeat']} {arm}"
+        for p in pairs
+        for arm in arms
+        if isinstance(p.get(arm), dict) and p[arm].get("stop_reason") == "model_error"
+    ]
+    if bad:
+        print(
+            f"ERROR: {len(bad)} 个 model_error 臂混入（基础设施故障，非实验结果），"
+            f"先运行 scripts/retake_model_error.py 重测再合并: {bad}",
+            file=sys.stderr,
+        )
+        return 2
     summary = {"arms": {}, "comparisons": {}}
     for arm in arms:
         rows = [p[arm] for p in pairs if arm in p]
