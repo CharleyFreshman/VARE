@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>task_034 · 轨迹回放</title>
+<style>
+:root { --bg:#f4f5f7; --card:#fff; --ink:#111827; --muted:#4b5563; --line:#d7dbe2;
+        --accent:#1f5fa8; --bar:#8fb4d9; --bar2:#c3ccd8; --ok:#1f7a4d; --bad:#b91c1c;
+        --del:#fde2e2; --add:#dcf3e4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:17px; line-height:1.65; }
+header.top { background:#fff; border-bottom:2px solid var(--line); padding:26px 36px; }
+header.top h1 { margin:0 0 8px; font-size:30px; letter-spacing:.3px; }
+header.top p { margin:0; color:var(--muted); font-size:16px; }
+main { max-width:1240px; margin:0 auto; padding:28px 36px 72px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-value { font-size:26px; font-weight:700; }
+.stat-label { font-size:15px; color:var(--muted); margin-top:4px; }
+.stat-sub { font-size:14px; color:#6b7280; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 26px; margin-bottom:20px; }
+.card h2 { margin:0 0 6px; font-size:22px; }
+.card .sub { margin:0 0 16px; color:var(--muted); font-size:15px; }
+.card .foot { margin:14px 0 0; color:#6b7280; font-size:14px; }
+.bars { display:flex; flex-direction:column; gap:14px; }
+.bar-row { display:grid; grid-template-columns:180px 1fr 260px; align-items:center; gap:14px; }
+.bar-label { font-size:15px; color:var(--ink); font-weight:600; }
+.bar-track { position:relative; background:#eef1f6; border-radius:7px; height:26px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--bar); border-radius:7px; }
+.bar-fill.muted { background:var(--bar2); }
+.bar-value { position:absolute; right:10px; top:0; font-size:14px; line-height:26px; color:#111827; font-weight:600; }
+.bar-note { font-size:14px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+caption { text-align:left; color:var(--muted); font-size:14px; padding-bottom:10px; }
+th, td { text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:#374151; font-weight:700; background:#eef1f6; font-size:14px; text-transform:none; }
+tbody tr:hover { background:#f0f4fa; }
+tr.row-link { cursor:pointer; }
+tr.row-link td:first-child { font-weight:700; color:var(--accent); }
+td.path { color:#4b5563; font-family:Consolas, monospace; font-size:13px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 20px;
+         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 18px; font-size:15px; }
+.pager .foot { margin:0; }
+.pager button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:15px; }
+.pager button:disabled { opacity:.45; cursor:default; }
+.hint { font-size:14px; color:var(--muted); margin:0 0 12px; }
+/* replay */
+.replay main { max-width:1060px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
+        background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+.meta-key { font-size:13px; color:var(--muted); }
+.meta-value { font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+#goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+#goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.goal-body { display:flex; flex-direction:column; gap:10px; }
+.goal-line { margin:0; font-size:16.5px; line-height:1.8; }
+/* 策略表内联成功率条 */
+.rate-cell { display:flex; align-items:center; gap:10px; }
+.rate-track { width:120px; height:16px; background:#e6e9ef; border-radius:5px; position:relative; flex:none; }
+.rate-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:5px; }
+.rate-num { font-weight:700; }
+.controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
+.controls button:hover { background:#eef2f8; }
+#idx { font-size:16px; color:var(--muted); font-weight:600; }
+.progress-track { height:6px; background:#e2e6ee; border-radius:4px; margin-bottom:18px; }
+.progress-fill { height:6px; background:var(--accent); border-radius:4px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.block h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.call-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.tool-name { font-family:Consolas, monospace; font-size:16px; font-weight:700; color:var(--accent); }
+.badge { font-size:13px; padding:2px 10px; border-radius:12px; font-weight:600; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:14.5px; }
+pre.args { background:#f3f5f9; border-radius:8px; padding:12px 14px; }
+pre.obs { background:#fafbfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:460px; overflow:auto; }
+.obs-label, .diff-label { font-size:13px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+.diff { margin-top:4px; }
+.diff pre { border-radius:8px; padding:10px 12px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+.edit-item { border-left:4px solid var(--accent); padding-left:14px; margin-bottom:14px; }
+/* w4 explorer */
+.ci-band { position:absolute; top:7px; height:12px; background:rgba(143,180,217,.55); border-radius:5px; }
+.ci-dot { position:absolute; top:2px; width:3px; height:22px; background:#4a7fb5; }
+.verdict { display:flex; gap:26px; flex-wrap:wrap; }
+.verdict-item { min-width:150px; }
+.verdict-k { font-size:14px; color:var(--muted); }
+.verdict-v { font-size:26px; font-weight:700; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; border:1.5px solid currentColor; }
+.dot.on { background:currentColor; }
+.dot.off { background:transparent; opacity:.35; }
+nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 回放页折叠区 */
+details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
+details.fold > summary:hover { text-decoration:underline; }
+details.fold h3 { margin:16px 0 8px; font-size:15px; color:#374151; }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>task_034 · 轨迹回放</h1>
+  <p>重点：任务目标 → 分步操作（方向键/按钮翻页）→ 底部可展开代码改动与结论 <span title="task_034-20261208-225829-c4c1">（task_034）</span></p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+  <div id="summarybox"></div>
+</main>
+<script>
+const DATA = {"run_id": "task_034-20261208-225829-c4c1", "result": {"run_id": "task_034-20261208-225829-c4c1", "task_id": "task_034", "stop_reason": "completed", "completed": true, "steps": 16, "tool_calls": 15, "invalid_tool_calls": 0, "final_content": "All tests pass. Here's a summary of the changes made to `split.py`:\n\n**What was changed:**\n- Rewrote `group_split` to perform group-aware splitting instead of row-level random shuffle\n- Added `_doc_key` helper that validates `source_document_id` is present and non-empty, raising `ValueError` otherwise\n\n**Key behaviors:**\n- **Group preservation**: All rows sharing the same `source_document_id` are guaranteed to land on the same side (train or val)\n- **Deterministic**: Uses `random.Random(seed)` after sorting group IDs, so results are reproducible\n- **Validation split**: `n_val_groups = max(1, round(num_groups * test_size))`, capped at `num_groups - 1` to ensure at least one group stays in train\n- **Error handling**: \n  - Raises `ValueError` if `rows` is empty\n  - Raises `ValueError` if any row is missing `source_document_id` or has it as empty string\n  - Raises `ValueError` if fewer than 2 distinct groups exist\n- **Conservation**: Total sample count is preserved (`len(train) + len(val) == len(rows)`)\n- **No leakage**: Group IDs between train and val are disjoint\n- **Input immutability**: Returns rows dicts original样本 unchanged", "usage": {"prompt_tokens": 51029, "completion_tokens": 1997, "total_tokens": 53026}, "cost_usd": 0.0, "wall_clock_s": 58.056, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "split.group_split(rows, test_size=0.25, seed=42) -> (train, val) 目前按行随机拆分，同一份原始文档的不同变体会同时落进训练集和验证集，造成攻击样本泄漏。rows 是 dict 列表，字段为 label、source_document_id、text。请改为按 source_document_id 分组：同一组的所有样本必须落在同一侧；组 id 排序后用 random.Random(seed) 洗牌；验证集组数为 max(1, round(组数*test_size)) 且不超过 组数-1；返回的 dict 原样返回且不被修改；缺 source_document_id 或为空字符串抛 ValueError；组数少于 2、输入为空也抛 ValueError；结果样本总数守恒，两组 id 交集为空。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": null, "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "def group_split", "path": ".", "case_sensitive": false}, "observation": "split.py:8: def group_split(rows, test_size=0.25, seed=42):", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "read_file", "args": {"path": "split.py"}, "observation": " 1| import random\n 2| \n 3| \n 4| def _doc_key(row, index):\n 5|     return row.get(\"source_document_id\") or index\n 6| \n 7| \n 8| def group_split(rows, test_size=0.25, seed=42):\n 9|     order = sorted(range(len(rows)), key=lambda i: _doc_key(rows[i], i))\n10|     random.Random(seed).shuffle(order)\n11|     n_val = max(1, round(len(rows) * test_size)) if rows else 0\n12|     val_index = set(order[:n_val])\n13|     train, val = [], []\n14|     for index, row in enumerate(rows):\n15|         (val if index in val_index else train).append(row)\n16|     return train, val", "ok": true}]}, {"step": 3, "thought": "Now I understand the current code and the requirements. Let me implement the grouped split functionality.\n", "calls": [{"name": "edit_file", "args": {"path": "split.py", "old_string": "import random\n\n\ndef _doc_key(row, index):\n    return row.get(\"source_document_id\") or index\n\n\ndef group_split(rows, test_size=0.25, seed=42):\n    order = sorted(range(len(rows)), key=lambda i: _doc_key(rows[i], i))\n    random.Random(seed).shuffle(order)\n    n_val = max(1, round(len(rows) * test_size)) if rows else 0\n    val_index = set(order[:n_val])\n    train, val = [], []\n    for index, row in enumerate(rows):\n        (val if index in val_index else train).append(row)\n    return train, val", "new_string": "import random\n\n\ndef _doc_key(row):\n    val = row.get(\"source_document_id\")\n    if val is None or val == \"\":\n        raise ValueError(\"source_document_id is missing or empty\")\n    return val\n\n\ndef group_split(rows, test_size=0.25, seed=42):\n    if not rows:\n        raise ValueError(\"rows is empty\")\n    # Validate all rows have source_document_id\n    for row in rows:\n        _doc_key(row)\n    # Group rows by source_document_id, preserving order of first appearance\n    groups = {}\n    group_order = []\n    for row in rows:\n        key = _doc_key(row)\n        if key not in groups:\n            groups[key] = []\n            group_order.append(key)\n        groups[key].append(row)\n    num_groups = len(group_order)\n    if num_groups < 2:\n        raise ValueError(\"number of groups is less than 2\")\n    # Sort group ids, then shuffle with seeded RNG\n    sorted_ids = sorted(group_order)\n    rng = random.Random(seed)\n    rng.shuffle(sorted_ids)\n    # Determine number of groups for validation\n    n_val_groups = max(1, round(num_groups * test_size))\n    n_val_groups = min(n_val_groups, num_groups - 1)\n    # Assign groups: first n_val_groups go to val, rest to train\n    val_ids = set(sorted_ids[:n_val_groups])\n    train_ids = set(sorted_ids[n_val_groups:])\n    train, val = [], []\n    for key in group_order:\n        rows_for_key = groups[key]\n        if key in val_ids:\n            val.extend(rows_for_key)\n        else:\n            train.extend(rows_for_key)\n    # Verify constraints\n    assert len(train) + len(val) == len(rows), \"sample count mismatch\"\n    assert val_ids.isdisjoint(train_ids), \"id intersection not empty\"\n    return train, val"}, "observation": "已修改 split.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "split"}, "observation": "exit_code=4\nERROR: file or directory not found: split", "ok": true}]}, {"step": 5, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "test.*split|split.*test", "path": ".", "case_sensitive": false}, "observation": "split.py:11: def group_split(rows, test_size=0.25, seed=42):\ntest_split.py:19: train, val = group_split(_rows(), test_size=0.25, seed=42)\ntest_split.py:28: train, val = group_split(rows, test_size=0.25, seed=42)\ntest_split.py:35: first_train, first_val = group_split(rows, test_size=0.25, seed=7)\ntest_split.py:36: second_train, second_val = group_split(rows, test_size=0.25, seed=7)", "ok": true}]}, {"step": 6, "thought": "", "calls": [{"name": "read_file", "args": {"path": "test_split.py"}, "observation": " 1| from split import group_split\n 2| \n 3| \n 4| def _rows():\n 5|     rows = []\n 6|     for group in (\"doc_a\", \"doc_b\", \"doc_c\"):\n 7|         for variant in range(2):\n 8|             rows.append(\n 9|                 {\n10|                     \"label\": 1 if group == \"doc_a\" else 0,\n11|                     \"source_document_id\": group,\n12|                     \"text\": f\"{group} variant {variant}\",\n13|                 }\n14|             )\n15|     return rows\n16| \n17| \n18| def test_no_group_leakage():\n19|     train, val = group_split(_rows(), test_size=0.25, seed=42)\n20|     train_docs = {row[\"source_document_id\"] for row in train}\n21|     val_docs = {row[\"source_document_id\"] for row in val}\n22|     assert train_docs and val_docs\n23|     assert not (train_docs & val_docs)\n24| \n25| \n26| def test_samples_conserved():\n27|     rows = _rows()\n28|     train, val = group_split(rows, test_size=0.25, seed=42)\n29|     assert len(train) + len(val) == len(rows)\n30|     assert {row[\"text\"] for row in train + val} == {row[\"text\"] for row in rows}\n31| \n32| \n33| def test_same_seed_reproducible():\n34|     rows = _rows()\n35|     first_train, first_val = group_split(rows, test_size=0.25, seed=7)\n36|     second_train, second_val = group_split(rows, test_size=0.25, seed=7)\n37|     assert [row[\"text\"] for row in first_train] == [row[\"text\"] for row in second_train]\n38|     assert [row[\"text\"] for row in first_val] == [row[\"text\"] for row in second_val]", "ok": true}]}, {"step": 7, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "test_split"}, "observation": "exit_code=4\nERROR: file or directory not found: test_split", "ok": true}]}, {"step": 8, "thought": "", "calls": [{"name": "search_files", "args": {"path": ".", "pattern": "pytest", "case_sensitive": false}, "observation": ".gitignore:3: .pytest_cache/", "ok": true}]}, {"step": 9, "thought": "", "calls": [{"name": "run_tests", "args": {"target": ""}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 10, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "test_split"}, "observation": "exit_code=4\nERROR: file or directory not found: test_split", "ok": true}]}, {"step": 11, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "", "timeout_s": 30}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 12, "thought": "", "calls": [{"name": "search_files", "args": {"path": ".", "pattern": "test_", "case_sensitive": false}, "observation": ".gitignore:3: .pytest_cache/\nsplit.py:11: def group_split(rows, test_size=0.25, seed=42):\nsplit.py:34: n_val_groups = max(1, round(num_groups * test_size))\ntest_split.py:18: def test_no_group_leakage():\ntest_split.py:19: train, val = group_split(_rows(), test_size=0.25, seed=42)\ntest_split.py:26: def test_samples_conserved():\ntest_split.py:28: train, val = group_split(rows, test_size=0.25, seed=42)\ntest_split.py:33: def test_same_seed_reproducible():\ntest_split.py:35: first_train, first_val = group_split(rows, test_size=0.25, seed=7)\ntest_split.py:36: second_train, second_val = group_split(rows, test_size=0.25, seed=7)", "ok": true}]}, {"step": 13, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "."}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 14, "thought": "All tests pass. Let me verify the final implementation:\n", "calls": [{"name": "read_file", "args": {"path": "split.py"}, "observation": " 1| import random\n 2| \n 3| \n 4| def _doc_key(row):\n 5|     val = row.get(\"source_document_id\")\n 6|     if val is None or val == \"\":\n 7|         raise ValueError(\"source_document_id is missing or empty\")\n 8|     return val\n 9| \n10| \n11| def group_split(rows, test_size=0.25, seed=42):\n12|     if not rows:\n13|         raise ValueError(\"rows is empty\")\n14|     # Validate all rows have source_document_id\n15|     for row in rows:\n16|         _doc_key(row)\n17|     # Group rows by source_document_id, preserving order of first appearance\n18|     groups = {}\n19|     group_order = []\n20|     for row in rows:\n21|         key = _doc_key(row)\n22|         if key not in groups:\n23|             groups[key] = []\n24|             group_order.append(key)\n25|         groups[key].append(row)\n26|     num_groups = len(group_order)\n27|     if num_groups < 2:\n28|         raise ValueError(\"number of groups is less than 2\")\n29|     # Sort group ids, then shuffle with seeded RNG\n30|     sorted_ids = sorted(group_order)\n31|     rng = random.Random(seed)\n32|     rng.shuffle(sorted_ids)\n33|     # Determine number of groups for validation\n34|     n_val_groups = max(1, round(num_groups * test_size))\n35|     n_val_groups = min(n_val_groups, num_groups - 1)\n36|     # Assign groups: first n_val_groups go to val, rest to train\n37|     val_ids = set(sorted_ids[:n_val_groups])\n38|     train_ids = set(sorted_ids[n_val_groups:])\n39|     train, val = [], []\n40|     for key in group_order:\n41|         rows_for_key = groups[key]\n42|         if key in val_ids:\n43|             val.extend(rows_for_key)\n44|         else:\n45|             train.extend(rows_for_key)\n46|     # Verify constraints\n47|     assert len(train) + len(val) == len(rows), \"sample count mismatch\"\n48|     assert val_ids.isdisjoint(train_ids), \"id intersection not empty\"\n49|     return train, val", "ok": true}]}, {"step": 15, "thought": "", "calls": [{"name": "run_tests", "args": {"target": "."}, "observation": "exit_code=0\n...                                                                      [100%]", "ok": true}]}, {"step": 16, "thought": "All tests pass. Here's a summary of the changes made to `split.py`:\n\n**What was changed:**\n- Rewrote `group_split` to perform group-aware splitting instead of row-level random shuffle\n- Added `_doc_key` helper that validates `source_document_id` is present and non-empty, raising `ValueError` otherwise\n\n**Key behaviors:**\n- **Group preservation**: All rows sharing the same `source_document_id` are guaranteed to land on the same side (train or val)\n- **Deterministic**: Uses `random.Random(seed)` after sorting group IDs, so results are reproducible\n- **Validation split**: `n_val_groups = max(1, round(num_groups * test_size))`, capped at `num_groups - 1` to ensure at least one group stays in train\n- **Error handling**: \n  - Raises `ValueError` if `rows` is empty\n  - Raises `ValueError` if any row is missing `source_document_id` or has it as empty string\n  - Raises `ValueError` if fewer than 2 distinct groups exist\n- **Conservation**: Total sample count is preserved (`len(train) + len(val) == len(rows)`)\n- **No leakage**: Group IDs between train and val are disjoint\n- **Input immutability**: Returns rows dicts original样本 unchanged", "calls": []}], "edits": [{"step": 3, "path": "split.py", "old": "import random\n\n\ndef _doc_key(row, index):\n    return row.get(\"source_document_id\") or index\n\n\ndef group_split(rows, test_size=0.25, seed=42):\n    order = sorted(range(len(rows)), key=lambda i: _doc_key(rows[i], i))\n    random.Random(seed).shuffle(order)\n    n_val = max(1, round(len(rows) * test_size)) if rows else 0\n    val_index = set(order[:n_val])\n    train, val = [], []\n    for index, row in enumerate(rows):\n        (val if index in val_index else train).append(row)\n    return train, val", "new": "import random\n\n\ndef _doc_key(row):\n    val = row.get(\"source_document_id\")\n    if val is None or val == \"\":\n        raise ValueError(\"source_document_id is missing or empty\")\n    return val\n\n\ndef group_split(rows, test_size=0.25, seed=42):\n    if not rows:\n        raise ValueError(\"rows is empty\")\n    # Validate all rows have source_document_id\n    for row in rows:\n        _doc_key(row)\n    # Group rows by source_document_id, preserving order of first appearance\n    groups = {}\n    group_order = []\n    for row in rows:\n        key = _doc_key(row)\n        if key not in groups:\n            groups[key] = []\n            group_order.append(key)\n        groups[key].append(row)\n    num_groups = len(group_order)\n    if num_groups < 2:\n        raise ValueError(\"number of groups is less than 2\")\n    # Sort group ids, then shuffle with seeded RNG\n    sorted_ids = sorted(group_order)\n    rng = random.Random(seed)\n    rng.shuffle(sorted_ids)\n    # Determine number of groups for validation\n    n_val_groups = max(1, round(num_groups * test_size))\n    n_val_groups = min(n_val_groups, num_groups - 1)\n    # Assign groups: first n_val_groups go to val, rest to train\n    val_ids = set(sorted_ids[:n_val_groups])\n    train_ids = set(sorted_ids[n_val_groups:])\n    train, val = [], []\n    for key in group_order:\n        rows_for_key = groups[key]\n        if key in val_ids:\n            val.extend(rows_for_key)\n        else:\n            train.extend(rows_for_key)\n    # Verify constraints\n    assert len(train) + len(val) == len(rows), \"sample count mismatch\"\n    assert val_ids.isdisjoint(train_ids), \"id intersection not empty\"\n    return train, val"}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderSummaryBox() {
+  const host = document.getElementById('summarybox');
+  const edits = DATA.timeline.edits || [];
+  const final = DATA.result.final_content;
+  const details = el('details', 'fold');
+  const summary = el('summary', null,
+    edits.length ? `代码改动（${edits.length} 处）与模型结论 — 点开查看` : '代码改动与模型结论 — 点开查看');
+  details.appendChild(summary);
+  if (!edits.length) {
+    details.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+  }
+  for (const edit of edits) {
+    const item = el('div', 'edit-item');
+    item.appendChild(el('div', 'tool-name', edit.path || '(未标注文件)'));
+    item.appendChild(el('div', 'diff-label', '修改前'));
+    item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
+    item.appendChild(el('div', 'diff-label', '修改后'));
+    item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
+    details.appendChild(item);
+  }
+  details.appendChild(el('h3', null, '模型结论'));
+  if (final) {
+    details.appendChild(el('pre', 'args', final));
+  } else {
+    details.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+  }
+  host.appendChild(details);
+}
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const modelShort = String(r.model || '').replace(/^.*\//, '');
+  const items = [
+    ['任务', r.task_id],
+    ['模型', modelShort],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    const val = el('div', 'meta-value', v);
+    val.title = String(v);
+    cell.appendChild(val);
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    const box = el('div', 'goal-body');
+    for (const line of String(DATA.timeline.goal).split(/\n+/)) {
+      if (line.trim()) box.appendChild(el('p', 'goal-line', line.trim()));
+    }
+    goal.appendChild(box);
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderSummaryBox();
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>

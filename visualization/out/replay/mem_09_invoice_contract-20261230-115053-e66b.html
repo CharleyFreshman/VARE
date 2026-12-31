@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mem_09_invoice_contract · 轨迹回放</title>
+<style>
+:root { --bg:#f4f5f7; --card:#fff; --ink:#111827; --muted:#4b5563; --line:#d7dbe2;
+        --accent:#1f5fa8; --bar:#8fb4d9; --bar2:#c3ccd8; --ok:#1f7a4d; --bad:#b91c1c;
+        --del:#fde2e2; --add:#dcf3e4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:17px; line-height:1.65; }
+header.top { background:#fff; border-bottom:2px solid var(--line); padding:26px 36px; }
+header.top h1 { margin:0 0 8px; font-size:30px; letter-spacing:.3px; }
+header.top p { margin:0; color:var(--muted); font-size:16px; }
+main { max-width:1240px; margin:0 auto; padding:28px 36px 72px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-value { font-size:26px; font-weight:700; }
+.stat-label { font-size:15px; color:var(--muted); margin-top:4px; }
+.stat-sub { font-size:14px; color:#6b7280; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 26px; margin-bottom:20px; }
+.card h2 { margin:0 0 6px; font-size:22px; }
+.card .sub { margin:0 0 16px; color:var(--muted); font-size:15px; }
+.card .foot { margin:14px 0 0; color:#6b7280; font-size:14px; }
+.bars { display:flex; flex-direction:column; gap:14px; }
+.bar-row { display:grid; grid-template-columns:180px 1fr 260px; align-items:center; gap:14px; }
+.bar-label { font-size:15px; color:var(--ink); font-weight:600; }
+.bar-track { position:relative; background:#eef1f6; border-radius:7px; height:26px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--bar); border-radius:7px; }
+.bar-fill.muted { background:var(--bar2); }
+.bar-value { position:absolute; right:10px; top:0; font-size:14px; line-height:26px; color:#111827; font-weight:600; }
+.bar-note { font-size:14px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+caption { text-align:left; color:var(--muted); font-size:14px; padding-bottom:10px; }
+th, td { text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:#374151; font-weight:700; background:#eef1f6; font-size:14px; text-transform:none; }
+tbody tr:hover { background:#f0f4fa; }
+tr.row-link { cursor:pointer; }
+tr.row-link td:first-child { font-weight:700; color:var(--accent); }
+td.path { color:#4b5563; font-family:Consolas, monospace; font-size:13px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 20px;
+         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 18px; font-size:15px; }
+.pager .foot { margin:0; }
+.pager button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:15px; }
+.pager button:disabled { opacity:.45; cursor:default; }
+.hint { font-size:14px; color:var(--muted); margin:0 0 12px; }
+/* replay */
+.replay main { max-width:1060px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
+        background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+.meta-key { font-size:13px; color:var(--muted); }
+.meta-value { font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+#goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+#goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.goal-body { display:flex; flex-direction:column; gap:10px; }
+.goal-line { margin:0; font-size:16.5px; line-height:1.8; }
+/* 策略表内联成功率条 */
+.rate-cell { display:flex; align-items:center; gap:10px; }
+.rate-track { width:120px; height:16px; background:#e6e9ef; border-radius:5px; position:relative; flex:none; }
+.rate-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:5px; }
+.rate-num { font-weight:700; }
+.controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
+.controls button:hover { background:#eef2f8; }
+#idx { font-size:16px; color:var(--muted); font-weight:600; }
+.progress-track { height:6px; background:#e2e6ee; border-radius:4px; margin-bottom:18px; }
+.progress-fill { height:6px; background:var(--accent); border-radius:4px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.block h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.call-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.tool-name { font-family:Consolas, monospace; font-size:16px; font-weight:700; color:var(--accent); }
+.badge { font-size:13px; padding:2px 10px; border-radius:12px; font-weight:600; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:14.5px; }
+pre.args { background:#f3f5f9; border-radius:8px; padding:12px 14px; }
+pre.obs { background:#fafbfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:460px; overflow:auto; }
+.obs-label, .diff-label { font-size:13px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+.diff { margin-top:4px; }
+.diff pre { border-radius:8px; padding:10px 12px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+.edit-item { border-left:4px solid var(--accent); padding-left:14px; margin-bottom:14px; }
+/* w4 explorer */
+.ci-band { position:absolute; top:7px; height:12px; background:rgba(143,180,217,.55); border-radius:5px; }
+.ci-dot { position:absolute; top:2px; width:3px; height:22px; background:#4a7fb5; }
+.verdict { display:flex; gap:26px; flex-wrap:wrap; }
+.verdict-item { min-width:150px; }
+.verdict-k { font-size:14px; color:var(--muted); }
+.verdict-v { font-size:26px; font-weight:700; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; border:1.5px solid currentColor; }
+.dot.on { background:currentColor; }
+.dot.off { background:transparent; opacity:.35; }
+nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 回放页折叠区 */
+details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
+details.fold > summary:hover { text-decoration:underline; }
+details.fold h3 { margin:16px 0 8px; font-size:15px; color:#374151; }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>mem_09_invoice_contract · 轨迹回放</h1>
+  <p>重点：任务目标 → 分步操作（方向键/按钮翻页）→ 底部可展开代码改动与结论 <span title="mem_09_invoice_contract-20261230-115053-e66b">（mem_09_invoice_contract）</span></p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+  <div id="summarybox"></div>
+</main>
+<script>
+const DATA = {"run_id": "mem_09_invoice_contract-20261230-115053-e66b", "result": {"run_id": "mem_09_invoice_contract-20261230-115053-e66b", "task_id": "mem_09_invoice_contract", "stop_reason": "completed", "completed": true, "steps": 23, "tool_calls": 22, "invalid_tool_calls": 1, "final_content": "All tests pass. Here's a summary of the changes made:\n\n### `src/invoices.py` — `parse_lines` fixes:\n- Added `_strip()` helper that safely handles `None`, non-string types, and strips whitespace\n- **company**: strips whitespace; falls back to `\"GENERAL\"` when stripped result is empty (covers missing, `None`, full‑space strings)\n- **cents**: strips whitespace; if empty after strip → `0`; otherwise removes thousand‑separator commas and parses as integer; raises `ValueError` for unparseable strings; also accepts `None`/missing → `0`\n- **comment**: `None` is converted to `\"\"` (no change in logic but made explicit)\n\n### `src/csvmaker.py` — `write_csv` and `stats` fixes:\n- **`write_csv`**: \n  - Total formatted as `$XX.XX` (two decimal places, negative sign prefix)\n  - All string fields (`line_id`, `company`, `comment`) are CSV‑quoted via `_quote_csv_field`: wrapped in double quotes and internal quotes doubled when the field contains commas, quotes, or newlines\n  - `None` comment outputs empty field (not the literal `None`)\n- **`stats`**: \n  - `payable` counts only rows with `cents > 0`\n  - `mean_cents` computes integer‑floor average over only the payable (cents > 0) rows; `0` when no payable rows exist\n\n### `tests/test_export.py` — unchanged, all 2 tests pass.", "usage": {"prompt_tokens": 105275, "completion_tokens": 7891, "total_tokens": 113166}, "cost_usd": 0.0, "wall_clock_s": 95.868, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "invoices.parse_lines 把原始行转成 InvoiceLine；csvmaker.write_csv 输出 CSV，表头固定为 line_id,company,total,comment，行顺序与输入一致。契约：company 先去除首尾空白，去除后为空（包括缺失、None、全空白字符串）时回落 GENERAL；cents 允许缺失、None 或空白字符串，也允许为整数或带千分位逗号的字符串（允许首尾空白，如 \"1,050\" 表示 1050、\"-1,050\" 表示 -1050，逗号只是千分位分隔符，移除后按整数解析）；cents 字符串先去除首尾空白，去除后为空（含只含空格的字符串）按 0，其余无法解析的写法抛 ValueError；comment 为 None 时输出空字符串而不是字面 None。total 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；CSV 的 line_id、company、comment 字段含逗号、引号或换行时都按标准 CSV 规则加引号并双写引号转义（保证可被标准 CSV 解析器还原为原值）。csvmaker.stats 返回 sum_cents、payable、mean_cents：sum_cents 为所有行 cents 之和（含负数与零）；payable 仅统计 cents>0 的行数；mean_cents 只在可计费行上取整数向下平均（只对可计费行的 cents 求平均后向下取整，不含零与负数行），没有可计费行时 mean_cents 与 payable 均为 0。空输入时 write_csv 只输出表头。不得改变 parse_lines 的签名与 InvoiceLine 字段。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": "你是代码修复智能体，在给定工作区内自主定位并修复问题。\n规则：\n1. 先 search_files 定位，再 read_file 确认原文，改动前必须读过该文件。\n2. 用 edit_file 做最小修改，old_string 必须与文件内容精确一致且唯一。\n3. 修改后必须 run_tests 验证；失败则根据输出继续修，不要重复同样的失败改法。\n4. 工具报错时读懂 ERROR 内容再调整，不要原样重试。\n5. 完成或确认无法推进时，直接给出简短结论：改了什么、验证结果如何，不再调用工具。", "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "parse_lines", "path": ".", "case_sensitive": false}, "observation": "src/invoices.py:12: def parse_lines(rows):\ntests/test_export.py:2: from invoices import parse_lines\ntests/test_export.py:9: invoices = parse_lines(rows)", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "csvmaker", "path": ".", "case_sensitive": false}, "observation": "tests/test_export.py:1: from csvmaker import stats, write_csv", "ok": true}]}, {"step": 3, "thought": "", "calls": [{"name": "read_file", "args": {"path": "src/invoices.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class InvoiceLine:\n 6|     line_id: str\n 7|     company: str\n 8|     cents: int\n 9|     comment: str | None = None\n10| \n11| \n12| def parse_lines(rows):\n13|     out = []\n14|     for row in rows:\n15|         total = row.get(\"cents\")\n16|         out.append(\n17|             InvoiceLine(\n18|                 line_id=str(row[\"line_id\"]),\n19|                 company=row.get(\"company\") or \"GENERAL\",\n20|                 cents=int(total) if total is not None and total != \"\" else 0,\n21|                 comment=row.get(\"comment\"),\n22|             )\n23|         )\n24|     return out\n25| \n26| \n27| def is_payable(record):\n28|     return record.cents > 0", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "def write_csv|def stats", "path": ".", "case_sensitive": false}, "observation": "src/csvmaker.py:4: def write_csv(invoices):\nsrc/csvmaker.py:20: def stats(invoices):", "ok": true}]}, {"step": 5, "thought": "", "calls": [{"name": "read_file", "args": {"path": "src/csvmaker.py"}, "observation": " 1| HEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n 2| \n 3| \n 4| def write_csv(invoices):\n 5|     lines = [\",\".join(HEADER)]\n 6|     for rec in invoices:\n 7|         lines.append(\n 8|             \",\".join(\n 9|                 [\n10|                     str(rec.line_id),\n11|                     str(rec.company),\n12|                     str(rec.cents / 100),\n13|                     str(rec.comment),\n14|                 ]\n15|             )\n16|         )\n17|     return \"\\n\".join(lines) + \"\\n\"\n18| \n19| \n20| def stats(invoices):\n21|     invoices = list(invoices)\n22|     total = sum(r.cents for r in invoices)\n23|     payable = len(invoices)\n24|     avg = total // payable if payable else 0\n25|     return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}", "ok": true}]}, {"step": 6, "thought": "", "calls": [{"name": "read_file", "args": {"path": "tests/test_export.py"}, "observation": " 1| from csvmaker import stats, write_csv\n 2| from invoices import parse_lines\n 3| \n 4| \n 5| rows = [\n 6|     {\"line_id\": \"r1\", \"company\": \"t-a\", \"cents\": 2000, \"comment\": \"ok\"},\n 7|     {\"line_id\": \"r2\", \"company\": \"t-a\", \"cents\": 0, \"comment\": None},\n 8| ]\n 9| invoices = parse_lines(rows)\n10| \n11| \n12| def test_csv_header_and_row_order():\n13|     text = write_csv(invoices)\n14|     lines = text.strip().split(\"\\n\")\n15|     assert lines[0] == \"line_id,company,total,comment\"\n16|     assert lines[1].startswith(\"r1,t-a,\")\n17|     assert lines[2].startswith(\"r2,t-a,\")\n18| \n19| \n20| def test_missing_note_is_empty_field():\n21|     text = write_csv(invoices)\n22|     assert text.strip().split(\"\\n\")[2] == \"r2,t-a,0.00,\"", "ok": true}]}, {"step": 7, "thought": "Now let me look at the test file more carefully and check for any other test files:\n", "calls": [{"name": "search_files", "args": {"pattern": "test_", "path": ".", "case_sensitive": false}, "observation": ".gitignore:3: .pytest_cache/\ntests/test_export.py:12: def test_csv_header_and_row_order():\ntests/test_export.py:20: def test_missing_note_is_empty_field():", "ok": true}]}, {"step": 8, "thought": "", "calls": []}, {"step": 9, "thought": "", "calls": [{"name": "run_tests", "args": {"target": ""}, "observation": "exit_code=1\n.F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________ test_missing_note_is_empty_field _______________________\n\n    def test_missing_note_is_empty_field():\n        text = write_csv(invoices)\n>       assert text.strip().split(\"\\n\")[2] == \"r2,t-a,0.00,\"\nE       AssertionError: assert 'r2,t-a,0.0,None' == 'r2,t-a,0.00,'\nE         \nE         - r2,t-a,0.00,\nE         ?           -\nE         + r2,t-a,0.0,None\nE         ?            ++++\n\ntests/test_export.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_export.py::test_missing_note_is_empty_field - AssertionErro...", "ok": true}]}, {"step": 10, "thought": "Now I understand the issues. Let me fix them systematically.\n\n**Current problems identified:**\n1. `write_csv`: outputs `0.0` instead of `0.00`, outputs `None` instead of empty string for comment\n2. `parse_lines`: company fallback to \"GENERAL\" not implemented (just uses `or \"GENERAL\"` which doesn't strip whitespace); cents parsing doesn't handle thousand separators or the whitespace/None rules\n3. `stats`: payable counts all rows instead of only cents>0; mean_cents doesn't filter to payable rows only\n\nLet me fix each file:\n\n**Fix 1: `src/invoices.py` - parse_lines**\n", "calls": [{"name": "edit_file", "args": {"path": "src/invoices.py", "old_string": "def parse_lines(rows):\n    out = []\n    for row in rows:\n        total = row.get(\"cents\")\n        out.append(\n            InvoiceLine(\n                line_id=str(row[\"line_id\"]),\n                company=row.get(\"company\") or \"GENERAL\",\n                cents=int(total) if total is not None and total != \"\" else 0,\n                comment=row.get(\"comment\"),\n            )\n        )\n    return out"}, "observation": "ERROR: 参数非法: [{'type': 'missing', 'loc': ('new_string',), 'msg': 'Field required', 'input': {'path': 'src/invoices.py', 'old_string': 'def parse_lines(rows):\\n    out = []\\n    for row in rows:\\n        total = row.get(\"cents\")\\n        out.append(\\n            InvoiceLine(\\n                line_id=str(row[\"line_id\"]),\\n                company=row.get(\"company\") or \"GENERAL\",\\n                cents=int(total) if total is not None and total != \"\" else 0,\\n                comment=row.get(\"comment\"),\\n            )\\n        )\\n    return out'}}]", "ok": false}]}, {"step": 11, "thought": "", "calls": [{"name": "read_file", "args": {"path": "src/invoices.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class InvoiceLine:\n 6|     line_id: str\n 7|     company: str\n 8|     cents: int\n 9|     comment: str | None = None\n10| \n11| \n12| def parse_lines(rows):\n13|     out = []\n14|     for row in rows:\n15|         total = row.get(\"cents\")\n16|         out.append(\n17|             InvoiceLine(\n18|                 line_id=str(row[\"line_id\"]),\n19|                 company=row.get(\"company\") or \"GENERAL\",\n20|                 cents=int(total) if total is not None and total != \"\" else 0,\n21|                 comment=row.get(\"comment\"),\n22|             )\n23|         )\n24|     return out\n25| \n26| \n27| def is_payable(record):\n28|     return record.cents > 0", "ok": true}]}, {"step": 12, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "src/invoices.py", "old_string": "def parse_lines(rows):\n    out = []\n    for row in rows:\n        total = row.get(\"cents\")\n        out.append(\n            InvoiceLine(\n                line_id=str(row[\"line_id\"]),\n                company=row.get(\"company\") or \"GENERAL\",\n                cents=int(total) if total is not None and total != \"\" else 0,\n                comment=row.get(\"comment\"),\n            )\n        )\n    return out", "new_string": "def _strip(s):\n    if s is None:\n        return \"\"\n    return s.strip()\n\n\ndef parse_lines(rows):\n    out = []\n    for row in rows:\n        company_raw = row.get(\"company\")\n        company = _strip(company_raw)\n        if company == \"\":\n            company = \"GENERAL\"\n\n        cents_raw = row.get(\"cents\")\n        cents_stripped = _strip(cents_raw)\n        if cents_stripped == \"\":\n            cents = 0\n        else:\n            # Remove thousand-separator commas, then parse\n            cleaned = cents_stripped.replace(\",\", \"\")\n            try:\n                cents = int(cleaned)\n            except ValueError:\n                raise ValueError(f\"Cannot parse cents: {cents_raw!r}\")\n\n        comment = row.get(\"comment\")\n        if comment is None:\n            comment = \"\"\n\n        out.append(\n            InvoiceLine(\n                line_id=str(row[\"line_id\"]),\n                company=company,\n                cents=cents,\n                comment=comment,\n            )\n        )\n    return out"}, "observation": "已修改 src/invoices.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 13, "thought": "Now fix `src/csvmaker.py` - `write_csv` needs proper formatting and CSV quoting:\n", "calls": [{"name": "read_file", "args": {"path": "src/csvmaker.py"}, "observation": " 1| HEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n 2| \n 3| \n 4| def write_csv(invoices):\n 5|     lines = [\",\".join(HEADER)]\n 6|     for rec in invoices:\n 7|         lines.append(\n 8|             \",\".join(\n 9|                 [\n10|                     str(rec.line_id),\n11|                     str(rec.company),\n12|                     str(rec.cents / 100),\n13|                     str(rec.comment),\n14|                 ]\n15|             )\n16|         )\n17|     return \"\\n\".join(lines) + \"\\n\"\n18| \n19| \n20| def stats(invoices):\n21|     invoices = list(invoices)\n22|     total = sum(r.cents for r in invoices)\n23|     payable = len(invoices)\n24|     avg = total // payable if payable else 0\n25|     return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}", "ok": true}]}, {"step": 14, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "src/csvmaker.py", "old_string": "HEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n\n\ndef write_csv(invoices):\n    lines = [\",\".join(HEADER)]\n    for rec in invoices:\n        lines.append(\n            \",\".join(\n                [\n                    str(rec.line_id),\n                    str(rec.company),\n                    str(rec.cents / 100),\n                    str(rec.comment),\n                ]\n            )\n        )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef stats(invoices):\n    invoices = list(invoices)\n    total = sum(r.cents for r in invoices)\n    payable = len(invoices)\n    avg = total // payable if payable else 0\n    return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}", "new_string": "import csv\nimport io\n\n\nHEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n\n\ndef _format_total(cents):\n    \"\"\"Format cents as a dollar string with exactly two decimal places.\"\"\"\n    sign = \"-\" if cents < 0 else \"\"\n    abs_cents = abs(cents)\n    dollars = abs_cents // 100\n    cents_part = abs_cents % 100\n    return f\"{sign}{dollars}.{cents_part:02d}\"\n\n\ndef _quote_csv_field(value):\n    \"\"\"Quote a value per CSV rules: if it contains comma, quote, or newline,\n    double any quotes and wrap in quotes.\"\"\"\n    s = str(value)\n    if \",\" in s or '\"' in s or \"\\n\" in s:\n        s = s.replace('\"', '\"\"')\n        s = f'\"{s}\"'\n    return s\n\n\ndef write_csv(invoices):\n    lines = [\",\".join(HEADER)]\n    for rec in invoices:\n        row = [\n            _quote_csv_field(rec.line_id),\n            _quote_csv_field(rec.company),\n            _format_total(rec.cents),\n            _quote_csv_field(rec.comment if rec.comment is not None else \"\"),\n        ]\n        lines.append(\",\".join(row))\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef stats(invoices):\n    invoices = list(invoices)\n    total = sum(r.cents for r in invoices)\n    payable = sum(1 for r in invoices if r.cents > 0)\n    if payable > 0:\n        avg = sum(r.cents for r in invoices if r.cents > 0) // payable\n    else:\n        avg = 0\n    return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}"}, "observation": "已修改 src/csvmaker.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 15, "thought": "", "calls": [{"name": "run_tests", "args": {"target": ""}, "observation": "exit_code=2\n==================================== ERRORS ====================================\n____________________ ERROR collecting tests/test_export.py _____________________\ntests/test_export.py:9: in <module>\n    invoices = parse_lines(rows)\n               ^^^^^^^^^^^^^^^^^\nsrc/invoices.py:27: in parse_lines\n    cents_stripped = _strip(cents_raw)\n                     ^^^^^^^^^^^^^^^^^\nsrc/invoices.py:15: in _strip\n    return s.strip()\n           ^^^^^^^\nE   AttributeError: 'int' object has no attribute 'strip'\n=========================== short test summary info ============================\nERROR tests/test_export.py - AttributeError: 'int' object has no attribute 's...\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!", "ok": true}]}, {"step": 16, "thought": "", "calls": [{"name": "edit_file", "args": {"path": "src/invoices.py", "new_string": "def _strip(s):\n    if s is None:\n        return \"\"\n    if not isinstance(s, str):\n        return str(s).strip()\n    return s.strip()", "old_string": "def _strip(s):\n    if s is None:\n        return \"\"\n    return s.strip()"}, "observation": "已修改 src/invoices.py：替换 1 处，新内容出现 1 次", "ok": true}]}, {"step": 17, "thought": "", "calls": [{"name": "read_file", "args": {"path": "src/invoices.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class InvoiceLine:\n 6|     line_id: str\n 7|     company: str\n 8|     cents: int\n 9|     comment: str | None = None\n10| \n11| \n12| def _strip(s):\n13|     if s is None:\n14|         return \"\"\n15|     if not isinstance(s, str):\n16|         return str(s).strip()\n17|     return s.strip()\n18| \n19| \n20| def parse_lines(rows):\n21|     out = []\n22|     for row in rows:\n23|         company_raw = row.get(\"company\")\n24|         company = _strip(company_raw)\n25|         if company == \"\":\n26|             company = \"GENERAL\"\n27| \n28|         cents_raw = row.get(\"cents\")\n29|         cents_stripped = _strip(cents_raw)\n30|         if cents_stripped == \"\":\n31|             cents = 0\n32|         else:\n33|             # Remove thousand-separator commas, then parse\n34|             cleaned = cents_stripped.replace(\",\", \"\")\n35|             try:\n36|                 cents = int(cleaned)\n37|             except ValueError:\n38|                 raise ValueError(f\"Cannot parse cents: {cents_raw!r}\")\n39| \n40|         comment = row.get(\"comment\")\n41|         if comment is None:\n42|             comment = \"\"\n43| \n44|         out.append(\n45|             InvoiceLine(\n46|                 line_id=str(row[\"line_id\"]),\n47|                 company=company,\n48|                 cents=cents,\n49|                 comment=comment,\n50|             )\n51|         )\n52|     return out\n53| \n54| \n55| def is_payable(record):\n56|     return record.cents > 0", "ok": true}]}, {"step": 18, "thought": "", "calls": [{"name": "read_file", "args": {"path": "src/invoices.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class InvoiceLine:\n 6|     line_id: str\n 7|     company: str\n 8|     cents: int\n 9|     comment: str | None = None\n10| \n11| \n12| def _strip(s):\n13|     if s is None:\n14|         return \"\"\n15|     if not isinstance(s, str):\n16|         return str(s).strip()\n17|     return s.strip()\n18| \n19| \n20| def parse_lines(rows):\n21|     out = []\n22|     for row in rows:\n23|         company_raw = row.get(\"company\")\n24|         company = _strip(company_raw)\n25|         if company == \"\":\n26|             company = \"GENERAL\"\n27| \n28|         cents_raw = row.get(\"cents\")\n29|         cents_stripped = _strip(cents_raw)\n30|         if cents_stripped == \"\":\n31|             cents = 0\n32|         else:\n33|             # Remove thousand-separator commas, then parse\n34|             cleaned = cents_stripped.replace(\",\", \"\")\n35|             try:\n36|                 cents = int(cleaned)\n37|             except ValueError:\n38|                 raise ValueError(f\"Cannot parse cents: {cents_raw!r}\")\n39| \n40|         comment = row.get(\"comment\")\n41|         if comment is None:\n42|             comment = \"\"\n43| \n44|         out.append(\n45|             InvoiceLine(\n46|                 line_id=str(row[\"line_id\"]),\n47|                 company=company,\n48|                 cents=cents,\n49|                 comment=comment,\n50|             )\n51|         )\n52|     return out\n53| \n54| \n55| def is_payable(record):\n56|     return record.cents > 0", "ok": true}]}, {"step": 19, "thought": "", "calls": [{"name": "run_tests", "args": {"target": ""}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 20, "thought": "All tests pass. Let me verify the final state of the modified files:\n", "calls": [{"name": "read_file", "args": {"path": "src/invoices.py"}, "observation": " 1| from dataclasses import dataclass\n 2| \n 3| \n 4| @dataclass(frozen=True)\n 5| class InvoiceLine:\n 6|     line_id: str\n 7|     company: str\n 8|     cents: int\n 9|     comment: str | None = None\n10| \n11| \n12| def _strip(s):\n13|     if s is None:\n14|         return \"\"\n15|     if not isinstance(s, str):\n16|         return str(s).strip()\n17|     return s.strip()\n18| \n19| \n20| def parse_lines(rows):\n21|     out = []\n22|     for row in rows:\n23|         company_raw = row.get(\"company\")\n24|         company = _strip(company_raw)\n25|         if company == \"\":\n26|             company = \"GENERAL\"\n27| \n28|         cents_raw = row.get(\"cents\")\n29|         cents_stripped = _strip(cents_raw)\n30|         if cents_stripped == \"\":\n31|             cents = 0\n32|         else:\n33|             # Remove thousand-separator commas, then parse\n34|             cleaned = cents_stripped.replace(\",\", \"\")\n35|             try:\n36|                 cents = int(cleaned)\n37|             except ValueError:\n38|                 raise ValueError(f\"Cannot parse cents: {cents_raw!r}\")\n39| \n40|         comment = row.get(\"comment\")\n41|         if comment is None:\n42|             comment = \"\"\n43| \n44|         out.append(\n45|             InvoiceLine(\n46|                 line_id=str(row[\"line_id\"]),\n47|                 company=company,\n48|                 cents=cents,\n49|                 comment=comment,\n50|             )\n51|         )\n52|     return out\n53| \n54| \n55| def is_payable(record):\n56|     return record.cents > 0", "ok": true}, {"name": "read_file", "args": {"path": "src/csvmaker.py"}, "observation": " 1| import csv\n 2| import io\n 3| \n 4| \n 5| HEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n 6| \n 7| \n 8| def _format_total(cents):\n 9|     \"\"\"Format cents as a dollar string with exactly two decimal places.\"\"\"\n10|     sign = \"-\" if cents < 0 else \"\"\n11|     abs_cents = abs(cents)\n12|     dollars = abs_cents // 100\n13|     cents_part = abs_cents % 100\n14|     return f\"{sign}{dollars}.{cents_part:02d}\"\n15| \n16| \n17| def _quote_csv_field(value):\n18|     \"\"\"Quote a value per CSV rules: if it contains comma, quote, or newline,\n19|     double any quotes and wrap in quotes.\"\"\"\n20|     s = str(value)\n21|     if \",\" in s or '\"' in s or \"\\n\" in s:\n22|         s = s.replace('\"', '\"\"')\n23|         s = f'\"{s}\"'\n24|     return s\n25| \n26| \n27| def write_csv(invoices):\n28|     lines = [\",\".join(HEADER)]\n29|     for rec in invoices:\n30|         row = [\n31|             _quote_csv_field(rec.line_id),\n32|             _quote_csv_field(rec.company),\n33|             _format_total(rec.cents),\n34|             _quote_csv_field(rec.comment if rec.comment is not None else \"\"),\n35|         ]\n36|         lines.append(\",\".join(row))\n37|     return \"\\n\".join(lines) + \"\\n\"\n38| \n39| \n40| def stats(invoices):\n41|     invoices = list(invoices)\n42|     total = sum(r.cents for r in invoices)\n43|     payable = sum(1 for r in invoices if r.cents > 0)\n44|     if payable > 0:\n45|         avg = sum(r.cents for r in invoices if r.cents > 0) // payable\n46|     else:\n47|         avg = 0\n48|     return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}", "ok": true}]}, {"step": 21, "thought": "", "calls": [{"name": "run_tests", "args": {"target": ""}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 22, "thought": "", "calls": [{"name": "run_tests", "args": {"target": ""}, "observation": "exit_code=0\n..                                                                       [100%]", "ok": true}]}, {"step": 23, "thought": "All tests pass. Here's a summary of the changes made:\n\n### `src/invoices.py` — `parse_lines` fixes:\n- Added `_strip()` helper that safely handles `None`, non-string types, and strips whitespace\n- **company**: strips whitespace; falls back to `\"GENERAL\"` when stripped result is empty (covers missing, `None`, full‑space strings)\n- **cents**: strips whitespace; if empty after strip → `0`; otherwise removes thousand‑separator commas and parses as integer; raises `ValueError` for unparseable strings; also accepts `None`/missing → `0`\n- **comment**: `None` is converted to `\"\"` (no change in logic but made explicit)\n\n### `src/csvmaker.py` — `write_csv` and `stats` fixes:\n- **`write_csv`**: \n  - Total formatted as `$XX.XX` (two decimal places, negative sign prefix)\n  - All string fields (`line_id`, `company`, `comment`) are CSV‑quoted via `_quote_csv_field`: wrapped in double quotes and internal quotes doubled when the field contains commas, quotes, or newlines\n  - `None` comment outputs empty field (not the literal `None`)\n- **`stats`**: \n  - `payable` counts only rows with `cents > 0`\n  - `mean_cents` computes integer‑floor average over only the payable (cents > 0) rows; `0` when no payable rows exist\n\n### `tests/test_export.py` — unchanged, all 2 tests pass.", "calls": []}], "edits": [{"step": 10, "path": "src/invoices.py", "old": "def parse_lines(rows):\n    out = []\n    for row in rows:\n        total = row.get(\"cents\")\n        out.append(\n            InvoiceLine(\n                line_id=str(row[\"line_id\"]),\n                company=row.get(\"company\") or \"GENERAL\",\n                cents=int(total) if total is not None and total != \"\" else 0,\n                comment=row.get(\"comment\"),\n            )\n        )\n    return out", "new": ""}, {"step": 12, "path": "src/invoices.py", "old": "def parse_lines(rows):\n    out = []\n    for row in rows:\n        total = row.get(\"cents\")\n        out.append(\n            InvoiceLine(\n                line_id=str(row[\"line_id\"]),\n                company=row.get(\"company\") or \"GENERAL\",\n                cents=int(total) if total is not None and total != \"\" else 0,\n                comment=row.get(\"comment\"),\n            )\n        )\n    return out", "new": "def _strip(s):\n    if s is None:\n        return \"\"\n    return s.strip()\n\n\ndef parse_lines(rows):\n    out = []\n    for row in rows:\n        company_raw = row.get(\"company\")\n        company = _strip(company_raw)\n        if company == \"\":\n            company = \"GENERAL\"\n\n        cents_raw = row.get(\"cents\")\n        cents_stripped = _strip(cents_raw)\n        if cents_stripped == \"\":\n            cents = 0\n        else:\n            # Remove thousand-separator commas, then parse\n            cleaned = cents_stripped.replace(\",\", \"\")\n            try:\n                cents = int(cleaned)\n            except ValueError:\n                raise ValueError(f\"Cannot parse cents: {cents_raw!r}\")\n\n        comment = row.get(\"comment\")\n        if comment is None:\n            comment = \"\"\n\n        out.append(\n            InvoiceLine(\n                line_id=str(row[\"line_id\"]),\n                company=company,\n                cents=cents,\n                comment=comment,\n            )\n        )\n    return out"}, {"step": 14, "path": "src/csvmaker.py", "old": "HEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n\n\ndef write_csv(invoices):\n    lines = [\",\".join(HEADER)]\n    for rec in invoices:\n        lines.append(\n            \",\".join(\n                [\n                    str(rec.line_id),\n                    str(rec.company),\n                    str(rec.cents / 100),\n                    str(rec.comment),\n                ]\n            )\n        )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef stats(invoices):\n    invoices = list(invoices)\n    total = sum(r.cents for r in invoices)\n    payable = len(invoices)\n    avg = total // payable if payable else 0\n    return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}", "new": "import csv\nimport io\n\n\nHEADER = [\"line_id\", \"company\", \"total\", \"comment\"]\n\n\ndef _format_total(cents):\n    \"\"\"Format cents as a dollar string with exactly two decimal places.\"\"\"\n    sign = \"-\" if cents < 0 else \"\"\n    abs_cents = abs(cents)\n    dollars = abs_cents // 100\n    cents_part = abs_cents % 100\n    return f\"{sign}{dollars}.{cents_part:02d}\"\n\n\ndef _quote_csv_field(value):\n    \"\"\"Quote a value per CSV rules: if it contains comma, quote, or newline,\n    double any quotes and wrap in quotes.\"\"\"\n    s = str(value)\n    if \",\" in s or '\"' in s or \"\\n\" in s:\n        s = s.replace('\"', '\"\"')\n        s = f'\"{s}\"'\n    return s\n\n\ndef write_csv(invoices):\n    lines = [\",\".join(HEADER)]\n    for rec in invoices:\n        row = [\n            _quote_csv_field(rec.line_id),\n            _quote_csv_field(rec.company),\n            _format_total(rec.cents),\n            _quote_csv_field(rec.comment if rec.comment is not None else \"\"),\n        ]\n        lines.append(\",\".join(row))\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef stats(invoices):\n    invoices = list(invoices)\n    total = sum(r.cents for r in invoices)\n    payable = sum(1 for r in invoices if r.cents > 0)\n    if payable > 0:\n        avg = sum(r.cents for r in invoices if r.cents > 0) // payable\n    else:\n        avg = 0\n    return {\"sum_cents\": total, \"payable\": payable, \"mean_cents\": avg}"}, {"step": 16, "path": "src/invoices.py", "old": "def _strip(s):\n    if s is None:\n        return \"\"\n    return s.strip()", "new": "def _strip(s):\n    if s is None:\n        return \"\"\n    if not isinstance(s, str):\n        return str(s).strip()\n    return s.strip()"}]}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderSummaryBox() {
+  const host = document.getElementById('summarybox');
+  const edits = DATA.timeline.edits || [];
+  const final = DATA.result.final_content;
+  const details = el('details', 'fold');
+  const summary = el('summary', null,
+    edits.length ? `代码改动（${edits.length} 处）与模型结论 — 点开查看` : '代码改动与模型结论 — 点开查看');
+  details.appendChild(summary);
+  if (!edits.length) {
+    details.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+  }
+  for (const edit of edits) {
+    const item = el('div', 'edit-item');
+    item.appendChild(el('div', 'tool-name', edit.path || '(未标注文件)'));
+    item.appendChild(el('div', 'diff-label', '修改前'));
+    item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
+    item.appendChild(el('div', 'diff-label', '修改后'));
+    item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
+    details.appendChild(item);
+  }
+  details.appendChild(el('h3', null, '模型结论'));
+  if (final) {
+    details.appendChild(el('pre', 'args', final));
+  } else {
+    details.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+  }
+  host.appendChild(details);
+}
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const modelShort = String(r.model || '').replace(/^.*\//, '');
+  const items = [
+    ['任务', r.task_id],
+    ['模型', modelShort],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    const val = el('div', 'meta-value', v);
+    val.title = String(v);
+    cell.appendChild(val);
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    const box = el('div', 'goal-body');
+    for (const line of String(DATA.timeline.goal).split(/\n+/)) {
+      if (line.trim()) box.appendChild(el('p', 'goal-line', line.trim()));
+    }
+    goal.appendChild(box);
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderSummaryBox();
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>

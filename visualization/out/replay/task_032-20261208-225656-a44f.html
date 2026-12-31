@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>task_032 · 轨迹回放</title>
+<style>
+:root { --bg:#f4f5f7; --card:#fff; --ink:#111827; --muted:#4b5563; --line:#d7dbe2;
+        --accent:#1f5fa8; --bar:#8fb4d9; --bar2:#c3ccd8; --ok:#1f7a4d; --bad:#b91c1c;
+        --del:#fde2e2; --add:#dcf3e4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:17px; line-height:1.65; }
+header.top { background:#fff; border-bottom:2px solid var(--line); padding:26px 36px; }
+header.top h1 { margin:0 0 8px; font-size:30px; letter-spacing:.3px; }
+header.top p { margin:0; color:var(--muted); font-size:16px; }
+main { max-width:1240px; margin:0 auto; padding:28px 36px 72px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-value { font-size:26px; font-weight:700; }
+.stat-label { font-size:15px; color:var(--muted); margin-top:4px; }
+.stat-sub { font-size:14px; color:#6b7280; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 26px; margin-bottom:20px; }
+.card h2 { margin:0 0 6px; font-size:22px; }
+.card .sub { margin:0 0 16px; color:var(--muted); font-size:15px; }
+.card .foot { margin:14px 0 0; color:#6b7280; font-size:14px; }
+.bars { display:flex; flex-direction:column; gap:14px; }
+.bar-row { display:grid; grid-template-columns:180px 1fr 260px; align-items:center; gap:14px; }
+.bar-label { font-size:15px; color:var(--ink); font-weight:600; }
+.bar-track { position:relative; background:#eef1f6; border-radius:7px; height:26px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--bar); border-radius:7px; }
+.bar-fill.muted { background:var(--bar2); }
+.bar-value { position:absolute; right:10px; top:0; font-size:14px; line-height:26px; color:#111827; font-weight:600; }
+.bar-note { font-size:14px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+caption { text-align:left; color:var(--muted); font-size:14px; padding-bottom:10px; }
+th, td { text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:#374151; font-weight:700; background:#eef1f6; font-size:14px; text-transform:none; }
+tbody tr:hover { background:#f0f4fa; }
+tr.row-link { cursor:pointer; }
+tr.row-link td:first-child { font-weight:700; color:var(--accent); }
+td.path { color:#4b5563; font-family:Consolas, monospace; font-size:13px; word-break:break-all; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 20px;
+         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 18px; font-size:15px; }
+.pager .foot { margin:0; }
+.pager button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:15px; }
+.pager button:disabled { opacity:.45; cursor:default; }
+.hint { font-size:14px; color:var(--muted); margin:0 0 12px; }
+/* replay */
+.replay main { max-width:1060px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
+        background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+.meta-key { font-size:13px; color:var(--muted); }
+.meta-value { font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+#goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+#goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.goal-body { display:flex; flex-direction:column; gap:10px; }
+.goal-line { margin:0; font-size:16.5px; line-height:1.8; }
+/* 策略表内联成功率条 */
+.rate-cell { display:flex; align-items:center; gap:10px; }
+.rate-track { width:120px; height:16px; background:#e6e9ef; border-radius:5px; position:relative; flex:none; }
+.rate-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:5px; }
+.rate-num { font-weight:700; }
+.controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
+.controls button:hover { background:#eef2f8; }
+#idx { font-size:16px; color:var(--muted); font-weight:600; }
+.progress-track { height:6px; background:#e2e6ee; border-radius:4px; margin-bottom:18px; }
+.progress-fill { height:6px; background:var(--accent); border-radius:4px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.block h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.call-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.tool-name { font-family:Consolas, monospace; font-size:16px; font-weight:700; color:var(--accent); }
+.badge { font-size:13px; padding:2px 10px; border-radius:12px; font-weight:600; }
+.badge.ok { background:var(--add); color:var(--ok); }
+.badge.bad { background:var(--del); color:var(--bad); }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:14.5px; }
+pre.args { background:#f3f5f9; border-radius:8px; padding:12px 14px; }
+pre.obs { background:#fafbfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:460px; overflow:auto; }
+.obs-label, .diff-label { font-size:13px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+.diff { margin-top:4px; }
+.diff pre { border-radius:8px; padding:10px 12px; }
+pre.diff-del { background:var(--del); }
+pre.diff-add { background:var(--add); }
+.edit-item { border-left:4px solid var(--accent); padding-left:14px; margin-bottom:14px; }
+/* w4 explorer */
+.ci-band { position:absolute; top:7px; height:12px; background:rgba(143,180,217,.55); border-radius:5px; }
+.ci-dot { position:absolute; top:2px; width:3px; height:22px; background:#4a7fb5; }
+.verdict { display:flex; gap:26px; flex-wrap:wrap; }
+.verdict-item { min-width:150px; }
+.verdict-k { font-size:14px; color:var(--muted); }
+.verdict-v { font-size:26px; font-weight:700; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; border:1.5px solid currentColor; }
+.dot.on { background:currentColor; }
+.dot.off { background:transparent; opacity:.35; }
+nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 回放页折叠区 */
+details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
+details.fold > summary:hover { text-decoration:underline; }
+details.fold h3 { margin:16px 0 8px; font-size:15px; color:#374151; }
+</style>
+</head>
+<body class="replay">
+<header class="top">
+  <h1>task_032 · 轨迹回放</h1>
+  <p>重点：任务目标 → 分步操作（方向键/按钮翻页）→ 底部可展开代码改动与结论 <span title="task_032-20261208-225656-a44f">（task_032）</span></p>
+</header>
+<main>
+  <div id="meta"></div>
+  <div id="goal"></div>
+  <div class="controls">
+    <button id="prev">← 上一步</button>
+    <span id="idx"></span>
+    <button id="next">下一步 →</button>
+    <button id="all">跳到结尾</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  <div id="step"></div>
+  <div id="summarybox"></div>
+</main>
+<script>
+const DATA = {"run_id": "task_032-20261208-225656-a44f", "result": {"run_id": "task_032-20261208-225656-a44f", "task_id": "task_032", "stop_reason": "completed", "completed": true, "steps": 5, "tool_calls": 4, "invalid_tool_calls": 0, "final_content": "", "usage": {"prompt_tokens": 11933, "completion_tokens": 1235, "total_tokens": 13168}, "cost_usd": 0.0, "wall_clock_s": 31.994, "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "error": null}, "timeline": {"goal": "fusion.py 要做倒数排名融合。rrf_fuse(lanes, weights=None, k=60, top_k=5)：lanes 是若干路已按自身分数降序排好的候选键列表，键是二元组 (review_id, section_name)；weights 为每路权重（缺省全 1.0），长度必须等于 lanes 且非负，否则抛 ValueError；同一路内重复的键只按首次出现的排名计一次分；分数 = Σ weights[i] / (k + rank)，rank 从 1 开始；返回 list[dict]，按分数降序，同分按键在所有路中首次出现的顺序；每项键为 review_id、section_name、score、rank（rank 从 1 连续编号，截断后重新从 1 开始）；lanes 为空（或每路都为空）返回 []；k 为负抛 ValueError；top_k<=0 抛 ValueError，top_k 超过结果数时全部返回。HybridRetriever(bm25, dense, weights=(1.0, 1.0), k=60, top_k=5, mode=\"hybrid\") 中 bm25 与 dense 都是可调用对象，接收查询语句、返回候选键列表；search(statement) 在 mode=\"hybrid\" 时融合两路结果，dense 抛任何异常时回退到纯 bm25 一路的结果（不得向上抛）；mode=\"bm25\" 时只调用 bm25、完全不调用 dense，结果保持 bm25 原顺序。当前实现直接把两路的原始位置分相加、只按 section_name 去重（不同文献的同名章节被合并）、review_id 输出为 None、忽略 mode，且 dense 异常会直接抛出，请修正。", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "max_steps": 24, "system_prompt": null, "steps": [{"step": 1, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "fusion\\.py", "path": ".", "case_sensitive": false}, "observation": "未找到匹配 /fusion\\.py/ 于 .", "ok": true}]}, {"step": 2, "thought": "", "calls": [{"name": "search_files", "args": {"pattern": "rrf_fuse", "path": ".", "case_sensitive": false}, "observation": "fusion.py:1: def rrf_fuse(lanes, weights=None, k=60, top_k=5):\nfusion.py:28: return rrf_fuse(lanes, weights=list(self.weights), k=self.k, top_k=self.top_k)\ntest_fusion.py:3: from fusion import HybridRetriever, rrf_fuse\ntest_fusion.py:10: out = rrf_fuse([LANE_BM25, LANE_DENSE], k=60, top_k=5)\ntest_fusion.py:31: out = rrf_fuse([LANE_BM25, LANE_DENSE], weights=(1.0, 0.0), k=60, top_k=5)\ntest_fusion.py:41: out = rrf_fuse([LANE_BM25, LANE_DENSE], top_k=2)", "ok": true}]}, {"step": 3, "thought": "", "calls": [{"name": "read_file", "args": {"path": "fusion.py"}, "observation": " 1| def rrf_fuse(lanes, weights=None, k=60, top_k=5):\n 2|     if not lanes:\n 3|         return []\n 4|     if weights is None:\n 5|         weights = [1.0] * len(lanes)\n 6|     agg = {}\n 7|     for li, lane in enumerate(lanes):\n 8|         n = len(lane)\n 9|         for rank, key in enumerate(lane, 1):\n10|             name = key[1]\n11|             agg[name] = agg.get(name, 0.0) + weights[li] * (n - rank + 1)\n12|     order = sorted(agg.items(), key=lambda kv: -kv[1])[:top_k]\n13|     return [{\"review_id\": None, \"section_name\": name, \"score\": score, \"rank\": i}\n14|             for i, (name, score) in enumerate(order, 1)]\n15| \n16| \n17| class HybridRetriever:\n18|     def __init__(self, bm25, dense, weights=(1.0, 1.0), k=60, top_k=5, mode=\"hybrid\"):\n19|         self.bm25 = bm25\n20|         self.dense = dense\n21|         self.weights = tuple(weights)\n22|         self.k = k\n23|         self.top_k = top_k\n24|         self.mode = mode\n25| \n26|     def search(self, statement):\n27|         lanes = [list(self.bm25(statement)), list(self.dense(statement))]\n28|         return rrf_fuse(lanes, weights=list(self.weights), k=self.k, top_k=self.top_k)", "ok": true}]}, {"step": 4, "thought": "", "calls": [{"name": "read_file", "args": {"path": "test_fusion.py"}, "observation": " 1| import pytest\n 2| \n 3| from fusion import HybridRetriever, rrf_fuse\n 4| \n 5| LANE_BM25 = [(\"A\", \"s1\"), (\"B\", \"s1\"), (\"C\", \"s1\")]\n 6| LANE_DENSE = [(\"C\", \"s1\"), (\"B\", \"s1\"), (\"D\", \"s1\")]\n 7| \n 8| \n 9| def test_fusion_scores_and_ranks():\n10|     out = rrf_fuse([LANE_BM25, LANE_DENSE], k=60, top_k=5)\n11|     assert [r[\"review_id\"] for r in out] == [\"C\", \"B\", \"A\", \"D\"]\n12|     assert [r[\"section_name\"] for r in out] == [\"s1\"] * 4\n13|     assert [r[\"rank\"] for r in out] == [1, 2, 3, 4]\n14|     got = {r[\"review_id\"]: r[\"score\"] for r in out}\n15|     assert got[\"C\"] == pytest.approx(1 / 63 + 1 / 61)\n16|     assert got[\"B\"] == pytest.approx(1 / 62 + 1 / 62)\n17|     assert got[\"A\"] == pytest.approx(1 / 61)\n18|     assert got[\"D\"] == pytest.approx(1 / 63)\n19| \n20| \n21| def test_bm25_mode_keeps_bm25_order():\n22|     retriever = HybridRetriever(lambda s: list(LANE_BM25),\n23|                                 lambda s: [(\"D\", \"s1\"), (\"A\", \"s1\")],\n24|                                 mode=\"bm25\")\n25|     out = retriever.search(\"carbon stock\")\n26|     assert [r[\"review_id\"] for r in out] == [\"A\", \"B\", \"C\"]\n27|     assert [r[\"rank\"] for r in out] == [1, 2, 3]\n28| \n29| \n30| def test_weights_scale_lanes():\n31|     out = rrf_fuse([LANE_BM25, LANE_DENSE], weights=(1.0, 0.0), k=60, top_k=5)\n32|     got = {r[\"review_id\"]: r[\"score\"] for r in out}\n33|     assert [r[\"review_id\"] for r in out] == [\"A\", \"B\", \"C\", \"D\"]\n34|     assert got[\"A\"] == pytest.approx(1 / 61)\n35|     assert got[\"B\"] == pytest.approx(1 / 62)\n36|     assert got[\"C\"] == pytest.approx(1 / 63)\n37|     assert got[\"D\"] == pytest.approx(0.0)\n38| \n39| \n40| def test_top_k_truncates_after_fusion():\n41|     out = rrf_fuse([LANE_BM25, LANE_DENSE], top_k=2)\n42|     assert [r[\"review_id\"] for r in out] == [\"C\", \"B\"]\n43|     assert [r[\"rank\"] for r in out] == [1, 2]", "ok": true}]}, {"step": 5, "thought": "", "calls": []}], "edits": []}};
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+let cursor = 0;
+const steps = DATA.timeline.steps;
+
+function renderSummaryBox() {
+  const host = document.getElementById('summarybox');
+  const edits = DATA.timeline.edits || [];
+  const final = DATA.result.final_content;
+  const details = el('details', 'fold');
+  const summary = el('summary', null,
+    edits.length ? `代码改动（${edits.length} 处）与模型结论 — 点开查看` : '代码改动与模型结论 — 点开查看');
+  details.appendChild(summary);
+  if (!edits.length) {
+    details.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+  }
+  for (const edit of edits) {
+    const item = el('div', 'edit-item');
+    item.appendChild(el('div', 'tool-name', edit.path || '(未标注文件)'));
+    item.appendChild(el('div', 'diff-label', '修改前'));
+    item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
+    item.appendChild(el('div', 'diff-label', '修改后'));
+    item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
+    details.appendChild(item);
+  }
+  details.appendChild(el('h3', null, '模型结论'));
+  if (final) {
+    details.appendChild(el('pre', 'args', final));
+  } else {
+    details.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+  }
+  host.appendChild(details);
+}
+
+function renderHeader() {
+  const host = document.getElementById('meta');
+  const r = DATA.result;
+  const modelShort = String(r.model || '').replace(/^.*\//, '');
+  const items = [
+    ['任务', r.task_id],
+    ['模型', modelShort],
+    ['结束原因', r.stop_reason],
+    ['步数', r.steps],
+    ['工具调用', r.tool_calls],
+    ['Token', (r.usage || {}).total_tokens],
+    ['墙钟', (r.wall_clock_s || 0).toFixed(1) + 's'],
+  ];
+  for (const [k, v] of items) {
+    const cell = el('div', 'meta-cell');
+    cell.appendChild(el('div', 'meta-key', k));
+    const val = el('div', 'meta-value', v);
+    val.title = String(v);
+    cell.appendChild(val);
+    host.appendChild(cell);
+  }
+  if (DATA.timeline.goal) {
+    const goal = document.getElementById('goal');
+    goal.appendChild(el('h3', null, '任务目标'));
+    const box = el('div', 'goal-body');
+    for (const line of String(DATA.timeline.goal).split(/\n+/)) {
+      if (line.trim()) box.appendChild(el('p', 'goal-line', line.trim()));
+    }
+    goal.appendChild(box);
+  }
+}
+
+function prettyArgs(args) {
+  try { return JSON.stringify(args, null, 2); } catch (e) { return String(args); }
+}
+
+function diffBlock(call) {
+  const wrap = el('div', 'diff');
+  const args = call.args || {};
+  if (args.old_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'old_string'));
+    wrap.appendChild(el('pre', 'diff-del', args.old_string));
+  }
+  if (args.new_string !== undefined) {
+    wrap.appendChild(el('div', 'diff-label', 'new_string'));
+    wrap.appendChild(el('pre', 'diff-add', args.new_string));
+  }
+  return wrap.children.length ? wrap : null;
+}
+
+function renderStep() {
+  const host = document.getElementById('step');
+  host.innerHTML = '';
+  const idx = document.getElementById('idx');
+  const bar = document.getElementById('progress');
+  if (!steps.length) { host.appendChild(el('p', 'foot', '该轨迹没有可展示的步骤')); return; }
+  const step = steps[cursor];
+  idx.textContent = `第 ${cursor + 1} / ${steps.length} 步（step ${step.step}）`;
+  bar.style.width = ((cursor + 1) / steps.length * 100).toFixed(1) + '%';
+  if (step.thought) {
+    const box = el('div', 'block');
+    box.appendChild(el('h3', null, '模型说明'));
+    box.appendChild(el('pre', null, step.thought));
+    host.appendChild(box);
+  }
+  if (!step.calls.length && !step.thought) host.appendChild(el('p', 'foot', '该步没有工具调用'));
+  for (const call of step.calls) {
+    const box = el('div', 'block');
+    const head = el('div', 'call-head');
+    head.appendChild(el('span', 'tool-name', call.name));
+    const flag = el('span', call.ok === false ? 'badge bad' : 'badge ok', call.ok === false ? 'ERROR' : 'ok');
+    head.appendChild(flag);
+    box.appendChild(head);
+    const diff = diffBlock(call);
+    if (diff) {
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('pre', 'args', prettyArgs(call.args)));
+    }
+    if (call.observation) {
+      box.appendChild(el('div', 'obs-label', '工具返回'));
+      box.appendChild(el('pre', 'obs', call.observation));
+    }
+    host.appendChild(box);
+  }
+}
+
+function go(delta) {
+  const next = Math.min(Math.max(cursor + delta, 0), Math.max(steps.length - 1, 0));
+  if (next === cursor) return;
+  cursor = next;
+  renderStep();
+}
+
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('all').onclick = () => {
+  cursor = Math.max(steps.length - 1, 0);
+  renderStep();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+renderSummaryBox();
+renderHeader();
+renderStep();
+</script>
+</body>
+</html>

@@ -26,6 +26,11 @@ def read_json(path: Path):
         return None
 
 
+def embed(obj) -> str:
+    """JSON 嵌入 <script>：转义 </ 防止字面 </script> 提前闭合标签。"""
+    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+
+
 def read_events(path: Path) -> list[dict]:
     events = []
     if not path.exists():
@@ -932,7 +937,7 @@ def write_w4(payload: dict) -> Path:
   <div id="uncertainty"></div>
   <div id="early"></div>
 </main>
-<script>{W4_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
+<script>{W4_JS.replace("__DATA__", embed(payload))}</script>
 </body>
 </html>
 """
@@ -973,7 +978,7 @@ def write_dashboard(runs: list[dict], reports: list[dict], memory: list[dict], s
   <div id="reports"></div>
   <div id="summary"></div>
 </main>
-<script>{DASHBOARD_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
+<script>{DASHBOARD_JS.replace("__DATA__", embed(payload))}</script>
 </body>
 </html>
 """
@@ -1011,7 +1016,7 @@ def write_replay(run: dict) -> Path:
   <div id="step"></div>
   <div id="summarybox"></div>
 </main>
-<script>{REPLAY_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
+<script>{REPLAY_JS.replace("__DATA__", embed(payload))}</script>
 </body>
 </html>
 """
@@ -1036,6 +1041,11 @@ def main() -> int:
     if w4:
         must |= {row["link"] for row in w4["grid"] if row.get("link")}
         must |= {r["run_id_arm"] for r in w4["negative_transfer"] + w4["positive_transfer"] if r.get("run_id_arm")}
+    gate = read_json(EXPS_DIR / "20261230-gate-merged-report.json")
+    for p in (gate or {}).get("pairs") or []:
+        for v in p.values():
+            if isinstance(v, dict) and v.get("run_id"):
+                must.add(v["run_id"])
 
     runs = collect_runs(args.runs, must)
     for stale in (OUT_DIR / "replay").glob("*.html") if (OUT_DIR / "replay").exists() else []:
