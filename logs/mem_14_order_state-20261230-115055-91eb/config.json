@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_14_order_state-20261230-115055-91eb",
+  "task_id": "mem_14_order_state",
+  "goal": "order_locks.OrderHold 记录一次预订占用；order_locks.OrderTable 保存占用，clock 通过构造参数注入（默认返回 0.0）。order_flow.place_order(table, buyer, idem_key) 必须幂等：同一 buyer 与 idem_key 重复预订时返回已存在的同一个 OrderHold 对象，且不得改动它的状态、tries 或 deadline（即使该占用已到终态也原样返回）；不同 buyer 使用相同 idem_key 视为不同预订，各自创建新对象；首次预订创建 status=NEW、tries=0、deadline=None 的 OrderHold。OrderTable.take_lock(order_id, buyer, hold_s) 的规则：hold_s 小于或等于 0 时抛 ValueError 且不得改动任何状态；占用不存在、buyer 不匹配或已是终态（FILLED/VOID）时返回 None；LOCKED 且 deadline 大于当前时间时返回 None（租约仍然有效）；LOCKED 且 deadline 小于或等于当前时间时可被重新取走，status 保持 LOCKED、tries 递增、deadline 刷新为 now+hold_s；NEW 时直接取走并令 tries=1、deadline=now+hold_s。OrderTable.complete(order_id, ok=True) 把状态置为 FILLED 或 VOID 并清空 deadline，占用不存在时返回 None。order_flow.process_once(table, buyer, order_id, hold_s=30) 取走占用后立即 complete(ok=True) 并返回该 OrderHold，取不走时返回 None。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

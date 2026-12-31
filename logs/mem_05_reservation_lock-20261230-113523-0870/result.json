@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_05_reservation_lock-20261230-113523-0870",
+  "task_id": "mem_05_reservation_lock",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 18,
+  "tool_calls": 14,
+  "invalid_tool_calls": 0,
+  "final_content": "**结论**\n\n修复了两个文件，确保 `locks.Hold` 记录预订、`locks.ReservationTable` 管理占用，且 `booking.reserve` 与 `booking.execute_once` 符合幂等与状态机规则：\n\n**`src/locks.py`** 修改：\n1. 新增 `find_hold(owner, key)` 方法，按 owner+key 在 `_holds` 中查找已有 Hold，用于 `reserve` 的幂等判断。\n2. 重写 `acquire(hold_id, owner, lease_s)` 为完整状态机：\n   - `lease_s <= 0` 时抛 `ValueError`，不得改动任何状态。\n   - 占用不存在、owner 不匹配或已是终态（COMMITTED/CANCELLED）时返回 None。\n   - `HELD` 且 `expires_at > now` 时返回 None（租约仍然有效）。\n   - `HELD` 且 `expires_at <= now` 时可被重新取走：`status` 保持 `HELD`、`attempts` 递增、`expires_at` 刷新为 `now+lease_s`。\n   - `PENDING` 时直接取走并令 `attempts=1`、`expires_at=now+lease_s`。\n3. `settle` 保持不变，存在性返回 None 时不改动状态。\n\n**`src/booking.py`** 修改：\n- `reserve(table, owner, key)` 改为先查找同一 `owner`+`key` 的现有 Hold，若存在则直接返回（保证幂等，返回同一对象且不改动其状态、`attempts` 或 `expires_at`）；不存在则创建新 Hold 并写入表。\n\n**验证**：`tests/test_booking.py` 两个测试全部通过（exit_code=0）。",
+  "usage": {
+    "prompt_tokens": 62928,
+    "completion_tokens": 9205,
+    "total_tokens": 72133
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 138.707,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

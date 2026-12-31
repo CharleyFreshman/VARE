@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-121003-6a28",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 21,
+  "tool_calls": 20,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. The fix is complete.\n\n**Summary of changes:**\n\n- **`src/inventory.py`**: Added `_parse_site()` to strip whitespace and fall back to `\"CENTRAL\"` for missing/None/all-whitespace. Added `_parse_int_with_commas()` to handle missing/None/empty→0, integers, thousand-separator commas (`\"1,200\"`→1200, `\"-30\"`→-30), and raise `ValueError` on unparseable stock values. `parse_stock` now uses these helpers.\n\n- **`src/statement.py`**: Added `_format_price_cents()` to format `unit_cents` as exactly two decimal places with negative sign front (`-10.50`). Added `_quote_csv()` for standard CSV quoting — labels with commas/quotes/newlines are wrapped in double quotes with internal quotes doubled; `None` outputs empty string. `write_statement` uses these and outputs the fixed header `part_no,site,stock,price,label` with row order matching input. `balance` was rewritten to compute `total_stock` (sum all), `usable` (count stock>0), `value_total_cents` (stock>0 rows' stock*unit_cents), and `avg_unit_cents` (floor average of unit_cents on stock>0 rows, 0 when no usable rows).\n\n- No changes to `parse_stock`'s signature or `StockLine` fields.",
+  "usage": {
+    "prompt_tokens": 98998,
+    "completion_tokens": 4950,
+    "total_tokens": 103948
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 70.942,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

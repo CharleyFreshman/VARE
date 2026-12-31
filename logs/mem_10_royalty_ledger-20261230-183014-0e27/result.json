@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-183014-0e27",
+  "task_id": "mem_10_royalty_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 11,
+  "tool_calls": 10,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes made:\n\n**`src/royalty_rows.py`** (`load_royalty`):\n- Region: strips whitespace, falls back to `\"GLOBAL\"` if missing/None/blank\n- Copies: handles `None`, `\"\"`, whitespace-only as `0`; also handles strings with thousand-separator commas (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`)\n- `royalty_cents`: `None`/empty → `0`\n- `annotation`: `None` → `\"\"` (empty string, not literal `\"None\"`)\n\n**`src/payout.py`** (`render_payout`):\n- Price formatted to exactly 2 decimal places (`10.00` not `10.0`)\n- `annotation` `None` renders as empty field, not the string `\"None\"`\n\n**`src/payout.py`** (`summarize`):\n- `total_copies`: sum of all rows' `copies` (including negative/zero)\n- `selling`: count of rows with `copies > 0`\n- `payout_cents`: only sums `copies * royalty_cents` where `copies > 0`\n- `avg_royalty_cents`: integer-downward average of `royalty_cents` from `copies > 0` rows only; `0` when no selling rows\n\n**Test results**: `exit_code=0` — all 2 tests pass.",
+  "usage": {
+    "prompt_tokens": 42454,
+    "completion_tokens": 5824,
+    "total_tokens": 48278
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 275.456,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

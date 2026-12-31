@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_09_invoice_contract-20261230-114952-69a1",
+  "task_id": "mem_09_invoice_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 15,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/invoices.py` — `parse_lines`\n- **company**: strips leading/trailing whitespace; falls back to `\"GENERAL\"` if missing, `None`, or whitespace-only\n- **cents**: handles `int` directly; for strings strips whitespace first, then removes thousand-separator commas (`,`) before parsing as `int`; empty/whitespace-only → `0`; unparseable → `ValueError`\n- **comment**: `None` → `\"\"`; otherwise converted via `str()`\n\n### `src/csvmaker.py` — `write_csv`\n- Uses `csv.writer` with `QUOTE_MINIMAL` and `lineterminator=\"\\n\"` so fields containing commas/quotes/newlines are automatically quoted/escaped per CSV spec\n- Total formatted to exactly two decimal places via `_format_total()` (e.g., `-10.50`, `0.00`)\n\n### `src/csvmaker.py` — `stats`\n- **payable**: counts only rows with `cents > 0`\n- **mean_cents**: integer-down average of only the payable rows' cents; `0` when no payable rows exist\n- **sum_cents**: sum of all rows' cents (unchanged behavior)",
+  "usage": {
+    "prompt_tokens": 64189,
+    "completion_tokens": 4075,
+    "total_tokens": 68264
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 59.159,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

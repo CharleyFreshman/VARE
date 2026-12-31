@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-175552-c3e7",
+  "task_id": "mem_10_royalty_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 14,
+  "tool_calls": 9,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes made:\n\n**`src/royalty_rows.py`:**\n- Added `_parse_copies()`: Handles `None`/empty/whitespace → 0; strips whitespace; removes thousand-separator commas; converts to `int`. Raises `ValueError` if unparseable.\n- Added `_parse_region()`: Strips whitespace; falls back to `\"GLOBAL\"` for `None`/empty/whitespace-only values.\n- Added `_parse_annotation()`: Returns `\"\"` for `None`, otherwise the value as-is.\n- Updated `load_royalty()` to use these helpers, keeping the same function signature and `RoyaltyLine` fields.\n\n**`src/payout.py`:**\n- `_format_price(cents)`: Formats as `$XX.XX` with exactly 2 decimal places, negative sign out front.\n- `_csv_escape(value)`: Standard CSV escaping — wraps in double quotes if value contains comma, quote, or newline, and doubles any internal quotes.\n- `render_payout()`: Uses `_format_price` for price (→ `10.00` not `10.0`), `_csv_escape` for annotation (→ `None` outputs empty field, not literal `None`).\n- `summarize()`: `selling` counts only `copies > 0` rows; `payout_cents` only sums `copies > 0` rows' `copies * royalty_cents`; `avg_royalty_cents` takes integer-down average of `royalty_cents` over `copies > 0` rows only; zero selling rows → both `payout_cents` and `avg_royalty_cents` are 0.\n\nAll test cases pass.",
+  "usage": {
+    "prompt_tokens": 50582,
+    "completion_tokens": 9890,
+    "total_tokens": 60472
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 404.008,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

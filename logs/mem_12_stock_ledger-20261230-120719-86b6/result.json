@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-120719-86b6",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 19,
+  "tool_calls": 21,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n### `src/inventory.py` — `parse_stock` fixes:\n- **Site**: Strips whitespace; falls back to `CENTRAL` when missing, `None`, or blank (instead of just `or \"CENTRAL\"` which didn't handle all-whitespace sites)\n- **Stock**: New `_parse_int_stock()` helper that handles `None`/`\"\"` → 0, integers pass through, strings with optional thousand commas (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`), surrounding whitespace allowed, and raises `ValueError` for truly unparseable input\n- **unit_cents**: New `_parse_unit_cents()` helper: `None`/`\"\"` → 0, otherwise `int()` cast; also handles integer inputs gracefully\n- **StockLine signature unchanged**\n\n### `src/statement.py` — fixes:\n- **`write_statement`**:\n  - Price formatted to exactly two decimal places (`10.00` not `10.0`) via `_format_price_cents()`\n  - `label=None` outputs empty string instead of literal `None`\n  - Labels containing commas, quotes, or newlines are CSV-escaped: wrapped in double quotes with quotes doubled for escape\n- **`balance`**:\n  - `total_stock`: sum of all rows' stock (including negatives/zero)\n  - `usable`: count of rows with `stock > 0`\n  - `value_total_cents`: only sums `stock * unit_cents` for rows where `stock > 0`\n  - `avg_unit_cents`: integer-down average of `unit_cents` over usable rows; 0 when no usable rows",
+  "usage": {
+    "prompt_tokens": 101061,
+    "completion_tokens": 5516,
+    "total_tokens": 106577
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 81.248,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

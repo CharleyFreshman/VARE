@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_04_ledger_contract-20261230-113626-dd0f",
+  "task_id": "mem_04_ledger_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 18,
+  "tool_calls": 17,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n### `src/entries.py`\n- Added `_parse_qty()` helper that handles `None`/blank→0, strips whitespace, removes thousand-separator commas (`\"1,200\"`→1200, `\"-30\"`→-30), and raises `ValueError` if unparseable.\n- `parse_entries()` now strips/trim `warehouse` and falls back to `\"MAIN\"` when missing/None/blank. Uses `_parse_qty()` for qty.\n\n### `src/report.py`\n- **`render()`**: Price formatted with `:.2f` so `10.00` not `10.0`.\n- **`render()`**: `None` note becomes empty string `\"\"` instead of literal `\"None\"`.\n- **`render()`**: Note CSV-escaped: if it contains comma, quote, or newline, wrapped in double quotes with internal quotes doubled.\n- **`totals()`**: `active` now only counts rows with `qty > 0` (was all rows).\n- **`totals()`**: `value_cents` only sums `qty > 0` rows.\n- **`totals()`**: `avg_price_cents` only over `qty > 0` rows; 0 when no active rows.\n\nAll existing tests pass.",
+  "usage": {
+    "prompt_tokens": 73432,
+    "completion_tokens": 4571,
+    "total_tokens": 78003
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 115.264,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

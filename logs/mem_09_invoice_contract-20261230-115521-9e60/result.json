@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_09_invoice_contract-20261230-115521-9e60",
+  "task_id": "mem_09_invoice_contract",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 24,
+  "invalid_tool_calls": 4,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 132140,
+    "completion_tokens": 6050,
+    "total_tokens": 138190
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 70.586,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

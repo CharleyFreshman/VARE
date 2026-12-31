@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_29_secrets_acl-20261230-162501-feeb",
+  "task_id": "mem_29_secrets_acl",
+  "goal": "VaultPolicy 维护授权规则表，字段为 subject、resource、action、allow、expires_at。add_policy(subject, resource, action, allow=True, expires_at=None) 先对所有文本参数去除首尾空白（None 视为空串），subject、resource、action 任一为空时抛 ValueError 且不写入规则；allow 按真值保存，expires_at 为 None 或数字时间戳。资源通配仅支持末尾 * 的前缀匹配（例如 team* 匹配以 team 开头的资源），其他位置的 * 按普通字符精确匹配，* 单独出现可匹配所有资源。check_access(subject, resource, action, now) 同样先去除参数首尾空白，任一为空返回 False；判定顺序：1) 在 subject、action 与资源匹配且未过期的规则中，存在 allow=False 的拒绝规则就返回 False（拒绝优先于任何允许与公共前缀）；2) 否则存在匹配且 allow=True 的规则返回 True；3) 否则若 action 为 \"read\" 且 resource 以 \"global/\" 开头返回 True；4) 其余返回 False。过期边界：expires_at 不为 None 时仅在 now < expires_at 有效，now >= expires_at 即过期。accessible(subject, resources, action, now) 对 resources 每个元素去除首尾空白（None/空白跳过），用 check_access 判断后去重并按字典序升序返回。vault_guard.require_access(policy, subject, resource, action, now) 允许时返回 True，不允许抛 PermissionError；vault_guard.accessible_list(policy, subject, resources, action, now) 返回 policy.accessible 的结果。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

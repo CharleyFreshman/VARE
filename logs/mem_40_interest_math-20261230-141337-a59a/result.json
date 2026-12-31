@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_40_interest_math-20261230-141337-a59a",
+  "task_id": "mem_40_interest_math",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 24,
+  "invalid_tool_calls": 0,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 118016,
+    "completion_tokens": 2642,
+    "total_tokens": 120658
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 410.224,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

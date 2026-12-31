@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-120545-0e3c",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 12,
+  "tool_calls": 11,
+  "invalid_tool_calls": 0,
+  "final_content": "Both tests pass. Here's a summary of the fixes:\n\n**`src/statement.py`** — two changes:\n\n1. **`write_statement`** (lines 7–8):  \n   - Price formatted with exactly 2 decimal places (`:.2f`) so `10.00` instead of `10.0`.  \n   - `None` label replaced with `\"\"` (empty string) instead of the literal `\"None\"`.\n\n2. **`balance`** (lines 26–29):  \n   - `usable` now counts only rows with `stock > 0` (was counting all rows).  \n   - `value_total_cents` only sums `stock * unit_cents` for rows where `stock > 0`.  \n   - `avg_unit_cents` takes the floor average of `unit_cents` over only the `stock > 0` rows.  \n   - When no usable rows exist, both `value_total_cents` and `avg_unit_cents` are `0`.\n\nThe existing tests (`test_csv_header_and_row_order`, `test_missing_note_is_empty_field`) now pass.",
+  "usage": {
+    "prompt_tokens": 36491,
+    "completion_tokens": 2497,
+    "total_tokens": 38988
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 37.764,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

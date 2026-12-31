@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_04_ledger_contract-20261230-114323-e3e1",
+  "task_id": "mem_04_ledger_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 22,
+  "tool_calls": 21,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n**`src/entries.py`** (`parse_entries`):\n- **warehouse**: strips whitespace; falls back to `\"MAIN\"` when missing/None/full-blank\n- **qty**: handles `None`, empty/whitespace strings → `0`; parses thousand-comma strings like `\"1,200\"` → `1200` and negative `\"-30\"` → `-30` by stripping commas before `int()` conversion\n- **price_cents**: `None`/empty → `0`; strips whitespace before `int()` conversion\n- **note**: `None` → `\"\"` (no longer stored as literal `\"None\"`)\n\n**`src/report.py`** (`render`):\n- Price formatted as `f\"{price_cents / 100:.2f}\"` → `10.00` not `10.0`; negative values like `-10.50`\n- `note` `None` outputs `\"\"`; strings with commas/quotes/newlines are CSV-escaped via `_csv_escape` (wrap in `\"` and double any internal `\"`)\n- When entries is empty, returns only the header line\n\n**`src/report.py`** (`totals`):\n- `active`: counts only rows with `qty > 0` (was `len(entries)`)\n- `value_cents`: only sums `qty * price_cents` for rows with `qty > 0`\n- `avg_price_cents`: floor average of `price_cents` over `qty > 0` rows only; `0` when no active rows",
+  "usage": {
+    "prompt_tokens": 90251,
+    "completion_tokens": 5189,
+    "total_tokens": 95440
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 103.12,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

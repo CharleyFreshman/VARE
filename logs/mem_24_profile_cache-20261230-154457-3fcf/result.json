@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_24_profile_cache-20261230-154457-3fcf",
+  "task_id": "mem_24_profile_cache",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 12,
+  "tool_calls": 11,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**`src/profile_snap.py`** — `ProfileCache` now:\n- Uses a three-element key `domain:tier:rev` via `_slot()`\n- `get()` returns a hit when `now - stamp <= ttl` (boundary equality counts as hit); on hit it refreshes LRU access order without changing `stamp`; returns `None` when missing or expired\n- `put()` writes/overwrites with `stamp=now` and refreshes access order; if `max_entries` is set and capacity is exceeded, the least recently used key is evicted\n- New `remove_scope(domain, tier)` deletes all `rev` entries under that `domain`+`tier` and returns the deletion count\n\n**`src/profile_loader.py`** — `load_profile()` now checks `if cached is not None:` instead of `if cached:`, so cache values of `0`, `False`, or `\"\"` are treated as valid hits, and subsequent calls correctly hit the cache after `parse` returns those falsy results.",
+  "usage": {
+    "prompt_tokens": 37485,
+    "completion_tokens": 3771,
+    "total_tokens": 41256
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 155.748,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

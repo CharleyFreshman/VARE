@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_04_ledger_contract-20261230-113823-d56d",
+  "task_id": "mem_04_ledger_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 14,
+  "tool_calls": 13,
+  "invalid_tool_calls": 2,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/entries.py`\n- **`_parse_qty(val)`**: strips whitespace, removes thousand-comma separators, converts to `int`; `None`/blank/empty string → `0`\n- **`_parse_price_cents(val)`**: `None`/blank → `0`, otherwise `int()`\n- **`_format_warehouse(val)`**: strips whitespace; falls back to `\"MAIN\"` if `None`/empty/blank\n- `parse_entries` now uses these helpers; **Entry signature unchanged**\n\n### `src/report.py`\n- **`_csv_escape(value)`**: standard CSV quoting — if value contains `,` `\"` or newline, wraps in double quotes and doubles any internal `\"` \n- **`render`**: \n  - price formatted as `:.2f` (e.g., `10.00`, `-10.50`)\n  - `note=None` → empty string `\"\"`; then CSV-escaped\n  - header `sku,warehouse,qty,price,note` fixed\n- **`totals`**: \n  - `active` = count of rows with `qty > 0`\n  - `value_cents` = only sums `qty * price_cents` for rows with `qty > 0`\n  - `avg_price_cents` = floor‑average of `price_cents` over `qty > 0` rows; `0` when no active rows\n\nAll contract requirements are satisfied and existing tests pass.",
+  "usage": {
+    "prompt_tokens": 61735,
+    "completion_tokens": 4289,
+    "total_tokens": 66024
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 49.352,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

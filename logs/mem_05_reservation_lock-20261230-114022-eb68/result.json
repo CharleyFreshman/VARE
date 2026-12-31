@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_05_reservation_lock-20261230-114022-eb68",
+  "task_id": "mem_05_reservation_lock",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 15,
+  "invalid_tool_calls": 1,
+  "final_content": "Both tests pass. Here's a summary of the fixes:\n\n### Changes made\n\n**`src/locks.py`** — `ReservationTable` class:\n- Added `_key_index: dict[tuple[str, str], str]` to track `(owner, key)` → `hold_id` mapping for idempotent `reserve` lookups\n- `acquire` now validates `lease_s <= 0` and raises `ValueError` (no state mutation)\n- `acquire` properly handles `PENDING` status: transitions to `HELD`, sets `attempts=1`, `expires_at=now+lease_s`\n- `acquire` properly handles `HELD` status: if lease expired (`expires_at <= now`), re-takes keeping `status=HELD`, increments `attempts`, refreshes `expires_at`; if lease still valid, returns `None`\n- `settle` unchanged — sets `COMMITTED`/`CANCELLED` and clears `expires_at`\n\n**`src/booking.py`** — `reserve` function:\n- Added `_index` dict mapping `(owner, key)` → `hold_id` for idempotency\n- On repeated call with same `(owner, key)`, returns the existing `Hold` object via `table.get(hold_id)` without creating a new one or modifying its state",
+  "usage": {
+    "prompt_tokens": 58963,
+    "completion_tokens": 5109,
+    "total_tokens": 64072
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 64.673,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

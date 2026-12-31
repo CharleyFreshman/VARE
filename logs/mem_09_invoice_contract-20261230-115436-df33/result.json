@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_09_invoice_contract-20261230-115436-df33",
+  "task_id": "mem_09_invoice_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 12,
+  "tool_calls": 14,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes made:\n\n### `src/invoices.py`\n- Added `_strip_or_fallback(s)`: strips whitespace from `company`, falls back to `\"GENERAL\"` if empty/missing/None\n- Added `_parse_cents(total)`: handles `None`/`\"\"` → 0; passes `int` through; strips whitespace from strings, removes thousand-separator commas, parses to `int`; raises `ValueError` for unparseable strings; empty-after-strip → 0\n- Rewrote `parse_lines()` to use the two helpers; `comment` is now stored as-is (None preserved)\n\n### `src/csvmaker.py`\n- Added `_format_total(cents)`: formats cents as `$XX.XX` with exactly two decimal places (e.g., 1050 → `\"10.50\"`, -1050 → `\"-10.50\"`)\n- Added `_quote_csv(value)`: RFC 4180 compliant quoting — wraps in double quotes and doubles internal quotes if the field contains a comma, quote, or newline\n- `write_csv()`: uses `_quote_csv` for `line_id`, `company`, `comment`; uses `_format_total` for `total`; `None` comment → empty string\n- `stats()`: `payable` counts only rows with `cents > 0`; `mean_cents` is floor average of payable-only rows; 0 when no payable rows",
+  "usage": {
+    "prompt_tokens": 51285,
+    "completion_tokens": 4005,
+    "total_tokens": 55290
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 43.396,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

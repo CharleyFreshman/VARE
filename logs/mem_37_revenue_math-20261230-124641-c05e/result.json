@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_37_revenue_math-20261230-124641-c05e",
+  "task_id": "mem_37_revenue_math",
+  "stop_reason": "wall_clock",
+  "completed": false,
+  "steps": 21,
+  "tool_calls": 21,
+  "invalid_tool_calls": 3,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 83120,
+    "completion_tokens": 4024,
+    "total_tokens": 87144
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 906.488,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

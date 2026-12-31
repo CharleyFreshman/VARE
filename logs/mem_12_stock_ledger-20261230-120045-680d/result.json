@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-120045-680d",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 24,
+  "tool_calls": 5,
+  "invalid_tool_calls": 0,
+  "final_content": "**结论**\n\n目前的两个模块都有若多处需要按契约修正：\n\n**`src/inventory.py` – `parse_stock`**  \n1. **`site`**：目前只用 `row.get(\"site\") or \"CENTRAL\"`，未 strip 空白也未判全空白。改为：去除首尾空白后若为 `\"\"`、`None` 则回落 `\"CENTRAL\"`。  \n2. **`stock`**：目前只处理 `None` / `\"\"` 为 0，未处理千分位逗号、负号、首尾空白。改为：strip 后若全为数字（可能含 `,`）或负号，去除 `,` 后 `int` 转换；若无法解析则抛 `ValueError`。  \n3. **`unit_cents`**：已符合“缺失/None 为 0”，可保持不变，但要确保 strip 后再转 int。\n\n**`src/statement.py` – `write_statement`**  \n4. **price 格式**：目前 `str(entry.unit_cents / 100)` 只保留一位小数。改为 `f\"{entry.unit_cents/100:.2f}\"`，负数自动保留 `-10.50` 形式。  \n5. **label 为 None**：目前 `str(entry.label)` 输出 `\"None\"`。改为 `entry.label if entry.label is not None else \"\"`。  \n6. **label CSV  escaping**：含逗号、引号或换行时，应按标准 CSV 规则用双引号包裹并转义内部引号（即把 `\"` 改为 `\"\"`）。\n\n**`src/statement.py` – `balance`**  \n7. **total_stock**：已正确为所有行股和（含负数、0）。  \n8. **usable**：目前 `len(inventory)` 计数全量，改为 `sum(1 for e in inventory if e.stock > 0)`。  \n9. **value_total_cents**：目前累加全量 `stock * unit_cents`，改为只累加 `stock > 0` 的行：`sum(e.stock * e.unit_cents for e in",
+  "usage": {
+    "prompt_tokens": 82343,
+    "completion_tokens": 20444,
+    "total_tokens": 102787
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 253.217,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

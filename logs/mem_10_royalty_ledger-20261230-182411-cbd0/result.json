@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-182411-cbd0",
+  "task_id": "mem_10_royalty_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 9,
+  "tool_calls": 9,
+  "invalid_tool_calls": 1,
+  "final_content": "所有测试通过。以下是修改摘要：\n\n**`src/royalty_rows.py`**：\n- 新增 `_parse_region()`：去除 region 首尾空白，空/None/全空白回落 `\"GLOBAL\"`\n- 新增 `_parse_copies()`：支持缺失/None/空字符串（转 0），整数、带千分位逗号（如 `\"1,200\"` → `1200`、 `\"-30\"` → `-30`），不可解析时抛 `ValueError`\n- 新增 `_parse_royalty_cents()`：缺失/None/空转 0，整数解析失败抛 `ValueError`\n- `load_royalty` 使用上述辅助函数，保持签名不变\n\n**`src/payout.py`**：\n- `_format_price(cents)`：以两位小数形式输出（如 `-10.50`）\n- `_csv_escape(value)`：按 CSV 规则引用并双写引号转义（处理逗号、引号、换行）\n- `render_payout`：annotation `None` 输出空字符串，price 两位小数，CSV 表头固定且行顺序保持输入一致\n- `summarize`：`selling` 只计算 `copies>0` 行数，`payout_cents` 只累加 `copies>0` 行的 `copies*royalty_cents`，`avg_royalty_cents` 只在 `copies>0` 行上取整数向下平均，无 selling 行时均为 0\n\n**验证**：`pytest tests/test_report.py` 通过 (2/2)",
+  "usage": {
+    "prompt_tokens": 34507,
+    "completion_tokens": 4257,
+    "total_tokens": 38764
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 360.797,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

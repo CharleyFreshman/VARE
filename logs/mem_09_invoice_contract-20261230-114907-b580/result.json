@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_09_invoice_contract-20261230-114907-b580",
+  "task_id": "mem_09_invoice_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 14,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/invoices.py`\n- Added `_parse_cents(value)` helper that:\n  - Returns `0` for `None`, `\"\"`, or empty-whitespace strings\n  - Passes through `int` values as-is\n  - Strips whitespace from strings, then removes all commas (treating them as thousand-separator delimiters, e.g. `\"1,050\"` → `1050`, `\"-1,050\"` → `-1050`)\n  - Raises `ValueError` for unparseable strings\n- Updated `parse_lines()`:\n  - **company**: strips leading/trailing whitespace; falls back to `\"GENERAL\"` if missing, `None`, or all-whitespace after stripping\n  - **cents**: uses `_parse_cents()` instead of the old `int(total) if ... else 0` logic\n  - **comment**: kept as-is (`row.get(\"comment\")`), may be `None`\n\n### `src/csvmaker.py`\n- Added `_format_total(cents)`: formats cents as EUR string with exactly two decimal places (`1050` → `\"10.50\"`, `-1050` → `\"-10.50\"`)\n- Added `_quote_csv_field(value)`: standard CSV quoting — wraps in double quotes and doubles internal quotes if the field contains commas, quotes, or newlines; `None` becomes `\"\"`\n- **`write_csv()`**: now uses `_format_total()` for the total field, `_quote_csv_field()` for `line_id`, `company`, and `comment`; `None` comment outputs empty string instead of literal `None`\n- **`stats()`**: \n  - `payable` now counts only rows with `cents > 0` (was `len(invoices)`)\n  - `mean_cents` computes integer-floor average over only positive-cents rows; `0` and negative rows excluded; if no positive rows, both `payable` and `mean_cents` are `0`",
+  "usage": {
+    "prompt_tokens": 57829,
+    "completion_tokens": 3750,
+    "total_tokens": 61579
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 42.745,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

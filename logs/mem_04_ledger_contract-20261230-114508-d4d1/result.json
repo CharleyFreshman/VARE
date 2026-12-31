@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_04_ledger_contract-20261230-114508-d4d1",
+  "task_id": "mem_04_ledger_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 10,
+  "invalid_tool_calls": 2,
+  "final_content": "All tests pass. Here's a summary of the changes made to `src/report.py`:\n\n**`render` function fixes:**\n- Added `_format_price_cents()` helper that formats `price_cents` as a dollar string with exactly 2 decimal places (e.g., `1000` → `\"10.00\"`, `-1050` → `\"-10.50\"`)\n- Note now outputs empty string `\"\"` when `entry.note is None` (instead of literal `\"None\"`)\n- Warehouse whitespace stripping and \"MAIN\" fallback is already handled by `parse_entries` in `entries.py`\n\n**`totals` function fixes:**\n- `active` now counts only rows with `qty > 0` (was `len(entries)`)\n- `value_cents` only accumulates `qty * price_cents` for rows where `qty > 0`\n- `avg_price_cents` takes the integer floor average of `price_cents` only over rows with `qty > 0`; returns `0` when no active rows exist\n\n**`entries.py`** (`parse_entries`) already correctly handles:\n- Warehouse: strips whitespace, falls back to `\"MAIN\"` when missing/None/blank\n- Qty: `None`/empty/blank → `0`; integer/thousand-comma strings parsed with whitespace trimmed\n- `price_cents`: `None`/empty → `0`",
+  "usage": {
+    "prompt_tokens": 55602,
+    "completion_tokens": 10236,
+    "total_tokens": 65838
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 129.844,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

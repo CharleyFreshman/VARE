@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_05_reservation_lock-20261230-113408-0101",
+  "task_id": "mem_05_reservation_lock",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 13,
+  "invalid_tool_calls": 1,
+  "final_content": "**结论**\n\n已修复 `locks.ReservationTable` 与 `booking.reserve` 的幂等性问题：\n\n1. **`src/locks.py`**：新增 `find_by_owner_key(owner, key)` 方法，在 `_holds` 字典中按 `owner` + `key` 查找已有的 `Hold`。\n\n2. **`src/booking.py`**：`reserve()` 首检查是否存在相同 `owner`/`key` 的 `Hold`；若存在则**直接返回原对象**，不再创建新实例也不改动其 `status`、`attempts`、`expires_at`；若不存在则新建并写入表中。\n\n**验证结果**：`tests/test_booking.py` 两个测试均通过（包括原本失败的 `test_repeated_reserve_returns_same_hold`）。",
+  "usage": {
+    "prompt_tokens": 49594,
+    "completion_tokens": 5639,
+    "total_tokens": 55233
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 72.699,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

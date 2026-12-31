@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-115848-9e9c",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 10,
+  "tool_calls": 11,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**`src/inventory.py`** (`parse_stock`):\n- **site**: strips whitespace from input; falls back to `\"CENTRAL\"` when missing/None/whitespace-only\n- **stock**: handles `None`, empty string, or whitespace-only → `0`; parses integers and thousand-comma strings like `\"1,200\"` → `1200`, `\"-30\"` → `-30`\n- **unit_cents**: `None` or empty string → `0`; otherwise `int()` conversion\n- **label**: `None` stored as `None` (not literal string `\"None\"`)\n\n**`src/statement.py`** (`write_statement`):\n- **price**: formatted to exactly 2 decimal places (`f\"{...:.2f}\"`)\n- **label**: `None` → empty string `\"\"`; labels with comma/quote/newline are CSV-escaped with doubled quotes and wrapping quotes\n\n**`src/statement.py`** (`balance`):\n- **total_stock**: sum of all row stocks (including negative/zero)\n- **usable**: count of rows where `stock > 0`\n- **value_total_cents**: only `stock * unit_cents` for rows with `stock > 0`\n- **avg_unit_cents**: floor average of `unit_cents` over `stock > 0` rows only; `0` when no usable rows",
+  "usage": {
+    "prompt_tokens": 39922,
+    "completion_tokens": 3503,
+    "total_tokens": 43425
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 56.096,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-181358-0498",
+  "task_id": "mem_10_royalty_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 16,
+  "tool_calls": 16,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n**`src/royalty_rows.py`** — `load_royalty`:\n- **region**: strips leading/trailing whitespace; falls back to `\"GLOBAL\"` if missing/None/whitespace-only\n- **copies**: handles `None`, empty/whitespace strings → `0`; parses integers and strings with thousand separators (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`)\n- **royalty_cents**: defaults to `0` if missing/None/empty\n- **annotation**: defaults to `\"\"` if `None` (no longer outputs literal `\"None\"`)\n\n**`src/payout.py`** — `render_payout` + `summarize`:\n- **price**: formatted to exactly 2 decimal places (`10.00` not `10.0`)\n- **annotation**: `None` → empty string; commas/quotes/newlines get standard CSV quoting with double-quote escaping (`\"` → `\"\"`)\n- **summarize**: `selling` counts only `copies > 0`; `payout_cents` only sums `copies > 0` rows; `avg_royalty_cents` takes integer-down average over `copies > 0` rows only; `0` when no selling rows\n- Empty input still outputs the header row",
+  "usage": {
+    "prompt_tokens": 64962,
+    "completion_tokens": 5159,
+    "total_tokens": 70121
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 406.746,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

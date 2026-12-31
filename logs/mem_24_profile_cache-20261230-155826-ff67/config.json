@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_24_profile_cache-20261230-155826-ff67",
+  "task_id": "mem_24_profile_cache",
+  "goal": "profile_snap.ProfileCache(ttl=30, max_entries=None) 以内存结构保存 (value, stamp)。缓存键必须同时包含 domain、tier 与 rev 三要素。get(domain, tier, rev, now)：命中且 now - stamp <= ttl 时返回缓存值（缓存值为 0、False、空字符串时也算命中），否则返回 None；过期条目不删除，且 get 命中只刷新 LRU 访问顺序、不改变 stamp。put(domain, tier, rev, value, now) 写入或覆盖该键（stamp=now）并刷新访问顺序。max_entries 为正整数时限制容量，按 LRU 淘汰：get 命中与 put 都刷新访问顺序，超出容量时淘汰最久未访问的键；max_entries 为 None 时不限容量。remove_scope(domain, tier) 删除该 domain 与 tier 下所有 rev 的条目并返回删除条数，不影响其他命名空间或环境。profile_loader.load_profile(profile_store, domain, tier, rev, rows, now, parse)：命中直接返回缓存值且不调用 parse；未命中时调用 parse(rows)、写入缓存并返回结果；parse 返回 0、False 或空字符串时后续调用也必须命中。ttl 边界上 now - stamp 恰好等于 ttl 仍算命中，超过才算过期。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

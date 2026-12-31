@@ -53,7 +53,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         names = tmp_path / "runs.txt"
-        names.write_text("\n".join(missing), encoding="utf-8")
+        names.write_bytes("\n".join(missing).encode("utf-8"))
         subprocess.run(
             ["scp", str(names), f"{args.host}:/tmp/vare_runs.txt"],
             check=True,

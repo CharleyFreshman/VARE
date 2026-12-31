@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-180238-0cf0",
+  "task_id": "mem_10_royalty_ledger",
+  "goal": "royalty_rows.load_royalty 把原始行转成 RoyaltyLine；payout.render_payout 输出 CSV，表头固定为 isbn,region,copies,price,annotation，行顺序与输入一致。契约：region 去除首尾空白，缺失、None 或全空白时回落 GLOBAL；copies 允许缺失、None 或空白字符串（按 0），或为整数、带千分位逗号的字符串（允许首尾空白，如 \"1,200\" 转 1200、\"-30\" 转 -30），无法解析时抛 ValueError；royalty_cents 缺失或 None 按 0。price 以元为单位、恰好两位小数，负数为 -10.50 形式（负号在最前）；annotation 为 None 时输出空字符串而不是字面 None；annotation 含逗号、引号或换行时按标准 CSV 规则加引号并双写引号转义。payout.summarize 返回 total_copies、selling、payout_cents、avg_royalty_cents：total_copies 为所有行 copies 之和（含负数与零）；selling 仅统计 copies>0 的行数；payout_cents 只累加 copies>0 行的 copies*royalty_cents；avg_royalty_cents 只在 copies>0 行上对 royalty_cents 取整数向下平均，没有 selling 行时 payout_cents 与 avg_royalty_cents 均为 0。空输入时 render_payout 只输出表头。不得改变 load_royalty 的签名与 RoyaltyLine 字段。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

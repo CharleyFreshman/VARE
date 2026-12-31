@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_37_revenue_math-20261230-121504-dcd2",
+  "task_id": "mem_37_revenue_math",
+  "goal": "revenue_math.share_of(amount, bps)：以整数分计算 amount * bps / 10000，按四舍五入（0.5 远离零）取整；amount 可为负，负值结果与正数对称取反；amount 与 bps 必须是 int（bool 不算）且 bps >= 0，否则抛 ValueError；bps=0 返回 0。revenue_math.divide_total(total, parts)：把整数 total 拆成 parts 份整数；total/parts 必须是 int（bool 不算），parts <= 0 抛 ValueError；使用 divmod(total, parts) 向下取整得 base 与余数 rem，返回长度 parts 的列表，前 rem 份为 base+1，其余为 base，保证总和等于 total；total 为负时同样按该规则（例如 -5 拆 2 份得到 [-2, -3]）。revenue_math.mean_weighted(pairs)：pairs 为 (value, weight) 序列；value/weight 必须是 int（bool 不算），weight < 0 抛 ValueError；总权重为 0（含空序列）返回 0；否则返回 sum(value*weight) // total_weight（向下取整，负数向负无穷取整）。revenue_report.build_revenue_report(amounts, bps)：对 amounts 每个金额调用 share_of(x, bps) 求手续费，返回字典：total_revenue=sum(amounts)，owner_share=手续费之和，remaining=total-fee，positive_entries=amounts 中严格大于 0 的个数，avg_remaining=net // positive_entries（positive_entries 为 0 时为 0，向下取整）；空 amounts 返回五项全 0。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

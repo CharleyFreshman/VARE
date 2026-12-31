@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_04_ledger_contract-20261230-113517-c3ef",
+  "task_id": "mem_04_ledger_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 16,
+  "tool_calls": 15,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n### `src/entries.py` — `parse_entries`\n- **warehouse**: strips leading/trailing whitespace; falls back to `\"MAIN\"` if missing, `None`, or all-whitespace\n- **qty**: missing/`None`/blank → `0`; integers pass through; strings with thousand-separator commas (e.g., `\"1,200\"`) are parsed by stripping commas; unparseable values raise `ValueError`\n- **price_cents**: strips whitespace before converting; missing/`None`/blank → `0`\n\n### `src/report.py` — `render` + `totals`\n- **render price**: formats `price_cents` as `:.2f` (e.g., `1000` → `\"10.00\"`, `-1050` → `\"-10.50\"`)\n- **render note**: `None` → empty string `\"\"`; notes containing commas, quotes, or newlines are CSV-escaped with double-quote escaping\n- **totals.active**: counts only rows with `qty > 0` (was `len(entries)`)\n- **totals.value_cents**: only sums `qty * price_cents` for rows with `qty > 0` (was all rows)\n- **totals.avg_price_cents**: integer-down average of `price_cents` over `qty > 0` rows only; `0` when no active rows",
+  "usage": {
+    "prompt_tokens": 65197,
+    "completion_tokens": 4214,
+    "total_tokens": 69411
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 66.936,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

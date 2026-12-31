@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-115946-d784",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 12,
+  "tool_calls": 11,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**`src/inventory.py`** — `parse_stock` fixes:\n- Added `_strip_or_none()`: strips whitespace; returns `None` if missing/None/blank\n- Added `_parse_int_with_commas()`: parses int allowing thousand-separator commas, returns `0` for missing/None/blank\n- `site`: stripped of whitespace, falls back to `\"CENTRAL\"` when blank/None/empty\n- `stock`: handles `None`, `\"\"`, whitespace, and strings like `\"1,200\"` → `1200`, `\"-30\"` → `-30`\n- `unit_cents`: same parsing; `None`/`\"\"` → `0`\n\n**`src/statement.py`** — three fixes:\n- `write_statement`: price formatted to exactly 2 decimal places (`-10.50`); `label` `None` → empty string; labels with commas/quotes/newlines CSV-escaped with double-quote doubling\n- `balance`: `usable` counts only rows with `stock > 0`; `value_total_cents` only sums `stock > 0` rows' `stock * unit_cents`; `avg_unit_cents` integer-down-averages `unit_cents` from only `stock > 0` rows\n\nAll tests in `tests/test_report.py` pass.",
+  "usage": {
+    "prompt_tokens": 45646,
+    "completion_tokens": 3775,
+    "total_tokens": 49421
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 57.666,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

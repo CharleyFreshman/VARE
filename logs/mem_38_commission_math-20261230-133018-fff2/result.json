@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_38_commission_math-20261230-133018-fff2",
+  "task_id": "mem_38_commission_math",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 24,
+  "invalid_tool_calls": 0,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 112739,
+    "completion_tokens": 2984,
+    "total_tokens": 115723
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 551.531,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

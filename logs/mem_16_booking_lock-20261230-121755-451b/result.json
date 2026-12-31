@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_16_booking_lock-20261230-121755-451b",
+  "task_id": "mem_16_booking_lock",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 22,
+  "tool_calls": 17,
+  "invalid_tool_calls": 2,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/seat_locks.py`\n- Added `_key_to_hold` dict to track holds by `request_key` for idempotent `claim_seat` lookups\n- `put()` now also registers the hold in `_key_to_hold`\n- `book()` implements all the specified rules:\n  - `ttl_s <= 0` raises `ValueError` without modifying state\n  - Returns `None` if hold not found, agent mismatch, or already in final state (SOLD/RELEASED)\n  - `BOOKED` with valid (unexpired) expiry returns `None` (lease still active)\n  - `BOOKED` with expired expiry can be taken: `tries` incremented, `expiry` refreshed to `now+ttl_s`\n  - `WAITING` taken directly: `tries=1`, `expiry=now+ttl_s`, status becomes `BOOKED`\n- `finalize()` clears `expiry` and removes the entry from `_key_to_hold`\n\n### `src/seat_flow.py`\n- `claim_seat()` now checks `_key_to_hold` first; if a hold with the same `request_key` exists, it returns the existing `SeatHold` object (idempotent), satisfying the requirement that repeated calls with the same agent+request_key return the same object without modifying its state, `tries`, or `expiry`.",
+  "usage": {
+    "prompt_tokens": 112325,
+    "completion_tokens": 13123,
+    "total_tokens": 125448
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 396.848,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

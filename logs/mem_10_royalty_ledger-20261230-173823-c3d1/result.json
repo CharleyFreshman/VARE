@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-173823-c3d1",
+  "task_id": "mem_10_royalty_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 17,
+  "tool_calls": 10,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the fixes:\n\n### Changes made\n\n**`src/payout.py`** — `render_payout` and `summarize`:\n- **`render_payout`**: Price now formatted to exactly 2 decimal places (`:.2f`); annotation `None` outputs empty field; annotation containing commas/quotes/newlines is properly CSV-quoted with double-quote escaping via a new `_format_annotation` helper.\n- **`summarize`**: Now filters `selling_rows = [e for e in rows if e.copies > 0]`; `selling` counts only rows with `copies > 0`; `payout_cents` sums `copies * royalty_cents` only for `copies > 0` rows; `avg_royalty_cents` takes integer floor average only over `copies > 0` royalty_cents.\n\n**`src/royalty_rows.py`** — `load_royalty`:\n- **Region**: Strips leading/trailing whitespace; falls back to `\"GLOBAL\"` when missing, `None`, or fully blank.\n- **Copies**: Handles `None`/empty/whitespace → `0`; integers pass through; strings with optional leading `-`, thousand-separator commas (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`); raises `ValueError` if unparseable.\n- **royalty_cents**: Missing/`None`/empty → `0`; otherwise `int()` conversion.\n- Added `_parse_copies()` and `_fallback_region()` helpers; `RoyaltyLine` signature unchanged.",
+  "usage": {
+    "prompt_tokens": 64840,
+    "completion_tokens": 12322,
+    "total_tokens": 77162
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 443.44,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

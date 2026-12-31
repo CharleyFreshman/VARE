@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_09_invoice_contract-20261230-115633-933f",
+  "task_id": "mem_09_invoice_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 16,
+  "tool_calls": 14,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/invoices.py`\n- **`_parse_company(val)`**: Strips whitespace from `company`; falls back to `\"GENERAL\"` if `None`, missing, or whitespace-only after stripping.\n- **`_parse_cents(val)`**: Parses cents handling:\n  - `None`, empty/whitespace-only → `0`\n  - Integer strings → `int`\n  - Thousand-separator commas like `\"1,050\"` or `\"-1,050\"` → `int` after removing commas\n  - Unparseable → `ValueError`\n- **`parse_lines(rows)`**: Uses the helpers; `comment=None` is converted to `\"\"`; `company` falls back to `\"GENERAL\"`; `cents` parsed via `_parse_cents`. `InvoiceLine` signature unchanged.\n\n### `src/csvmaker.py`\n- **`_quote_csv_field(value)`**: Standard CSV quoting — if field contains `,`, `\"`, or newline, wraps in double quotes and doubles any internal quotes.\n- **`write_csv(invoices)`**: \n  - `total` formatted as `cents/100` with exactly 2 decimal places (e.g., `-10.50`, `0.00`)\n  - All string fields (`line_id`, `company`, `comment`) passed through `_quote_csv_field`\n  - `comment=None` outputs empty field, not literal `None`\n- **`stats(invoices)`**: \n  - `sum_cents`: sum of all rows' cents (including negative/zero)\n  - `payable`: count of rows where `cents > 0`\n  - `mean_cents`: integer-down average of only `cents > 0` rows; `0` when no payable rows",
+  "usage": {
+    "prompt_tokens": 64133,
+    "completion_tokens": 5264,
+    "total_tokens": 69397
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 71.287,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

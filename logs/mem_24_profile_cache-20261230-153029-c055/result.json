@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_24_profile_cache-20261230-153029-c055",
+  "task_id": "mem_24_profile_cache",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 14,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**`src/profile_snap.py`** — `ProfileCache` rewritten to meet all spec requirements:\n- **`_slot`** now returns `f\"{domain}:{tier}:{rev}\"` — keys contain all three elements\n- **`__init__`** accepts `ttl` and `max_entries`; uses `OrderedDict` for LRU tracking\n- **`get`** — `now - stamp > ttl` triggers expiry (so `== ttl` is still a hit); on hit, refreshes LRU order via `move_to_end` without changing stamp; expired entries are lazily removed\n- **`put`** — writes `(value, now)`, refreshes access order; if `max_entries` set and capacity exceeded, evicts the LRU (oldest in `OrderedDict`)\n- **`remove_scope(domain, tier)`** — removes all `rev` entries under the given `domain:tier` namespace, returns deletion count\n\n**`src/profile_loader.py`** — One-line fix:\n- Changed `if cached:` to `if cached is not None:` so that cached values of `0`, `False`, or `\"\"` are recognized as hits, ensuring the \"subsequent call must hit\" contract when `parse` returns those falsy results\n\nBoth existing tests pass.",
+  "usage": {
+    "prompt_tokens": 55152,
+    "completion_tokens": 4723,
+    "total_tokens": 59875
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 287.924,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

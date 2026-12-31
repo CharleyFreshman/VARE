@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_29_secrets_acl-20261230-160120-5092",
+  "task_id": "mem_29_secrets_acl",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 24,
+  "invalid_tool_calls": 0,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 118505,
+    "completion_tokens": 3070,
+    "total_tokens": 121575
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 376.976,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

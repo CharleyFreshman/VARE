@@ -1,0 +1,64 @@
+{
+  "run_id": "mem_16_booking_lock-20261230-122434-8e17",
+  "task_id": "mem_16_booking_lock",
+  "goal": "seat_locks.SeatHold 记录一次预订占用；seat_locks.SeatLocks 保存占用，clock 通过构造参数注入（默认返回 0.0）。seat_flow.claim_seat(table, agent, request_key) 必须幂等：同一 agent 与 request_key 重复预订时返回已存在的同一个 SeatHold 对象，且不得改动它的状态、tries 或 expiry（即使该占用已到终态也原样返回）；不同 agent 使用相同 request_key 视为不同预订，各自创建新对象；首次预订创建 status=WAITING、tries=0、expiry=None 的 SeatHold。SeatLocks.book(seat_id, agent, ttl_s) 的规则：ttl_s 小于或等于 0 时抛 ValueError 且不得改动任何状态；占用不存在、agent 不匹配或已是终态（SOLD/RELEASED）时返回 None；BOOKED 且 expiry 大于当前时间时返回 None（租约仍然有效）；BOOKED 且 expiry 小于或等于当前时间时可被重新取走，status 保持 BOOKED、tries 递增、expiry 刷新为 now+ttl_s；WAITING 时直接取走并令 tries=1、expiry=now+ttl_s。SeatLocks.finalize(seat_id, ok=True) 把状态置为 SOLD 或 RELEASED 并清空 expiry，占用不存在时返回 None。seat_flow.run_claim(table, agent, seat_id, ttl_s=30) 取走占用后立即 finalize(ok=True) 并返回该 SeatHold，取不走时返回 None。",
+  "config": {
+    "model": {
+      "name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "timeout_s": 60.0,
+      "max_retries": 5,
+      "prompt_usd_per_1m": 0.0,
+      "completion_usd_per_1m": 0.0,
+      "api_key_present": true
+    },
+    "agent": {
+      "max_steps": 24,
+      "token_budget": 300000,
+      "cost_budget_usd": 1.0,
+      "wall_clock_s": 900.0,
+      "max_output_chars": 8000,
+      "goal_suffix": ""
+    },
+    "tools": {
+      "root": ".",
+      "max_file_chars": 200000,
+      "max_search_results": 50,
+      "max_output_chars": 8000,
+      "shell_timeout_s": 120.0,
+      "allow_write": true,
+      "denied_globs": [
+        "**/hidden_tests/**",
+        "**/solution*",
+        ".git/**"
+      ]
+    },
+    "runner": {
+      "python": "",
+      "pytest_args": [
+        "-q",
+        "--no-header",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "test_timeout_s": 300.0,
+      "benchmark_dir": "benchmark/memory",
+      "workdir_root": ".vare_workspaces",
+      "logs_dir": "logs",
+      "experiments_dir": "experiments",
+      "keep_workspaces": false,
+      "strategy": "direct",
+      "max_rounds": 3,
+      "repeat": 1,
+      "sandbox_backend": "local",
+      "docker_image": "vare-sandbox:latest",
+      "docker_cpus": 2.0,
+      "docker_memory": "1g",
+      "docker_pids_limit": 256,
+      "docker_user": ""
+    }
+  }
+}

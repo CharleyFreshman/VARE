@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_09_invoice_contract-20261230-115053-e66b",
+  "task_id": "mem_09_invoice_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 23,
+  "tool_calls": 22,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes made:\n\n### `src/invoices.py` — `parse_lines` fixes:\n- Added `_strip()` helper that safely handles `None`, non-string types, and strips whitespace\n- **company**: strips whitespace; falls back to `\"GENERAL\"` when stripped result is empty (covers missing, `None`, full‑space strings)\n- **cents**: strips whitespace; if empty after strip → `0`; otherwise removes thousand‑separator commas and parses as integer; raises `ValueError` for unparseable strings; also accepts `None`/missing → `0`\n- **comment**: `None` is converted to `\"\"` (no change in logic but made explicit)\n\n### `src/csvmaker.py` — `write_csv` and `stats` fixes:\n- **`write_csv`**: \n  - Total formatted as `$XX.XX` (two decimal places, negative sign prefix)\n  - All string fields (`line_id`, `company`, `comment`) are CSV‑quoted via `_quote_csv_field`: wrapped in double quotes and internal quotes doubled when the field contains commas, quotes, or newlines\n  - `None` comment outputs empty field (not the literal `None`)\n- **`stats`**: \n  - `payable` counts only rows with `cents > 0`\n  - `mean_cents` computes integer‑floor average over only the payable (cents > 0) rows; `0` when no payable rows exist\n\n### `tests/test_export.py` — unchanged, all 2 tests pass.",
+  "usage": {
+    "prompt_tokens": 105275,
+    "completion_tokens": 7891,
+    "total_tokens": 113166
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 95.868,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

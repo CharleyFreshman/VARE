@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_10_royalty_ledger-20261230-175208-7b04",
+  "task_id": "mem_10_royalty_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 13,
+  "tool_calls": 12,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/royalty_rows.py`\n\n- **`_parse_region(region)`** - Strips whitespace from region, falls back to `\"GLOBAL\"` if missing/None/blank\n- **`_parse_copies(copies)`** - Handles: missing/None/blank→0, integers, negative integers, thousand-separator strings like `\"1,200\"`→1200 and `\"-30\"`→-30. Raises `ValueError` if unparseable\n- **`_parse_royalty_cents(price)`** - Missing/None/blank→0, otherwise parses to int\n- **`_format_annotation(annotation)`** - None→empty string; annotates with commas/quotes/newlines are CSV-escaped (wrapped in double quotes with doubled internal quotes)\n- **`load_royalty(rows)`** - Updated to use all helper functions; `royalty_cents` default stays 0 per spec\n\n### `src/payout.py`\n\n- **`_format_price(cents)`** - Formats royalty_cents as `$`.XX with exactly 2 decimal places, negative sign out front (e.g., -10.50)\n- **`_format_annotation(annotation)`** - None→empty string; CSV-escapes commas/quotes/newlines\n- **`render_payout(royalty_rows)`** - Uses `_format_price` and `_format_annotation` for correct output\n- **`summarize(royalty_rows)`** - Fixed: `selling` counts only copies>0 rows; `payout_cents` only sums copies>0 rows' `copies*royalty_cents`; `avg_royalty_cents` takes floor division of royalty_cents from copies>0 rows only; 0 selling rows → both values 0",
+  "usage": {
+    "prompt_tokens": 53079,
+    "completion_tokens": 4378,
+    "total_tokens": 57457
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 221.516,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

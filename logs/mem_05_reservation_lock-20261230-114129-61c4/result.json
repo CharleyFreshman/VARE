@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_05_reservation_lock-20261230-114129-61c4",
+  "task_id": "mem_05_reservation_lock",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 22,
+  "tool_calls": 9,
+  "invalid_tool_calls": 0,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**Problem:** `booking.reserve(table, owner, key)` was not idempotent — each call created a new `Hold` object even with the same `owner` and `key`.\n\n**Fix:**\n\n1. **`src/locks.py`** — Added `find_by_owner_key(owner, key)` method to `ReservationTable` that searches existing holds by `owner` and `key`. Also modified `put()` to return an existing hold with the same `owner`+`key` instead of overwriting.\n\n2. **`src/booking.py`** — Modified `reserve()` to first check via `table.find_by_owner_key(owner, key)`. If a hold already exists, it returns that same object; otherwise it creates and stores a new one.\n\n**Behavior:**\n- Same `owner` + `key` → returns the existing `Hold` object unchanged (idempotent)\n- Different `owner` with same `key` → creates a new `Hold` (treated as separate reservation)\n- First call creates `status=PENDING`, `attempts=0`, `expires_at=None`",
+  "usage": {
+    "prompt_tokens": 69716,
+    "completion_tokens": 16219,
+    "total_tokens": 85935
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 207.079,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

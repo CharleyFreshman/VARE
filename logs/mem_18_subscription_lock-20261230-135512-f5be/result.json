@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_18_subscription_lock-20261230-135512-f5be",
+  "task_id": "mem_18_subscription_lock",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 14,
+  "tool_calls": 14,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. The implementation is complete.",
+  "usage": {
+    "prompt_tokens": 48363,
+    "completion_tokens": 3082,
+    "total_tokens": 51445
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 256.076,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

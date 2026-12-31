@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_24_profile_cache-20261230-155826-ff67",
+  "task_id": "mem_24_profile_cache",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 11,
+  "tool_calls": 10,
+  "invalid_tool_calls": 1,
+  "final_content": "All requirements implemented and existing tests pass. Here's a summary of what was built in `src/profile_snap.py`:\n\n**`ProfileCache`** class with full feature set:\n- **`__init__(ttl=30, max_entries=None)`** — ttl as number, max_entries controls LRU capacity\n- **`_make_key(domain, tier, rev)`** — key format `domain:tier:rev` satisfying the three-element requirement\n- **`get(domain, tier, rev, now)`** — returns cached value if hit and `now - stamp <= ttl`; returns `None` only when expired (`>`). Expired entries stay. Hit refreshes LRU order without changing stamp.\n- **`put(domain, tier, rev, value, now)`** — writes/overwrites with `stamp=now`, refreshes LRU access order\n- **`max_entries` LRU eviction** — when set (positive int), `get` and `put` both refresh order; exceeding capacity evicts least recently accessed key. `None` means unlimited.\n- **`remove_scope(domain, tier)`** — deletes all `rev` entries under the domain/tier namespace, returns deletion count\n\n**`load_profile`** function — hit returns cached value without calling `parse`; miss calls `parse(rows)`, writes cache, returns result. Since `get` returns the actual cached value (including `0`, `False`, `\"\"`), and the hit check is `is not None`, parse returning falsy values still causes subsequent cache hits.\n\n**Ttl boundary** — `now - stamp == ttl` is a hit (uses `>` for expiry check), exceeding ttl is expiry.\n\nAll existing tests in `tests/test_config_loader.py` pass.",
+  "usage": {
+    "prompt_tokens": 33256,
+    "completion_tokens": 4589,
+    "total_tokens": 37845
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 172.917,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

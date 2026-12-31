@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_14_order_state-20261230-115529-e56b",
+  "task_id": "mem_14_order_state",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 12,
+  "invalid_tool_calls": 2,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 89258,
+    "completion_tokens": 18192,
+    "total_tokens": 107450
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 236.666,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

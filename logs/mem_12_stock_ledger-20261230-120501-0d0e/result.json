@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-120501-0d0e",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 10,
+  "tool_calls": 11,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n**`src/inventory.py`** (`parse_stock`):\n- **site**: strips whitespace from input; falls back to `\"CENTRAL\"` when missing, `None`, or all-whitespace\n- **stock**: parses integers, handles `None`/empty/blank → `0`, and strips thousand-comma separators (e.g., `\"1,200\"` → `1200`, `\"-30\"` → `-30`)\n- **unit_cents**: `None`/empty → `0`; otherwise `int()` conversion\n- **label**: `None` stored as `None` (handled in CSV output)\n\n**`src/statement.py`** (`write_statement`, `balance`):\n- **price formatting**: `unit_cents / 100` formatted to exactly two decimal places (`10.00` not `10.0`)\n- **label CSV escaping**: `None` → empty string; values with commas/quotes/newlines are quoted with double-quote escape per CSV spec\n- **`balance`**: `usable` counts only rows with `stock > 0`; `value_total_cents` and `avg_unit_cents` only include `stock > 0` rows; `avg_unit_cents` uses integer floor division\n\n**`tests/test_report.py`**: both existing tests pass.",
+  "usage": {
+    "prompt_tokens": 40009,
+    "completion_tokens": 4053,
+    "total_tokens": 44062
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 42.489,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

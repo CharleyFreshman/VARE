@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_30_queues_acl-20261230-172621-955e",
+  "task_id": "mem_30_queues_acl",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 24,
+  "invalid_tool_calls": 2,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 121261,
+    "completion_tokens": 5028,
+    "total_tokens": 126289
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 486.328,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

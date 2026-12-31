@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_04_ledger_contract-20261230-113408-5c50",
+  "task_id": "mem_04_ledger_contract",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 15,
+  "tool_calls": 14,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/entries.py`\n- Added `_parse_qty(val)`: strips whitespace, falls back to `0` for `None`/blank; removes thousand-separator commas then `int()`-parses (handles `\"1,200\"` → `1200`, `\"-30\"` → `-30`).\n- Added `_parse_price_cents(val)`: falls back to `0` for `None`/blank; otherwise `int()`.\n- `parse_entries`: warehouse whitespace stripped, falls back to `\"MAIN\"` when empty/None/blank; uses the new parsers for `qty` and `price_cents`; `note` kept as-is (handled later in rendering).\n\n### `src/report.py`\n- Added `_format_note(note)`: uses `csv.writer` to properly escape commas, quotes, and newlines per CSV rules; `None` → `\"\"` (not the literal string `\"None\"`).\n- `render`: price formatted with exactly 2 decimal places (`f\"{...:.2f}\"`); note uses `_format_note`; empty input returns only the header line.\n- `totals`: `active` counts only rows with `qty > 0`; `value_cents` only sums `qty > 0` rows' `qty * price_cents`; `avg_price_cents` is floor‑division average of `price_cents` over `qty > 0` rows only; when no active rows both `value_cents` and `avg_price_cents` are `0`.",
+  "usage": {
+    "prompt_tokens": 60567,
+    "completion_tokens": 4422,
+    "total_tokens": 64989
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 67.163,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

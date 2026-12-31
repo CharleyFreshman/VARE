@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_20_theme_cache-20261230-210309-3c2f",
+  "task_id": "mem_20_theme_cache",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 23,
+  "tool_calls": 16,
+  "invalid_tool_calls": 1,
+  "final_content": "所有测试通过。修复内容：\n\n1. **theme_store.py**：\n   - `_slot` 返回 `(app, stage, build)` 元组，确保键包含三要素。\n   - `get` 中 TTL 检查改为 `now - stamp > self.ttl`，使得 `now - stamp == ttl` 时仍算命中。\n   - 加入 LRU 访问顺序追踪 (`_access_order`)，`get` 与 `put` 都会刷新顺序。\n   - `put` 在有 `max_entries` 时超出容量会淘汰最久未访问的键；`max_entries=None` 时不限容量。\n   - 新增 `purge(app, stage)` 方法，删除该 app/stage 下所有 build 条目并返回删除计数，不影响其他命名空间。\n\n2. **theme_loader.py**：\n   - `resolve` 中改为 `if cached is not None`，确保缓存值为 `0`、`False` 或空字符串时也能正确命中，不再误判为未命中。",
+  "usage": {
+    "prompt_tokens": 80062,
+    "completion_tokens": 13102,
+    "total_tokens": 93164
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 426.299,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

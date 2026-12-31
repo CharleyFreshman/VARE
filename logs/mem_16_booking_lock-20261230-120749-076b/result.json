@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_16_booking_lock-20261230-120749-076b",
+  "task_id": "mem_16_booking_lock",
+  "stop_reason": "max_steps",
+  "completed": false,
+  "steps": 24,
+  "tool_calls": 19,
+  "invalid_tool_calls": 2,
+  "final_content": "",
+  "usage": {
+    "prompt_tokens": 96424,
+    "completion_tokens": 10731,
+    "total_tokens": 107155
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 126.249,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

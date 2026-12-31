@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_24_profile_cache-20261230-154735-cde5",
+  "task_id": "mem_24_profile_cache",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 13,
+  "tool_calls": 13,
+  "invalid_tool_calls": 1,
+  "final_content": "**Summary of changes:**\n\n**`src/profile_snap.py`** — `ProfileCache` class:\n- **`_slot`**: Now returns `f\"{domain}:{tier}:{rev}\"` ensuring the cache key contains all three required elements (domain, tier, rev).\n- **`__init__`**: Added `max_entries` parameter; initializes `_access_order` list for LRU tracking.\n- **`_refresh_access`**: New helper that moves a key to the end of the access order list (LRU refresh on get/put).\n- **`get`**: \n  - Uses the three-element slot key.\n  - Returns `None` only when `now - stamp > ttl` (boundary `== ttl` is a hit).\n  - Returns cached value even if it's `0`, `False`, or `\"\"` (no falsy check).\n  - Refreshes LRU access order without changing the stamp.\n- **`put`**: \n  - Writes/overwrites the key with `stamp=now`.\n  - Refreshes LRU access order.\n  - If `max_entries` is set and capacity exceeded, evicts the least recently accessed key (first in `_access_order`).\n- **`remove_scope`**: New method that deletes all entries matching `domain:tier:` prefix and returns the count of removed entries.\n\n**`src/profile_loader.py`** — `load_profile` function:\n- Changed `if cached:` to `if cached is not None:` so that falsy cached values (`0`, `False`, `\"\"`) are properly returned instead of re-invoking `parse`.",
+  "usage": {
+    "prompt_tokens": 46215,
+    "completion_tokens": 3579,
+    "total_tokens": 49794
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 229.751,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}

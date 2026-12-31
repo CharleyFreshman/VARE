@@ -79,21 +79,39 @@ def collapse_steps(events: list[dict], max_chars: int = 6000) -> dict:
                 calls.append(target)
             target["observation"] = str(ev.get("observation") or "")[:max_chars]
             target["ok"] = ev.get("ok")
+    edits = []
+    for idx in order:
+        for call in steps[idx]["calls"]:
+            args = call.get("args") or {}
+            if call.get("name") in ("edit_file", "write_file") and (args.get("old_string") or args.get("new_string")):
+                edits.append(
+                    {
+                        "step": idx,
+                        "path": args.get("path") or args.get("file") or "",
+                        "old": args.get("old_string") or "",
+                        "new": args.get("new_string") or "",
+                    }
+                )
     return {
         "goal": start.get("goal"),
         "model": start.get("model"),
         "max_steps": start.get("max_steps"),
         "system_prompt": start.get("system_prompt"),
         "steps": [steps[i] for i in order],
+        "edits": edits,
     }
 
 
-def collect_runs(limit: int) -> list[dict]:
+def collect_runs(limit: int, must: set[str] | None = None) -> list[dict]:
     runs = []
+    must = must or set()
     if not LOGS_DIR.exists():
         return runs
     dirs = sorted((p for p in LOGS_DIR.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True)
     for d in dirs:
+        picked = len(runs) < limit or d.name in must
+        if not picked:
+            continue
         result = read_json(d / "result.json")
         if not result:
             continue
@@ -104,8 +122,7 @@ def collect_runs(limit: int) -> list[dict]:
                 "timeline": collapse_steps(read_events(d / "trajectory.jsonl")),
             }
         )
-        if len(runs) >= limit:
-            break
+    runs.sort(key=lambda r: r["run_id"], reverse=True)
     return runs
 
 
@@ -287,27 +304,47 @@ function renderStrategy() {
 
 function renderRuns() {
   const host = document.getElementById('runs');
-  const table = el('table');
-  const head = el('tr');
-  for (const h of ['任务', '结束原因', '步数', '工具调用', 'Token', '墙钟(s)', '回放']) head.appendChild(el('th', null, h));
-  table.appendChild(head);
-  for (const run of DATA.runs) {
-    const r = run.result;
-    const tr = el('tr');
-    tr.appendChild(el('td', null, r.task_id));
-    tr.appendChild(el('td', null, r.stop_reason));
-    tr.appendChild(el('td', null, r.steps));
-    tr.appendChild(el('td', null, r.tool_calls));
-    tr.appendChild(el('td', null, (r.usage || {}).total_tokens));
-    tr.appendChild(el('td', null, (r.wall_clock_s || 0).toFixed(1)));
-    const link = el('a', null, '打开');
-    link.href = 'replay/' + run.run_id + '.html';
-    const td = el('td');
-    td.appendChild(link);
-    tr.appendChild(td);
-    table.appendChild(tr);
+  const PAGE = 10;
+  let page = 0;
+  const total = Math.max(Math.ceil(DATA.runs.length / PAGE), 1);
+  const body = el('div');
+  const pager = el('div', 'pager');
+  const prev = el('button', null, '← 上一页');
+  const next = el('button', null, '下一页 →');
+  const info = el('span', 'foot', '');
+
+  function draw() {
+    body.innerHTML = '';
+    const table = el('table');
+    const head = el('tr');
+    for (const h of ['任务', '结束原因', '步数', 'Token', '墙钟(s)', '代码改动']) head.appendChild(el('th', null, h));
+    table.appendChild(head);
+    const slice = DATA.runs.slice(page * PAGE, page * PAGE + PAGE);
+    for (const run of slice) {
+      const r = run.result;
+      const tr = el('tr', 'row-link');
+      tr.appendChild(el('td', null, r.task_id));
+      tr.appendChild(el('td', null, r.stop_reason));
+      tr.appendChild(el('td', null, r.steps));
+      tr.appendChild(el('td', null, (r.usage || {}).total_tokens));
+      tr.appendChild(el('td', null, (r.wall_clock_s || 0).toFixed(1)));
+      tr.appendChild(el('td', null, (run.edits || 0) + ' 处'));
+      tr.title = '点击查看逐步轨迹与代码 diff';
+      tr.onclick = () => { location.href = 'replay/' + run.run_id + '.html'; };
+      table.appendChild(tr);
+    }
+    body.appendChild(table);
+    info.textContent = `第 ${page + 1} / ${total} 页 · 共 ${DATA.runs.length} 次运行`;
+    prev.disabled = page === 0;
+    next.disabled = page >= total - 1;
   }
-  host.appendChild(card('本地运行轨迹', '点击「打开」逐步翻看工具调用与观察结果', table, null));
+
+  prev.onclick = () => { if (page > 0) { page--; draw(); } };
+  next.onclick = () => { if (page < total - 1) { page++; draw(); } };
+  pager.append(prev, info, next);
+  draw();
+  host.appendChild(card('代码修复回放', '点任意一行打开：先看改动的文件与 diff，再逐步翻工具调用', body, null));
+  host.appendChild(pager);
 }
 
 function renderReports() {
@@ -330,11 +367,11 @@ function renderReports() {
   host.appendChild(card('实验报告清单', null, table, null));
 }
 
-renderSummary();
-renderMemory();
-renderStrategy();
 renderRuns();
+renderStrategy();
+renderMemory();
 renderReports();
+renderSummary();
 """
 
 
@@ -397,7 +434,7 @@ function renderGrid() {
   table.appendChild(head);
   const tone = {no_memory: '#9aa1ad', evidence_guided: '#3b6ea5', family_gated: '#2f855a'};
   for (const row of DATA.grid) {
-    const tr = el('tr');
+    const tr = el('tr', row.link ? 'row-link' : '');
     tr.appendChild(el('td', null, row.task_id));
     tr.appendChild(el('td', null, row.family));
     for (const arm of DATA.arms) {
@@ -411,6 +448,10 @@ function renderGrid() {
       tr.appendChild(cell);
     }
     tr.appendChild(el('td', null, row.marks.join(' ')));
+    if (row.link) {
+      tr.title = '点击查看该任务的一次真实轨迹';
+      tr.onclick = () => { location.href = 'replay/' + row.link + '.html'; };
+    }
     table.appendChild(tr);
   }
   host.appendChild(card('反事实网格（每题 3 次重复）', '● 绿=成功 ○ 灰=失败；末列为记忆臂相对 No Memory 的胜/负记录', table,
@@ -422,7 +463,7 @@ function renderTransfer(listId, rows, mode) {
   if (!rows.length) { host.appendChild(el('p', 'foot', '无记录')); return; }
   const table = el('table');
   const head = el('tr');
-  for (const h of ['任务', '族', '重复', '记忆臂', '注入记忆', '注入 Token', '步数 记忆/基线', '结束原因 记忆/基线', 'Token 差', '轨迹']) {
+  for (const h of ['任务', '族', '重复', '记忆臂', '注入记忆', '注入 Token', '步数 记忆/基线', '结束原因 记忆/基线', 'Token 差']) {
     head.appendChild(el('th', null, h));
   }
   table.appendChild(head);
@@ -437,15 +478,6 @@ function renderTransfer(listId, rows, mode) {
     tr.appendChild(el('td', null, `${r.steps_arm} / ${r.steps_base}`));
     tr.appendChild(el('td', null, `${r.stop_arm} / ${r.stop_base}`));
     tr.appendChild(el('td', null, (r.tokens_arm - r.tokens_base > 0 ? '+' : '') + (r.tokens_arm - r.tokens_base)));
-    const td = el('td');
-    if (r.has_trace) {
-      const link = el('a', null, '回放');
-      link.href = 'replay/' + r.run_id_arm + '.html';
-      td.appendChild(link);
-    } else {
-      td.appendChild(el('span', 'foot', '—'));
-    }
-    tr.appendChild(td);
     table.appendChild(tr);
   }
   host.appendChild(card(mode === 'neg' ? '负迁移明细（基线通过、记忆臂失败）' : '正迁移明细（基线失败、记忆臂通过）',
@@ -489,11 +521,24 @@ function renderEarlyStops() {
   host.appendChild(card('记忆臂早停', '记忆臂步数不足基线一半且未正常结束的配对', table, null));
 }
 
-renderUncertainty();
+function renderVerdict() {
+  const host = document.getElementById('verdict');
+  const wrap = el('div', 'verdict');
+  for (const item of DATA.verdict) {
+    const box = el('div', 'verdict-item');
+    box.appendChild(el('div', 'verdict-k', item.k));
+    box.appendChild(el('div', 'verdict-v', item.v));
+    wrap.appendChild(box);
+  }
+  host.appendChild(card('核心结论：未通过验收', DATA.verdict_note, wrap, DATA.verdict_foot));
+}
+
+renderVerdict();
+renderFamily();
 renderGrid();
 renderTransfer('neg', DATA.negative_transfer, 'neg');
 renderTransfer('pos', DATA.positive_transfer, 'pos');
-renderFamily();
+renderUncertainty();
 renderEarlyStops();
 """
 
@@ -510,6 +555,31 @@ function el(tag, cls, text) {
 
 let cursor = 0;
 const steps = DATA.timeline.steps;
+
+function renderSummaryBox() {
+  const host = document.getElementById('summarybox');
+  const edits = DATA.timeline.edits || [];
+  host.appendChild(el('h3', null, edits.length ? `代码改动（${edits.length} 处）` : '代码改动'));
+  if (!edits.length) {
+    host.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+  }
+  for (const edit of edits) {
+    const item = el('div', 'edit-item');
+    item.appendChild(el('div', 'tool-name', edit.path || '(未标注文件)'));
+    item.appendChild(el('div', 'diff-label', '修改前'));
+    item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
+    item.appendChild(el('div', 'diff-label', '修改后'));
+    item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
+    host.appendChild(item);
+  }
+  const final = DATA.result.final_content;
+  host.appendChild(el('h3', null, '模型结论'));
+  if (final) {
+    host.appendChild(el('pre', 'args', final));
+  } else {
+    host.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+  }
+}
 
 function renderHeader() {
   const host = document.getElementById('meta');
@@ -608,81 +678,98 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') go(-1);
   if (e.key === 'ArrowRight') go(1);
 });
+renderSummaryBox();
 renderHeader();
 renderStep();
 """
 
 
 STYLE = """
-:root { --bg:#f7f8fa; --card:#fff; --ink:#1f2430; --muted:#6b7280; --line:#e5e7eb;
-        --accent:#3b6ea5; --ok:#2f855a; --bad:#c53030; --del:#fde8e8; --add:#e6f4ea; }
+:root { --bg:#f4f5f7; --card:#fff; --ink:#111827; --muted:#4b5563; --line:#d7dbe2;
+        --accent:#1f5fa8; --bar:#8fb4d9; --bar2:#c3ccd8; --ok:#1f7a4d; --bad:#b91c1c;
+        --del:#fde2e2; --add:#dcf3e4; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--ink);
-       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:15px; line-height:1.6; }
-header.top { background:#fff; border-bottom:1px solid var(--line); padding:22px 32px; }
-header.top h1 { margin:0 0 6px; font-size:22px; }
-header.top p { margin:0; color:var(--muted); font-size:13px; }
-main { max-width:1180px; margin:0 auto; padding:24px 32px 60px; }
-#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:22px; }
-.stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
-.stat-value { font-size:22px; font-weight:600; }
-.stat-label { font-size:13px; color:var(--muted); margin-top:2px; }
-.stat-sub { font-size:12px; color:#9aa1ad; margin-top:6px; }
-.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 22px; margin-bottom:18px; }
-.card h2 { margin:0 0 4px; font-size:17px; }
-.card .sub { margin:0 0 14px; color:var(--muted); font-size:13px; }
-.card .foot { margin:12px 0 0; color:#9aa1ad; font-size:12px; }
-.bars { display:flex; flex-direction:column; gap:10px; }
-.bar-row { display:grid; grid-template-columns:150px 1fr 200px; align-items:center; gap:12px; }
-.bar-label { font-size:13px; color:var(--ink); }
-.bar-track { position:relative; background:#eef1f5; border-radius:6px; height:22px; }
-.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:6px; }
-.bar-fill.muted { background:#9aa1ad; }
-.bar-value { position:absolute; right:8px; top:0; font-size:12px; line-height:22px; color:#111; font-weight:600; }
-.bar-note { font-size:12px; color:var(--muted); }
-table { width:100%; border-collapse:collapse; font-size:13px; }
-caption { text-align:left; color:var(--muted); font-size:12px; padding-bottom:8px; }
-th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-th { color:var(--muted); font-weight:600; background:#fbfcfd; }
-td.path { color:#9aa1ad; font-family:Consolas, monospace; font-size:11px; word-break:break-all; }
+       font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:17px; line-height:1.65; }
+header.top { background:#fff; border-bottom:2px solid var(--line); padding:26px 36px; }
+header.top h1 { margin:0 0 8px; font-size:30px; letter-spacing:.3px; }
+header.top p { margin:0; color:var(--muted); font-size:16px; }
+main { max-width:1240px; margin:0 auto; padding:28px 36px 72px; }
+#summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-value { font-size:26px; font-weight:700; }
+.stat-label { font-size:15px; color:var(--muted); margin-top:4px; }
+.stat-sub { font-size:14px; color:#6b7280; margin-top:6px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px 26px; margin-bottom:20px; }
+.card h2 { margin:0 0 6px; font-size:22px; }
+.card .sub { margin:0 0 16px; color:var(--muted); font-size:15px; }
+.card .foot { margin:14px 0 0; color:#6b7280; font-size:14px; }
+.bars { display:flex; flex-direction:column; gap:14px; }
+.bar-row { display:grid; grid-template-columns:180px 1fr 260px; align-items:center; gap:14px; }
+.bar-label { font-size:15px; color:var(--ink); font-weight:600; }
+.bar-track { position:relative; background:#eef1f6; border-radius:7px; height:26px; }
+.bar-fill { position:absolute; inset:0 auto 0 0; background:var(--bar); border-radius:7px; }
+.bar-fill.muted { background:var(--bar2); }
+.bar-value { position:absolute; right:10px; top:0; font-size:14px; line-height:26px; color:#111827; font-weight:600; }
+.bar-note { font-size:14px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+caption { text-align:left; color:var(--muted); font-size:14px; padding-bottom:10px; }
+th, td { text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:#374151; font-weight:700; background:#eef1f6; font-size:14px; text-transform:none; }
+tbody tr:hover { background:#f0f4fa; }
+tr.row-link { cursor:pointer; }
+tr.row-link td:first-child { font-weight:700; color:var(--accent); }
+td.path { color:#4b5563; font-family:Consolas, monospace; font-size:13px; word-break:break-all; }
 a { color:var(--accent); text-decoration:none; }
 a:hover { text-decoration:underline; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 20px;
+         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 18px; font-size:15px; }
+.pager .foot { margin:0; }
+.pager button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:15px; }
+.pager button:disabled { opacity:.45; cursor:default; }
+.hint { font-size:14px; color:var(--muted); margin:0 0 12px; }
 /* replay */
-.replay main { max-width:1000px; }
-#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px;
-        background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
-.meta-key { font-size:11px; color:var(--muted); }
-.meta-value { font-size:15px; font-weight:600; }
-#goal { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
-#goal h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
-.goal-text { margin:0; white-space:pre-wrap; font-size:13px; font-family:inherit; }
-.controls { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
-.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 16px; cursor:pointer; font-size:13px; }
-.controls button:hover { background:#f0f3f7; }
-#idx { font-size:13px; color:var(--muted); }
-.progress-track { height:4px; background:#e6eaf0; border-radius:3px; margin-bottom:14px; }
-.progress-fill { height:4px; background:var(--accent); border-radius:3px; transition:width .18s ease; }
-.block { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
-.block h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
-.call-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-.tool-name { font-family:Consolas, monospace; font-size:13px; font-weight:600; color:var(--accent); }
-.badge { font-size:11px; padding:1px 8px; border-radius:10px; }
+.replay main { max-width:1060px; }
+#meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
+        background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+.meta-key { font-size:13px; color:var(--muted); }
+.meta-value { font-size:17px; font-weight:700; }
+#goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+#goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.goal-text { margin:0; white-space:pre-wrap; font-size:16px; font-family:inherit; }
+.controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+.controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
+.controls button:hover { background:#eef2f8; }
+#idx { font-size:16px; color:var(--muted); font-weight:600; }
+.progress-track { height:6px; background:#e2e6ee; border-radius:4px; margin-bottom:18px; }
+.progress-fill { height:6px; background:var(--accent); border-radius:4px; transition:width .18s ease; }
+.block { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.block h3 { margin:0 0 10px; font-size:16px; color:#374151; }
+.call-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.tool-name { font-family:Consolas, monospace; font-size:16px; font-weight:700; color:var(--accent); }
+.badge { font-size:13px; padding:2px 10px; border-radius:12px; font-weight:600; }
 .badge.ok { background:var(--add); color:var(--ok); }
 .badge.bad { background:var(--del); color:var(--bad); }
-pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:12.5px; }
-pre.args { background:#f6f8fa; border-radius:6px; padding:10px 12px; }
-pre.obs { background:#f8fafc; border:1px solid var(--line); border-radius:6px; padding:10px 12px; max-height:420px; overflow:auto; }
-.obs-label, .diff-label { font-size:11px; color:var(--muted); margin:10px 0 4px; }
-.diff pre { border-radius:6px; padding:8px 10px; }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:Consolas, "Courier New", monospace; font-size:14.5px; }
+pre.args { background:#f3f5f9; border-radius:8px; padding:12px 14px; }
+pre.obs { background:#fafbfd; border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:460px; overflow:auto; }
+.obs-label, .diff-label { font-size:13px; color:var(--muted); margin:12px 0 6px; font-weight:600; }
+.diff { margin-top:4px; }
+.diff pre { border-radius:8px; padding:10px 12px; }
 pre.diff-del { background:var(--del); }
 pre.diff-add { background:var(--add); }
+.edit-item { border-left:4px solid var(--accent); padding-left:14px; margin-bottom:14px; }
 /* w4 explorer */
-.ci-band { position:absolute; top:6px; height:10px; background:rgba(59,110,165,.25); border-radius:4px; }
-.ci-dot { position:absolute; top:2px; width:2px; height:18px; background:var(--accent); }
-.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; border:1px solid currentColor; }
+.ci-band { position:absolute; top:7px; height:12px; background:rgba(143,180,217,.55); border-radius:5px; }
+.ci-dot { position:absolute; top:2px; width:3px; height:22px; background:#4a7fb5; }
+.verdict { display:flex; gap:26px; flex-wrap:wrap; }
+.verdict-item { min-width:150px; }
+.verdict-k { font-size:14px; color:var(--muted); }
+.verdict-v { font-size:26px; font-weight:700; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; border:1.5px solid currentColor; }
 .dot.on { background:currentColor; }
-.dot.off { background:transparent; opacity:.4; }
-nav.crumbs { font-size:13px; margin-bottom:14px; }
+.dot.off { background:transparent; opacity:.35; }
+nav.crumbs { font-size:16px; margin-bottom:18px; }
 """
 
 
@@ -708,6 +795,17 @@ def build_w4_payload() -> dict | None:
             if w or l:
                 marks.append(f"{arm}:+{w}/-{l}")
         row["marks"] = marks or ["—"]
+
+    traces = {p.name for p in LOGS_DIR.iterdir() if p.is_dir()} if LOGS_DIR.exists() else set()
+    for p in gate["pairs"]:
+        row = grid[p["task_id"]]
+        if row.get("link"):
+            continue
+        for arm in (arms[-1],) + tuple(arms[:-1]):
+            rid = (p.get(arm) or {}).get("run_id")
+            if rid and rid in traces:
+                row["link"] = rid
+                break
 
     keep = ("task_id", "family", "repeat", "arm", "memory_ids", "injected_tokens", "steps_arm",
             "steps_base", "stop_arm", "stop_base", "tokens_arm", "tokens_base", "run_id_arm")
@@ -738,9 +836,24 @@ def build_w4_payload() -> dict | None:
                         "stop_arm": x.get("stop_reason"), "stop_base": b.get("stop_reason"),
                     }
                 )
+    blocks = gate.get("blocks", {})
+    allb = blocks.get("all", {})
+    gated = blocks.get("gated_fams", {})
+    fg, eg = allb.get("family_gated", {}), allb.get("evidence_guided", {})
+    verdict = [
+        {"k": "配对样本", "v": f"{fg.get('n', 0)} 对（20 题 × 3 重）"},
+        {"k": "整体 Δ（门控 vs 无记忆）", "v": f"{(fg.get('gain', 0) * 100):+.1f}pp"},
+        {"k": "门控族 Δ", "v": f"{(gated.get('family_gated', {}).get('gain', 0) * 100):+.1f}pp"},
+        {"k": "负迁移率", "v": f"{(fg.get('neg', 0) * 100):.1f}%"},
+        {"k": "McNemar p", "v": f"{fg.get('p', 1.0):.2f}"},
+    ]
     return {
         "arms": arms,
-        "blocks": gate.get("blocks", {}),
+        "verdict": verdict,
+        "verdict_note": "Family-Gated 只对 contract/state-machine 注入，整体增益为 0、负迁移 13%，门控族的正增益落在对照族噪声带内（p≈0.73），"
+        "区间大幅重叠，按计划判定失败并冻结 VARE-CM。",
+        "verdict_foot": "唯一稳定信号：state-machine 族在两次独立实验中都是记忆唯一正增益族（0→3 与 0/12→3/12）。",
+        "blocks": blocks,
         "by_family": gate.get("by_family", {}),
         "grid": [grid[t] for t in sorted(grid)],
         "negative_transfer": slim(gate.get("negative_transfer") or []),
@@ -765,11 +878,12 @@ def write_w4(payload: dict) -> Path:
 </header>
 <main>
   <nav class="crumbs"><a href="index.html">← 返回仪表盘</a></nav>
-  <div id="uncertainty"></div>
+  <div id="verdict"></div>
+  <div id="family"></div>
   <div id="grid"></div>
   <div id="neg"></div>
   <div id="pos"></div>
-  <div id="family"></div>
+  <div id="uncertainty"></div>
   <div id="early"></div>
 </main>
 <script>{W4_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
@@ -784,7 +898,10 @@ def write_w4(payload: dict) -> Path:
 def write_dashboard(runs: list[dict], reports: list[dict], memory: list[dict], strategy: list[dict]) -> Path:
     payload = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M"),
-        "runs": [{"run_id": r["run_id"], "result": r["result"]} for r in runs],
+        "runs": [
+            {"run_id": r["run_id"], "result": r["result"], "edits": len(r["timeline"].get("edits") or [])}
+            for r in runs
+        ],
         "reports": reports,
         "memory": memory,
         "strategy": strategy,
@@ -804,11 +921,11 @@ def write_dashboard(runs: list[dict], reports: list[dict], memory: list[dict], s
   <p><a href="w4.html">→ W4 记忆研究分析（置信区间 / 反事实 / 负迁移）</a></p>
 </header>
 <main>
-  <div id="summary"></div>
-  <div id="memory"></div>
-  <div id="strategy"></div>
   <div id="runs"></div>
+  <div id="strategy"></div>
+  <div id="memory"></div>
   <div id="reports"></div>
+  <div id="summary"></div>
 </main>
 <script>{DASHBOARD_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
 </body>
@@ -837,6 +954,7 @@ def write_replay(run: dict) -> Path:
 </header>
 <main>
   <div id="meta"></div>
+  <div id="summarybox"></div>
   <div id="goal"></div>
   <div class="controls">
     <button id="prev">← 上一步</button>
@@ -863,19 +981,24 @@ def main() -> int:
     args = parser.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    runs = collect_runs(args.runs)
-    for stale in (OUT_DIR / "replay").glob("*.html") if (OUT_DIR / "replay").exists() else []:
-        stale.unlink()
-
     reports = collect_reports()
     memory = memory_panels()
     strategy = strategy_panels(reports)
+    w4 = build_w4_payload()
+
+    must: set[str] = set()
+    if w4:
+        must |= {row["link"] for row in w4["grid"] if row.get("link")}
+        must |= {r["run_id_arm"] for r in w4["negative_transfer"] + w4["positive_transfer"] if r.get("run_id_arm")}
+
+    runs = collect_runs(args.runs, must)
+    for stale in (OUT_DIR / "replay").glob("*.html") if (OUT_DIR / "replay").exists() else []:
+        stale.unlink()
 
     index = write_dashboard(runs, reports, memory, strategy)
     for run in runs:
         write_replay(run)
 
-    w4 = build_w4_payload()
     w4_note = ""
     if w4:
         w4_path = write_w4(w4)

@@ -1,0 +1,19 @@
+{
+  "run_id": "mem_12_stock_ledger-20261230-120625-83d6",
+  "task_id": "mem_12_stock_ledger",
+  "stop_reason": "completed",
+  "completed": true,
+  "steps": 12,
+  "tool_calls": 11,
+  "invalid_tool_calls": 1,
+  "final_content": "All tests pass. Here's a summary of the changes:\n\n### `src/inventory.py`\n- **`_parse_site(raw)`** — strips whitespace from `site`, falls back to `\"CENTRAL\"` if `None`, empty, or all-whitespace\n- **`_parse_stock(val)`** — handles `None`/empty→0, strips whitespace, removes thousand-separator commas (e.g., `\"1,200\"`→1200, `\"-30\"`→-30), raises `ValueError` if unparseable\n- **`_parse_unit_cents(price)`** — `None`/empty→0, otherwise `int()` after stripping whitespace\n- `parse_stock` now uses these helpers; `StockLine` signature unchanged\n\n### `src/statement.py`\n- **`_format_label(label)`** — `None`→`\"\"`; if label contains comma/quote/newline, wraps in quotes and doubles any internal quotes (standard CSV escaping)\n- **`write_statement`** — price formatted with `:.2f` (e.g., `10.00`), labels use `_format_label`\n- **`balance`** — `usable` counts only rows with `stock > 0`; `value_total_cents` and `avg_unit_cents` only consider `stock > 0` rows; `total_stock` sums all rows (including negatives/zero)\n\n### Test results\n```\n2 passed\n```",
+  "usage": {
+    "prompt_tokens": 47862,
+    "completion_tokens": 3950,
+    "total_tokens": 51812
+  },
+  "cost_usd": 0.0,
+  "wall_clock_s": 52.078,
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "error": null
+}
