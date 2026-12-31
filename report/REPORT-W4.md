@@ -115,17 +115,19 @@ python scripts/run_memory_paired.py -c configs/memory.yaml --repeat 1
 
 **设计**：20 留出题 × 3 臂 × repeat3 = 180 runs，4 分片各 4h walltime。新增第四臂 `family_gated`：`state-machine`/`contract` 走 Evidence-Guided 注入，`cache`/`permissions`/`numeric` 该臂以空库 + `enabled=False` 运行（等价 No Memory，不读不写），逐行记 `gated_inject`。`numeric` 因构造上与 No Memory 完全等价，同时充当**噪声对照**。temperature=0。报告 `experiments/20261230-gate-merged-report.json`（原始 4 个分片 `20261230-*-memory-paired-gate_S{1..4}/report.json`）。
 
-**总体结果（60 对）**：No Memory 14/60 (0.233)、Evidence-Guided 15/60 (0.250)、Family-Gated 14/60 (0.233)。
+**总体结果（60 对）**：No Memory 15/60 (0.250)、Evidence-Guided 15/60 (0.250)、Family-Gated 14/60 (0.233)。
 
 | 区块 | n | Family-Gated vs No Memory | Evidence-Guided vs No Memory |
 | --- | --- | --- | --- |
-| 全部 | 60 | +0.000（8 胜 8 负，neg 0.133，p=1.000） | +0.017（7 胜 6 负，neg 0.100，p=1.000） |
+| 全部 | 60 | −0.017（7 胜 8 负，neg 0.133，p=1.000） | +0.000（7 胜 7 负，neg 0.117，p=1.000） |
 | 门控族（contract+state-machine） | 24 | +0.083（5 胜 3 负，neg 0.125，p=0.727） | −0.042（3 胜 4 负，p=1.000） |
-| 对照族（cache+permissions+numeric） | 36 | −0.056（3 胜 5 负，p=0.727） | +0.056（4 胜 2 负，p=0.688） |
+| 对照族（cache+permissions+numeric） | 36 | −0.083（2 胜 5 负，p=0.453） | +0.028（4 胜 3 负，p=1.000） |
 
-分族成功数（12 对/族）：state-machine 0 → gated 3（guided 2）；contract 8 → gated 7（guided 5）；cache 4 → 3（5）；permissions 1 → 0（0）；numeric 1 → 1（3）。
+分族成功数（12 对/族）：state-machine 0 → gated 3（guided 2）；contract 8 → gated 7（guided 5）；cache 4 → 3（5）；permissions 1 → 0（0）；numeric 2 → 1（3）。
 
-**判定：未通过核心验收（失败）**。Family-Gated 在留出集上整体 gain=0.000、负迁移 13.3%，门控族 +0.083 落在对照族 −0.056 所示的噪声带内（p=0.727），不可重复。中途在 S1+S2 子集（10 题 21 对）曾出现门控族 +0.238（5 胜 0 负，p=0.062）的正向苗头，补满 24 对后回落到 +0.083 —— 这是小样本不一致对被放大的典型假信号，可作为「先看满样本再下结论」的实例。
+**model_error 重测（2026-12-31）**：首轮 60 对中混入 5 个 `model_error` run（NIM 429 限流 / DNS 故障，两层自动重试全撞死，属基础设施故障而非实验结果），已用 `scripts/retake_model_error.py` 逐臂重跑替换并重生成 4 分片报告与合并报告；`task_035`（12-08 老 w3 报告）同样本地同口径重跑替换（10 题成功率仍 0.300）。重测使 No Memory 14→15、对照族 Family-Gated 修正为 −0.083，**失败判定不变**；旧 run 目录保留审计。
+
+**判定：未通过核心验收（失败）**。Family-Gated 在留出集上整体 gain=−0.017、负迁移 13.3%，门控族 +0.083 落在对照族 −0.083 所示的噪声带内（p=0.727），不可重复。中途在 S1+S2 子集（10 题 21 对）曾出现门控族 +0.238（5 胜 0 负，p=0.062）的正向苗头，补满 24 对后回落到 +0.083 —— 这是小样本不一致对被放大的典型假信号，可作为「先看满样本再下结论」的实例。
 
 **可保留的唯一稳定信号**：state-machine 族在两次独立实验（n=20 单次、n=20×3）中都是记忆臂唯一稳定正增益（0→3 与 0/12→3/12），但绝对值太小（3/12），不足以支撑机制结论。contract 族在 repeat3 下反而从 8/12 降到 7/12（guided 5/12），说明「contract 可迁移」不成立。
 

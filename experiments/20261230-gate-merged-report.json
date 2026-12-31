@@ -1033,25 +1033,25 @@
    },
    "family_gated": {
     "task_id": "mem_38_commission_math",
-    "run_id": "mem_38_commission_math-20261230-132617-98ef",
+    "run_id": "mem_38_commission_math-20261231-152531-2448",
     "success": false,
     "public_ok": false,
     "hidden_ok": false,
-    "steps": 13,
-    "tool_calls": 12,
-    "total_tokens": 35994,
+    "steps": 14,
+    "tool_calls": 11,
+    "total_tokens": 46186,
     "cost_usd": 0.0,
-    "wall_clock_s": 239.24,
-    "stop_reason": "model_error",
-    "error": "模型调用失败（已重试 5 次）: HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+    "wall_clock_s": 86.366,
+    "stop_reason": "completed",
+    "error": null,
     "memory_ids": [],
     "injected_tokens": 0,
     "injected_chars": 0,
     "hit": false,
-    "tool_calls_seen": 12,
-    "repeated_calls": 0,
+    "tool_calls_seen": 11,
+    "repeated_calls": 1,
     "failed_tool_calls": 0,
-    "attempts": 3,
+    "attempts": 1,
     "gated_inject": false
    },
    "no_memory": {
@@ -2242,48 +2242,48 @@
    },
    "family_gated": {
     "task_id": "mem_40_interest_math",
-    "run_id": "mem_40_interest_math-20261230-143144-7a54",
-    "success": false,
-    "public_ok": false,
-    "hidden_ok": false,
-    "steps": 2,
-    "tool_calls": 1,
-    "total_tokens": 1849,
+    "run_id": "mem_40_interest_math-20261231-152840-ef5b",
+    "success": true,
+    "public_ok": true,
+    "hidden_ok": true,
+    "steps": 24,
+    "tool_calls": 24,
+    "total_tokens": 96950,
     "cost_usd": 0.0,
-    "wall_clock_s": 125.788,
-    "stop_reason": "model_error",
-    "error": "模型调用失败（已重试 5 次）: HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+    "wall_clock_s": 71.32,
+    "stop_reason": "max_steps",
+    "error": null,
     "memory_ids": [],
     "injected_tokens": 0,
     "injected_chars": 0,
     "hit": false,
-    "tool_calls_seen": 1,
-    "repeated_calls": 0,
-    "failed_tool_calls": 0,
-    "attempts": 3,
+    "tool_calls_seen": 24,
+    "repeated_calls": 3,
+    "failed_tool_calls": 1,
+    "attempts": 1,
     "gated_inject": false
    },
    "no_memory": {
     "task_id": "mem_40_interest_math",
-    "run_id": "mem_40_interest_math-20261230-143851-1573",
-    "success": false,
-    "public_ok": false,
-    "hidden_ok": false,
-    "steps": 16,
-    "tool_calls": 17,
-    "total_tokens": 60695,
+    "run_id": "mem_40_interest_math-20261231-152725-2809",
+    "success": true,
+    "public_ok": true,
+    "hidden_ok": true,
+    "steps": 24,
+    "tool_calls": 24,
+    "total_tokens": 116467,
     "cost_usd": 0.0,
-    "wall_clock_s": 581.426,
-    "stop_reason": "model_error",
-    "error": "模型调用失败（已重试 5 次）: HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+    "wall_clock_s": 71.488,
+    "stop_reason": "max_steps",
+    "error": null,
     "memory_ids": [],
     "injected_tokens": 0,
     "injected_chars": 0,
     "hit": false,
-    "tool_calls_seen": 17,
-    "repeated_calls": 2,
+    "tool_calls_seen": 24,
+    "repeated_calls": 3,
     "failed_tool_calls": 0,
-    "attempts": 3
+    "attempts": 1
    },
    "family": "numeric"
   },
@@ -2777,25 +2777,25 @@
    ],
    "family_gated": {
     "task_id": "mem_39_payout_math",
-    "run_id": "mem_39_payout_math-20261230-190853-8d85",
-    "success": true,
+    "run_id": "mem_39_payout_math-20261231-152956-4b6a",
+    "success": false,
     "public_ok": true,
-    "hidden_ok": true,
-    "steps": 13,
-    "tool_calls": 12,
-    "total_tokens": 38534,
+    "hidden_ok": false,
+    "steps": 24,
+    "tool_calls": 24,
+    "total_tokens": 124624,
     "cost_usd": 0.0,
-    "wall_clock_s": 371.277,
-    "stop_reason": "model_error",
-    "error": "模型调用失败（已重试 5 次）: HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+    "wall_clock_s": 91.611,
+    "stop_reason": "max_steps",
+    "error": null,
     "memory_ids": [],
     "injected_tokens": 0,
     "injected_chars": 0,
     "hit": false,
-    "tool_calls_seen": 12,
-    "repeated_calls": 1,
-    "failed_tool_calls": 2,
-    "attempts": 3,
+    "tool_calls_seen": 24,
+    "repeated_calls": 6,
+    "failed_tool_calls": 0,
+    "attempts": 1,
     "gated_inject": false
    },
    "no_memory": {
@@ -4459,25 +4459,25 @@
    },
    "no_memory": {
     "task_id": "mem_31_reports_acl",
-    "run_id": "mem_31_reports_acl-20261230-185736-aa96",
+    "run_id": "mem_31_reports_acl-20261231-153132-c3d8",
     "success": false,
     "public_ok": false,
     "hidden_ok": false,
-    "steps": 2,
-    "tool_calls": 1,
-    "total_tokens": 1881,
+    "steps": 24,
+    "tool_calls": 24,
+    "total_tokens": 155351,
     "cost_usd": 0.0,
-    "wall_clock_s": 126.845,
-    "stop_reason": "model_error",
-    "error": "模型调用失败（已重试 5 次）: HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+    "wall_clock_s": 137.827,
+    "stop_reason": "max_steps",
+    "error": null,
     "memory_ids": [],
     "injected_tokens": 0,
     "injected_chars": 0,
     "hit": false,
-    "tool_calls_seen": 1,
-    "repeated_calls": 0,
-    "failed_tool_calls": 0,
-    "attempts": 3
+    "tool_calls_seen": 24,
+    "repeated_calls": 12,
+    "failed_tool_calls": 8,
+    "attempts": 1
    },
    "evidence_guided": {
     "task_id": "mem_31_reports_acl",
@@ -4825,15 +4825,15 @@
  "blocks": {
   "all": {
    "no_memory": {
-    "ok": 14,
+    "ok": 15,
     "n": 60,
-    "rate": 0.2333,
+    "rate": 0.25,
     "ci95": [
-     0.1444,
-     0.3544
+     0.1578,
+     0.3723
     ],
-    "avg_tokens": 88501,
-    "avg_steps": 18.93,
+    "avg_tokens": 91988,
+    "avg_steps": 19.43,
     "early_stop": 26
    },
    "evidence_guided": {
@@ -4847,13 +4847,13 @@
     "avg_tokens": 81991,
     "avg_steps": 17.53,
     "early_stop": 24,
-    "gain": 0.0167,
+    "gain": 0.0,
     "wins": 7,
-    "losses": 6,
-    "ties": 47,
-    "neg": 0.1,
+    "losses": 7,
+    "ties": 46,
+    "neg": 0.1167,
     "p": 1.0,
-    "delta_tokens": -6509
+    "delta_tokens": -9997
    },
    "family_gated": {
     "ok": 14,
@@ -4863,16 +4863,16 @@
      0.1444,
      0.3544
     ],
-    "avg_tokens": 83394,
-    "avg_steps": 17.97,
-    "early_stop": 25,
-    "gain": 0.0,
-    "wins": 8,
+    "avg_tokens": 86584,
+    "avg_steps": 18.53,
+    "early_stop": 24,
+    "gain": -0.0167,
+    "wins": 7,
     "losses": 8,
-    "ties": 44,
+    "ties": 45,
     "neg": 0.1333,
     "p": 1.0,
-    "delta_tokens": -5106
+    "delta_tokens": -5404
    }
   },
   "gated_fams": {
@@ -4929,15 +4929,15 @@
   },
   "control_fams": {
    "no_memory": {
-    "ok": 6,
+    "ok": 7,
     "n": 36,
-    "rate": 0.1667,
+    "rate": 0.1944,
     "ci95": [
-     0.0787,
-     0.3189
+     0.0975,
+     0.3503
     ],
-    "avg_tokens": 95361,
-    "avg_steps": 19.94,
+    "avg_tokens": 101174,
+    "avg_steps": 20.78,
     "early_stop": 23
    },
    "evidence_guided": {
@@ -4951,13 +4951,13 @@
     "avg_tokens": 101870,
     "avg_steps": 20.72,
     "early_stop": 24,
-    "gain": 0.0556,
+    "gain": 0.0278,
     "wins": 4,
-    "losses": 2,
-    "ties": 30,
-    "neg": 0.0556,
-    "p": 0.6875,
-    "delta_tokens": 6508
+    "losses": 3,
+    "ties": 29,
+    "neg": 0.0833,
+    "p": 1.0,
+    "delta_tokens": 695
    },
    "family_gated": {
     "ok": 4,
@@ -4967,16 +4967,16 @@
      0.0441,
      0.2532
     ],
-    "avg_tokens": 96274,
-    "avg_steps": 19.86,
-    "early_stop": 23,
-    "gain": -0.0556,
-    "wins": 3,
+    "avg_tokens": 101590,
+    "avg_steps": 20.81,
+    "early_stop": 22,
+    "gain": -0.0833,
+    "wins": 2,
     "losses": 5,
-    "ties": 28,
+    "ties": 29,
     "neg": 0.1389,
-    "p": 0.7266,
-    "delta_tokens": 912
+    "p": 0.4531,
+    "delta_tokens": 416
    }
   }
  },
@@ -5087,15 +5087,15 @@
   },
   "numeric": {
    "no_memory": {
-    "ok": 1,
+    "ok": 2,
     "n": 12,
-    "rate": 0.0833,
+    "rate": 0.1667,
     "ci95": [
-     0.0149,
-     0.3539
+     0.047,
+     0.448
     ],
-    "avg_tokens": 98410,
-    "avg_steps": 21.83,
+    "avg_tokens": 103058,
+    "avg_steps": 22.5,
     "early_stop": 10
    },
    "evidence_guided": {
@@ -5109,13 +5109,13 @@
     "avg_tokens": 112637,
     "avg_steps": 23.5,
     "early_stop": 11,
-    "gain": 0.1667,
+    "gain": 0.0833,
     "wins": 2,
-    "losses": 0,
-    "ties": 10,
-    "neg": 0.0,
-    "p": 0.5,
-    "delta_tokens": 14226
+    "losses": 1,
+    "ties": 9,
+    "neg": 0.0833,
+    "p": 1.0,
+    "delta_tokens": 9579
    },
    "family_gated": {
     "ok": 1,
@@ -5125,16 +5125,16 @@
      0.0149,
      0.3539
     ],
-    "avg_tokens": 85137,
-    "avg_steps": 19.25,
-    "early_stop": 11,
-    "gain": 0.0,
-    "wins": 1,
+    "avg_tokens": 101086,
+    "avg_steps": 22.08,
+    "early_stop": 10,
+    "gain": -0.0833,
+    "wins": 0,
     "losses": 1,
-    "ties": 10,
+    "ties": 11,
     "neg": 0.0833,
     "p": 1.0,
-    "delta_tokens": -13273
+    "delta_tokens": -1972
    }
   },
   "permissions": {
@@ -5146,8 +5146,8 @@
      0.0149,
      0.3539
     ],
-    "avg_tokens": 127333,
-    "avg_steps": 22.17,
+    "avg_tokens": 140122,
+    "avg_steps": 24.0,
     "early_stop": 12
    },
    "evidence_guided": {
@@ -5167,7 +5167,7 @@
     "ties": 11,
     "neg": 0.0833,
     "p": 1.0,
-    "delta_tokens": 6706
+    "delta_tokens": -6082
    },
    "family_gated": {
     "ok": 0,
@@ -5186,7 +5186,7 @@
     "ties": 11,
     "neg": 0.0833,
     "p": 1.0,
-    "delta_tokens": 15240
+    "delta_tokens": 2451
    }
   },
   "state-machine": {
@@ -5277,6 +5277,24 @@
    "tokens_base": 110392,
    "run_id_arm": "mem_38_commission_math-20261230-134134-aa7e",
    "run_id_base": "mem_38_commission_math-20261230-140024-4ecd"
+  },
+  {
+   "task_id": "mem_40_interest_math",
+   "family": "numeric",
+   "repeat": 1,
+   "arm": "evidence_guided",
+   "memory_ids": [
+    "sem-numeric"
+   ],
+   "injected_tokens": 43,
+   "steps_arm": 24,
+   "steps_base": 24,
+   "stop_arm": "max_steps",
+   "stop_base": "max_steps",
+   "tokens_arm": 120658,
+   "tokens_base": 116467,
+   "run_id_arm": "mem_40_interest_math-20261230-141337-a59a",
+   "run_id_base": "mem_40_interest_math-20261231-152725-2809"
   },
   {
    "task_id": "mem_10_royalty_ledger",
@@ -5667,22 +5685,6 @@
    "tokens_base": 62411,
    "run_id_arm": "mem_18_subscription_lock-20261230-135512-f5be",
    "run_id_base": "mem_18_subscription_lock-20261230-134135-a001"
-  },
-  {
-   "task_id": "mem_39_payout_math",
-   "family": "numeric",
-   "repeat": 2,
-   "arm": "family_gated",
-   "memory_ids": [],
-   "injected_tokens": 0,
-   "steps_arm": 13,
-   "steps_base": 24,
-   "stop_arm": "model_error",
-   "stop_base": "max_steps",
-   "tokens_arm": 38534,
-   "tokens_base": 112539,
-   "run_id_arm": "mem_39_payout_math-20261230-190853-8d85",
-   "run_id_base": "mem_39_payout_math-20261230-191958-1f7f"
   },
   {
    "task_id": "mem_06_config_cache",

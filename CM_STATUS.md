@@ -1,6 +1,6 @@
 # VARE-CM 状态（W4）
 
-**当前阶段**：W4 已收口。Family-Gated Memory 验证未通过（20 题 × 3 重 = 60 对，整体 gain=0.000、负迁移 0.133，见 §1f），按 plan.txt 末尾指令冻结 VARE-CM，保留工程成果与负向结论，不进入 CML。
+**当前阶段**：W4 已收口。Family-Gated Memory 验证未通过（20 题 × 3 重 = 60 对，整体 gain=−0.017、负迁移 0.133，见 §1f；6 个 `model_error` 故障运行已于 2026-12-31 全部重测，判定不变），按 plan.txt 末尾指令冻结 VARE-CM，保留工程成果与负向结论，不进入 CML。
 **最近更新**：2026-12-31
 **口径**：本文件只记 W4 的阶段状态、协议与待办；研究结论写 `report/REPORT-W4.md`，W1–W3 的结论见 `report/REPORT-W1..W3.md`。计划正文见 [plan.txt](plan.txt)。
 
@@ -59,12 +59,13 @@
 - **目的**：验证 PLAN §L335-346 的 Family-Aware Selective Memory —— 只对 `state-machine` / `contract` 族注入记忆，`cache` / `permissions` 默认不注入，`numeric` 作对照；比较 `no_memory` / `evidence_guided` / `family_gated`。
 - **实现**：`scripts/run_memory_paired.py` 新增第四臂 `family_gated`（`GATE_FAMILIES = ("state-machine","contract")`，`--gate-families` 可改）。放行族走 evidence_guided 注入，其余族该臂直接以空库 + `enabled=False` 运行（等价 no_memory，不读不写），逐行记 `gated_inject` 便于审计。快照复用 `20261227-snapshots-from-baseline`，同模型/预算/温度，臂序按 repeat 轮换。
 - **设计**：20 留出题 × 3 臂 × repeat3 = 180 runs，4 分片（S1 contract×3+numeric×2 / S2 state-machine×4+numeric×1 / S3 contract×1+numeric×2+cache×2 / S4 cache×1+permissions×4），每片 4h walltime。smoke 先行验证门控（contract 题 hit=1、cache 题 hit=0）通过后才提交正式作业。
-- **最终结果（4 分片全部完成并合并，20 题 × 3 重 = 60 对，报告 `experiments/20261230-gate-merged-report.json`）**：
-  - 总体：`no_memory` 14/60 (0.233)、`evidence_guided` 15/60 (0.250)、`family_gated` 14/60 (0.233)；family_gated vs no_memory gain=0.000（8 胜 8 负，负迁移 0.133，p=1.000）。
+- **最终结果（4 分片全部完成并合并，20 题 × 3 重 = 60 对，报告 `experiments/20261230-gate-merged-report.json`；2026-12-31 重测 5 个 `model_error` 运行后定稿）**：
+  - 总体：`no_memory` 15/60 (0.250)、`evidence_guided` 15/60 (0.250)、`family_gated` 14/60 (0.233)；family_gated vs no_memory gain=−0.017（7 胜 8 负，p=1.000），evidence_guided gain=0.000（7 胜 7 负）。
   - 门控族（contract+state-machine，24 对）：family_gated +0.083（5 胜 3 负，p=0.727），evidence_guided −0.042。
-  - 对照族（cache+permissions+numeric，36 对）：family_gated −0.056（3 胜 5 负，p=0.727）。
-  - 分族成功数（每族 12 对）：state-machine 0 → gated 3（guided 2）；contract 8 → gated 7（guided 5）；cache 4 → 3（5）；permissions 1 → 0（0）；numeric 1 → 1（3）。
+  - 对照族（cache+permissions+numeric，36 对）：family_gated −0.083（2 胜 5 负，p=0.453），evidence_guided +0.028。
+  - 分族成功数（每族 12 对）：state-machine 0 → gated 3（guided 2）；contract 8 → gated 7（guided 5）；cache 4 → 3（5）；permissions 1 → 0（0）；numeric 2 → 1（3）。
   - **判定：未通过验收（失败）**。中途 S1+S2 子集曾出现门控族 +0.238（5 胜 0 负，p=0.062）的苗头，补满 24 对后回落至 +0.083，属小样本假信号。
+- **model_error 重测（2026-12-31）**：60 对中混入 5 个 `model_error` run（NIM 429/DNS 故障，两层重试全撞死，非实验失败），按口径全部重测——`scripts/retake_model_error.py` 逐臂重跑并替换 pairs.jsonl，4 分片 report 重生成、合并报告重算；另 `task_035`（12-08 老 w3 报告）本地同口径重跑替换 outcome（10 题成功率仍 0.300）。重测后 `no_memory` 14→15、`family_gated` 统计修正，**失败判定不变**。旧 run 目录保留审计。
 - **噪声对照**：`numeric` 族在 `family_gated` 下与 no_memory 构造等价，60 对聚合后完全相等（1/12 vs 1/12），证明比较链路无系统偏置；但子集上出现过 1/9 偏离，说明 n≈10 的差异必须按噪声处理。
 - **按 plan.txt 末尾指令处置**：本轮判定失败 → 冻结 VARE-CM，保留工程成果与负向结论，不开发 CML、不加复杂记忆层。唯一稳定信号是 state-machine 族两次独立实验均为记忆唯一正增益族（0→3、0/12→3/12），但绝对值过小（3/12）不足以支撑机制结论。失败归因：族定义过粗（除 state-machine 外族内异质，无可迁移共同结构）> 记忆质量（任务级摘要跨题复用信息有限）> 模型能力（多族 30B 基线仅 0–1/12，无利用空间）。
 

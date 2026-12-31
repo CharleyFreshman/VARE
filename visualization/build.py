@@ -122,7 +122,7 @@ def collect_runs(limit: int, must: set[str] | None = None) -> list[dict]:
                 "timeline": collapse_steps(read_events(d / "trajectory.jsonl")),
             }
         )
-    runs.sort(key=lambda r: r["run_id"], reverse=True)
+    runs.sort(key=lambda r: (r["result"].get("task_id") or "", r["run_id"]))
     return runs
 
 
@@ -278,28 +278,31 @@ function renderMemory() {
 function renderStrategy() {
   const host = document.getElementById('strategy');
   if (!DATA.strategy.length) { host.appendChild(el('p', 'foot', '未找到同套件多策略报告')); return; }
-  const units = DATA.strategy.map(r => ({
-    label: r.strategy,
-    rate: r.success_rate,
-    note: `${r.tasks} 题 · ${Math.round(r.avg_tokens)} tok/题 · ${(r.avg_steps || 0).toFixed(1)} 步`,
-  }));
   const table = el('table');
-  table.appendChild(el('caption', null, 'w3 31 题矩阵原始口径（同模型，未做等预算复核）'));
+  table.appendChild(el('caption', null, `w3 31 题 × ${DATA.strategy.length} 种策略 · 同模型同预算，一次矩阵实验`));
   const head = el('tr');
-  for (const h of ['策略', '成功率', '题数', '平均 Token', '平均步数', '无效调用率']) head.appendChild(el('th', null, h));
+  for (const h of ['策略', '成功率', '平均 Token/题', '平均步数', '无效调用率']) head.appendChild(el('th', null, h));
   table.appendChild(head);
   for (const r of DATA.strategy) {
     const tr = el('tr');
     tr.appendChild(el('td', null, r.strategy));
-    tr.appendChild(el('td', null, ((r.success_rate || 0) * 100).toFixed(1) + '%'));
-    tr.appendChild(el('td', null, r.tasks));
+    const rate = el('td');
+    const cell = el('div', 'rate-cell');
+    const track = el('div', 'rate-track');
+    const fill = el('div', 'rate-fill');
+    fill.style.width = ((r.success_rate || 0) * 100).toFixed(1) + '%';
+    track.appendChild(fill);
+    cell.appendChild(track);
+    cell.appendChild(el('span', 'rate-num', ((r.success_rate || 0) * 100).toFixed(1) + '%'));
+    rate.appendChild(cell);
+    tr.appendChild(rate);
     tr.appendChild(el('td', null, Math.round(r.avg_tokens || 0)));
     tr.appendChild(el('td', null, (r.avg_steps || 0).toFixed(1)));
     tr.appendChild(el('td', null, ((r.invalid_call_rate || 0) * 100).toFixed(1) + '%'));
     table.appendChild(tr);
   }
-  host.appendChild(card('执行策略对比', '验证反馈是唯一稳定正收益的策略', bars(units, 0.5), null));
-  host.appendChild(card('矩阵明细', null, table, null));
+  host.appendChild(card('执行策略对比', null, table,
+    '验证反馈类策略（verifier/recovery）稳定优于 direct 与 retry，详见 REPORT-W2'));
 }
 
 function renderRuns() {
@@ -349,22 +352,43 @@ function renderRuns() {
 
 function renderReports() {
   const host = document.getElementById('reports');
-  const table = el('table');
-  const head = el('tr');
-  for (const h of ['套件', '策略', '题数', '成功率', '平均 Token', '路径']) head.appendChild(el('th', null, h));
-  table.appendChild(head);
-  for (const r of DATA.reports) {
-    const tr = el('tr');
-    tr.appendChild(el('td', null, r.suite));
-    tr.appendChild(el('td', null, r.strategy || '-'));
-    tr.appendChild(el('td', null, r.tasks));
-    tr.appendChild(el('td', null, ((r.success_rate || 0) * 100).toFixed(1) + '%'));
-    tr.appendChild(el('td', null, Math.round(r.avg_tokens || 0)));
-    const td = el('td', 'path', r.path);
-    tr.appendChild(td);
-    table.appendChild(tr);
+  const NOTE = {
+    w1: '初版 10 题直跑基线（早期题集）',
+    w2: '策略探索期小题集（3–9 题）',
+    w3: '31 题主矩阵 — 上方「执行策略对比」的数据来源',
+    memory: '记忆迁移集直跑与难度校准',
+  };
+  const groups = {};
+  for (const r of DATA.reports) (groups[r.suite] = groups[r.suite] || []).push(r);
+  const order = ['w1', 'w2', 'w3', 'memory'];
+  const keys = order.filter(k => groups[k]).concat(Object.keys(groups).filter(k => !order.includes(k)));
+  const wrap = el('div');
+  for (const k of keys) {
+    const rs = groups[k];
+    const rates = rs.map(r => r.success_rate || 0);
+    const min = Math.min(...rates), max = Math.max(...rates);
+    const detail = el('details', 'fold');
+    detail.appendChild(el('summary', null,
+      `${k} — ${NOTE[k] || '其他题集'}｜${rs.length} 份报告｜成功率 ${(min * 100).toFixed(0)}–${(max * 100).toFixed(0)}%`));
+    const table = el('table');
+    const head = el('tr');
+    for (const h of ['策略', '题数', '成功率', '平均 Token', '报告文件']) head.appendChild(el('th', null, h));
+    table.appendChild(head);
+    for (const r of rs) {
+      const tr = el('tr');
+      tr.appendChild(el('td', null, r.strategy || 'direct'));
+      tr.appendChild(el('td', null, r.tasks));
+      tr.appendChild(el('td', null, ((r.success_rate || 0) * 100).toFixed(1) + '%'));
+      tr.appendChild(el('td', null, Math.round(r.avg_tokens || 0)));
+      tr.appendChild(el('td', 'path', r.path));
+      table.appendChild(tr);
+    }
+    detail.appendChild(table);
+    wrap.appendChild(detail);
   }
-  host.appendChild(card('实验报告清单', null, table, null));
+  host.appendChild(card('实验报告清单（按套件分组）',
+    '每行一个题集，点开看该题集下各份报告', wrap,
+    '全部来自 experiments/**/report.json'));
 }
 
 renderRuns();
@@ -559,9 +583,13 @@ const steps = DATA.timeline.steps;
 function renderSummaryBox() {
   const host = document.getElementById('summarybox');
   const edits = DATA.timeline.edits || [];
-  host.appendChild(el('h3', null, edits.length ? `代码改动（${edits.length} 处）` : '代码改动'));
+  const final = DATA.result.final_content;
+  const details = el('details', 'fold');
+  const summary = el('summary', null,
+    edits.length ? `代码改动（${edits.length} 处）与模型结论 — 点开查看` : '代码改动与模型结论 — 点开查看');
+  details.appendChild(summary);
   if (!edits.length) {
-    host.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
+    details.appendChild(el('p', 'foot', '本次运行没有产生 edit_file 改动'));
   }
   for (const edit of edits) {
     const item = el('div', 'edit-item');
@@ -570,23 +598,24 @@ function renderSummaryBox() {
     item.appendChild(el('pre', 'diff-del', edit.old || '(空)'));
     item.appendChild(el('div', 'diff-label', '修改后'));
     item.appendChild(el('pre', 'diff-add', edit.new || '(空)'));
-    host.appendChild(item);
+    details.appendChild(item);
   }
-  const final = DATA.result.final_content;
-  host.appendChild(el('h3', null, '模型结论'));
+  details.appendChild(el('h3', null, '模型结论'));
   if (final) {
-    host.appendChild(el('pre', 'args', final));
+    details.appendChild(el('pre', 'args', final));
   } else {
-    host.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
+    details.appendChild(el('pre', 'args', `（本次运行没有输出结论文本；结束原因：${DATA.result.stop_reason}）`));
   }
+  host.appendChild(details);
 }
 
 function renderHeader() {
   const host = document.getElementById('meta');
   const r = DATA.result;
+  const modelShort = String(r.model || '').replace(/^.*\//, '');
   const items = [
     ['任务', r.task_id],
-    ['模型', r.model],
+    ['模型', modelShort],
     ['结束原因', r.stop_reason],
     ['步数', r.steps],
     ['工具调用', r.tool_calls],
@@ -596,13 +625,19 @@ function renderHeader() {
   for (const [k, v] of items) {
     const cell = el('div', 'meta-cell');
     cell.appendChild(el('div', 'meta-key', k));
-    cell.appendChild(el('div', 'meta-value', v));
+    const val = el('div', 'meta-value', v);
+    val.title = String(v);
+    cell.appendChild(val);
     host.appendChild(cell);
   }
   if (DATA.timeline.goal) {
     const goal = document.getElementById('goal');
     goal.appendChild(el('h3', null, '任务目标'));
-    goal.appendChild(el('pre', 'goal-text', DATA.timeline.goal));
+    const box = el('div', 'goal-body');
+    for (const line of String(DATA.timeline.goal).split(/\\n+/)) {
+      if (line.trim()) box.appendChild(el('p', 'goal-line', line.trim()));
+    }
+    goal.appendChild(box);
   }
 }
 
@@ -733,10 +768,16 @@ a:hover { text-decoration:underline; }
 #meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px;
         background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
 .meta-key { font-size:13px; color:var(--muted); }
-.meta-value { font-size:17px; font-weight:700; }
+.meta-value { font-size:17px; font-weight:700; overflow-wrap:anywhere; }
 #goal, #summarybox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
 #goal h3, #summarybox h3 { margin:0 0 10px; font-size:16px; color:#374151; }
-.goal-text { margin:0; white-space:pre-wrap; font-size:16px; font-family:inherit; }
+.goal-body { display:flex; flex-direction:column; gap:10px; }
+.goal-line { margin:0; font-size:16.5px; line-height:1.8; }
+/* 策略表内联成功率条 */
+.rate-cell { display:flex; align-items:center; gap:10px; }
+.rate-track { width:120px; height:16px; background:#e6e9ef; border-radius:5px; position:relative; flex:none; }
+.rate-fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:5px; }
+.rate-num { font-weight:700; }
 .controls { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
 .controls button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 18px; cursor:pointer; font-size:16px; }
 .controls button:hover { background:#eef2f8; }
@@ -770,6 +811,11 @@ pre.diff-add { background:var(--add); }
 .dot.on { background:currentColor; }
 .dot.off { background:transparent; opacity:.35; }
 nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 回放页折叠区 */
+details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
+details.fold > summary:hover { text-decoration:underline; }
+details.fold h3 { margin:16px 0 8px; font-size:15px; color:#374151; }
 """
 
 
@@ -839,7 +885,7 @@ def build_w4_payload() -> dict | None:
     blocks = gate.get("blocks", {})
     allb = blocks.get("all", {})
     gated = blocks.get("gated_fams", {})
-    fg, eg = allb.get("family_gated", {}), allb.get("evidence_guided", {})
+    fg = allb.get("family_gated", {})
     verdict = [
         {"k": "配对样本", "v": f"{fg.get('n', 0)} 对（20 题 × 3 重）"},
         {"k": "整体 Δ（门控 vs 无记忆）", "v": f"{(fg.get('gain', 0) * 100):+.1f}pp"},
@@ -950,11 +996,10 @@ def write_replay(run: dict) -> Path:
 <body class="replay">
 <header class="top">
   <h1>{title}</h1>
-  <p>{html.escape(run['run_id'])} — 左右方向键或按钮逐步翻看，页面完全离线</p>
+  <p>重点：任务目标 → 分步操作（方向键/按钮翻页）→ 底部可展开代码改动与结论 <span title="{html.escape(run['run_id'])}">（{html.escape(run['result'].get('task_id') or '')}）</span></p>
 </header>
 <main>
   <div id="meta"></div>
-  <div id="summarybox"></div>
   <div id="goal"></div>
   <div class="controls">
     <button id="prev">← 上一步</button>
@@ -964,6 +1009,7 @@ def write_replay(run: dict) -> Path:
   </div>
   <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
   <div id="step"></div>
+  <div id="summarybox"></div>
 </main>
 <script>{REPLAY_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
 </body>
