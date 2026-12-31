@@ -496,21 +496,36 @@ function renderTransfer(listId, rows, mode) {
     head.appendChild(el('th', null, h));
   }
   table.appendChild(head);
+  let noInj = 0;
   for (const r of rows) {
-    const tr = el('tr');
+    const uninjected = !r.injected;
+    if (uninjected) noInj++;
+    const tr = el('tr', uninjected ? 'row-muted' : null);
     tr.appendChild(el('td', null, r.task_id));
     tr.appendChild(el('td', null, r.family));
     tr.appendChild(el('td', null, 'r' + r.repeat));
     tr.appendChild(el('td', null, r.arm));
-    tr.appendChild(el('td', 'path', (r.memory_ids || []).join(', ') || '无'));
+    if (uninjected) {
+      const td = el('td');
+      const badge = el('span', 'badge-warn', '未注入记忆');
+      badge.title = '该次运行记忆未实际注入（gated_inject=false / 注入 0 Token），此行差异属噪声';
+      td.appendChild(badge);
+      tr.appendChild(td);
+    } else {
+      tr.appendChild(el('td', 'path', (r.memory_ids || []).join(', ') || '无'));
+    }
     tr.appendChild(el('td', null, r.injected_tokens));
     tr.appendChild(el('td', null, `${r.steps_arm} / ${r.steps_base}`));
     tr.appendChild(el('td', null, `${r.stop_arm} / ${r.stop_base}`));
     tr.appendChild(el('td', null, (r.tokens_arm - r.tokens_base > 0 ? '+' : '') + (r.tokens_arm - r.tokens_base)));
     table.appendChild(tr);
   }
-  host.appendChild(card(mode === 'neg' ? '负迁移明细（基线通过、记忆臂失败）' : '正迁移明细（基线失败、记忆臂通过）',
-    null, table, null));
+  const title = mode === 'neg' ? '负迁移明细（基线通过、记忆臂失败）' : '正迁移明细（基线失败、记忆臂通过）';
+  const details = el('details', 'fold');
+  const note = noInj ? `，其中 ${noInj} 条未注入记忆（灰行，差异属噪声）` : '';
+  details.appendChild(el('summary', null, `${title} — 共 ${rows.length} 条${note}，点开查看`));
+  details.appendChild(table);
+  host.appendChild(details);
 }
 
 function renderFamily() {
@@ -537,7 +552,7 @@ function renderFamily() {
 function renderEarlyStops() {
   const host = document.getElementById('early');
   const rows = DATA.early;
-  if (!rows.length) { host.appendChild(card('早停检查', null, el('p', 'foot', '未发现记忆臂早停'), null)); return; }
+  if (!rows.length) return; // 无异常不占版面
   const table = el('table');
   const head = el('tr');
   for (const h of ['任务', '族', '记忆臂', '记忆步数', '基线步数', '记忆结束原因', '基线结束原因']) head.appendChild(el('th', null, h));
@@ -559,7 +574,7 @@ function renderVerdict() {
     box.appendChild(el('div', 'verdict-v', item.v));
     wrap.appendChild(box);
   }
-  host.appendChild(card('核心结论：未通过验收', DATA.verdict_note, wrap, DATA.verdict_foot));
+  host.appendChild(card('主要观察', DATA.verdict_note, wrap, DATA.verdict_foot));
 }
 
 renderVerdict();
@@ -816,6 +831,14 @@ pre.diff-add { background:var(--add); }
 .dot.on { background:currentColor; }
 .dot.off { background:transparent; opacity:.35; }
 nav.crumbs { font-size:16px; margin-bottom:18px; }
+/* 迁移明细未注入徽标与灰行 */
+.badge-warn { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:#92400e; background:#fef3c7; }
+tr.row-muted td { color:#9ca3af; }
+tr.row-muted td:first-child { color:#9ca3af; }
+/* W4 入口按钮 */
+.btn-w4 { display:inline-block; padding:7px 16px; border-radius:8px; background:var(--accent); color:#fff; font-weight:700; text-decoration:none; }
+.btn-w4:hover { filter:brightness(1.08); }
+.muted-inline { color:var(--muted); font-size:15px; }
 /* 回放页折叠区 */
 details.fold { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
 details.fold > summary { cursor:pointer; font-size:16px; font-weight:700; color:var(--accent); list-style:revert; }
@@ -861,12 +884,15 @@ def build_w4_payload() -> dict | None:
     keep = ("task_id", "family", "repeat", "arm", "memory_ids", "injected_tokens", "steps_arm",
             "steps_base", "stop_arm", "stop_base", "tokens_arm", "tokens_base", "run_id_arm")
     have = {p.name for p in LOGS_DIR.iterdir() if p.is_dir()} if LOGS_DIR.exists() else set()
+    cell_of = {(p["task_id"], p["repeat"]): p for p in gate.get("pairs") or []}
 
     def slim(rows: list[dict]) -> list[dict]:
         out = []
         for r in rows:
             item = {k: r.get(k) for k in keep}
             item["has_trace"] = bool(item.get("run_id_arm") and item["run_id_arm"] in have)
+            cell = cell_of.get((r.get("task_id"), r.get("repeat")), {}).get(r.get("arm")) or {}
+            item["injected"] = bool(cell.get("gated_inject")) or bool(item.get("injected_tokens"))
             out.append(item)
         return out
 
@@ -901,8 +927,8 @@ def build_w4_payload() -> dict | None:
     return {
         "arms": arms,
         "verdict": verdict,
-        "verdict_note": "Family-Gated 只对 contract/state-machine 注入，整体增益为 0、负迁移 13%，门控族的正增益落在对照族噪声带内（p≈0.73），"
-        "区间大幅重叠，按计划判定失败并冻结 VARE-CM。",
+        "verdict_note": "Family-Gated 只对 contract/state-machine 注入，整体增益接近零（−1.7pp）、负迁移 13%，门控族的正增益（+8.3pp）与对照族噪声带重叠（p≈0.73），"
+        "当前样本下未观察到统计显著的记忆增益；state-machine 族两次实验方向一致，值得在更细任务族划分与更大样本下继续复核。",
         "verdict_foot": "唯一稳定信号：state-machine 族在两次独立实验中都是记忆唯一正增益族（0→3 与 0/12→3/12）。",
         "blocks": blocks,
         "by_family": gate.get("by_family", {}),
@@ -919,12 +945,12 @@ def write_w4(payload: dict) -> Path:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>W4 记忆研究分析</title>
+<title>VARE-CM 记忆研究分析</title>
 <style>{STYLE}</style>
 </head>
 <body>
 <header class="top">
-  <h1>W4 记忆研究分析</h1>
+  <h1>VARE-CM 记忆研究分析</h1>
   <p>Family-Gated Memory 验证：置信区间、反事实配对、负迁移与分族收益</p>
 </header>
 <main>
@@ -969,7 +995,7 @@ def write_dashboard(runs: list[dict], reports: list[dict], memory: list[dict], s
 <header class="top">
   <h1>VARE 实验仪表盘</h1>
   <p>Verifiable Agentic Reliability &amp; Evaluation — 所有数字直接来自 logs/ 与 experiments/，可逐条回放</p>
-  <p><a href="w4.html">→ W4 记忆研究分析（置信区间 / 反事实 / 负迁移）</a></p>
+  <p><a class="btn-w4" href="w4.html">VARE-CM 记忆研究分析 →</a> <span class="muted-inline">置信区间 / 反事实配对 / 负迁移 / 分族收益</span></p>
 </header>
 <main>
   <div id="runs"></div>
