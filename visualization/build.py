@@ -149,17 +149,18 @@ def memory_panels() -> list[dict]:
     panels = []
     gate = read_json(EXPS_DIR / "20261230-gate-merged-report.json")
     if gate and gate.get("blocks", {}).get("all"):
-        blocks = gate["blocks"]
-        base = blocks["all"]["evidence_guided"]["base_rate"]
-        n = blocks["all"]["evidence_guided"]["n"]
+        blocks = gate["blocks"]["all"]
+        base = blocks["no_memory"]["rate"] if "rate" in blocks.get("no_memory", {}) else blocks["evidence_guided"]["base_rate"]
+        n = blocks["evidence_guided"]["n"]
         units = [{"label": "No Memory", "rate": base, "note": f"{n} 对"}]
         for key, name in (("evidence_guided", "Evidence-Guided"), ("family_gated", "Family-Gated")):
-            b = blocks["all"][key]
+            b = blocks[key]
+            rate = b.get("rate", b.get("arm_rate"))
             units.append(
                 {
                     "label": name,
-                    "rate": b["arm_rate"],
-                    "note": f"+{b['gain']:.3f} · {b['wins']}胜{b['losses']}负 · p={b['p']}",
+                    "rate": rate,
+                    "note": f"Δ{b['gain']:+.3f} · {b['wins']}胜{b['losses']}负 · p={b['p']}",
                 }
             )
         panels.append(
@@ -334,6 +335,166 @@ renderMemory();
 renderStrategy();
 renderRuns();
 renderReports();
+"""
+
+
+W4_JS = """
+const DATA = __DATA__;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function card(title, subtitle, body, footnote) {
+  const box = el('section', 'card');
+  box.appendChild(el('h2', null, title));
+  if (subtitle) box.appendChild(el('p', 'sub', subtitle));
+  box.appendChild(body);
+  if (footnote) box.appendChild(el('p', 'foot', footnote));
+  return box;
+}
+
+function ciRow(arm) {
+  const ci = arm.ci95 || arm.ci || [arm.rate, arm.rate];
+  const row = el('div', 'bar-row');
+  row.appendChild(el('div', 'bar-label', arm.label));
+  const track = el('div', 'bar-track');
+  const band = el('div', 'ci-band');
+  band.style.left = (ci[0] * 100).toFixed(1) + '%';
+  band.style.width = Math.max((ci[1] - ci[0]) * 100, 0.6).toFixed(1) + '%';
+  track.appendChild(band);
+  const dot = el('div', 'ci-dot');
+  dot.style.left = (arm.rate * 100).toFixed(1) + '%';
+  track.appendChild(dot);
+  row.appendChild(track);
+  row.appendChild(el('div', 'bar-note',
+    `${(arm.rate * 100).toFixed(1)}% [${(ci[0] * 100).toFixed(1)}, ${(ci[1] * 100).toFixed(1)}] · ${arm.ok}/${arm.n}`));
+  return row;
+}
+
+function renderUncertainty() {
+  const host = document.getElementById('uncertainty');
+  const labels = {all: '全部 20 题', gated_fams: '门控族（contract + state-machine）', control_fams: '对照族（cache / permissions / numeric）'};
+  for (const [key, blk] of Object.entries(DATA.blocks)) {
+    const wrap = el('div', 'bars');
+    for (const aname of DATA.arms) {
+      wrap.appendChild(ciRow({label: aname, ...blk[aname]}));
+    }
+    const pairs = Object.entries(blk).filter(([k, v]) => v && v.wins !== undefined)
+      .map(([k, v]) => `${k}: Δ${(v.gain * 100).toFixed(1)}pp · ${v.wins}胜${v.losses}负${v.ties}平 · McNemar p=${v.p}`).join('；');
+    host.appendChild(card(labels[key] || key, `点估计与 Wilson 95% 置信区间（n=${blk.no_memory.n}）`, wrap, pairs));
+  }
+}
+
+function renderGrid() {
+  const host = document.getElementById('grid');
+  const table = el('table');
+  const head = el('tr');
+  for (const h of ['任务', '族', ...DATA.arms, '胜负']) head.appendChild(el('th', null, h));
+  table.appendChild(head);
+  const tone = {no_memory: '#9aa1ad', evidence_guided: '#3b6ea5', family_gated: '#2f855a'};
+  for (const row of DATA.grid) {
+    const tr = el('tr');
+    tr.appendChild(el('td', null, row.task_id));
+    tr.appendChild(el('td', null, row.family));
+    for (const arm of DATA.arms) {
+      const cell = el('td');
+      for (const flag of row.arms[arm]) {
+        const dot = el('span', 'dot' + (flag ? ' on' : ' off'));
+        dot.style.color = tone[arm] || '#333';
+        dot.title = flag ? '成功' : '失败';
+        cell.appendChild(dot);
+      }
+      tr.appendChild(cell);
+    }
+    tr.appendChild(el('td', null, row.marks.join(' ')));
+    table.appendChild(tr);
+  }
+  host.appendChild(card('反事实网格（每题 3 次重复）', '● 绿=成功 ○ 灰=失败；末列为记忆臂相对 No Memory 的胜/负记录', table,
+    '数据源 experiments/20261230-gate-merged-report.json（60 对配对）'));
+}
+
+function renderTransfer(listId, rows, mode) {
+  const host = document.getElementById(listId);
+  if (!rows.length) { host.appendChild(el('p', 'foot', '无记录')); return; }
+  const table = el('table');
+  const head = el('tr');
+  for (const h of ['任务', '族', '重复', '记忆臂', '注入记忆', '注入 Token', '步数 记忆/基线', '结束原因 记忆/基线', 'Token 差', '轨迹']) {
+    head.appendChild(el('th', null, h));
+  }
+  table.appendChild(head);
+  for (const r of rows) {
+    const tr = el('tr');
+    tr.appendChild(el('td', null, r.task_id));
+    tr.appendChild(el('td', null, r.family));
+    tr.appendChild(el('td', null, 'r' + r.repeat));
+    tr.appendChild(el('td', null, r.arm));
+    tr.appendChild(el('td', 'path', (r.memory_ids || []).join(', ') || '无'));
+    tr.appendChild(el('td', null, r.injected_tokens));
+    tr.appendChild(el('td', null, `${r.steps_arm} / ${r.steps_base}`));
+    tr.appendChild(el('td', null, `${r.stop_arm} / ${r.stop_base}`));
+    tr.appendChild(el('td', null, (r.tokens_arm - r.tokens_base > 0 ? '+' : '') + (r.tokens_arm - r.tokens_base)));
+    const td = el('td');
+    if (r.has_trace) {
+      const link = el('a', null, '回放');
+      link.href = 'replay/' + r.run_id_arm + '.html';
+      td.appendChild(link);
+    } else {
+      td.appendChild(el('span', 'foot', '—'));
+    }
+    tr.appendChild(td);
+    table.appendChild(tr);
+  }
+  host.appendChild(card(mode === 'neg' ? '负迁移明细（基线通过、记忆臂失败）' : '正迁移明细（基线失败、记忆臂通过）',
+    null, table, null));
+}
+
+function renderFamily() {
+  const host = document.getElementById('family');
+  const table = el('table');
+  const head = el('tr');
+  for (const h of ['族', 'n', 'No Memory', 'Evidence-Guided', 'Family-Gated', 'Gated Δ', 'Gated 胜/负']) head.appendChild(el('th', null, h));
+  table.appendChild(head);
+  for (const [f, blk] of Object.entries(DATA.by_family)) {
+    const tr = el('tr');
+    const g = blk.family_gated;
+    tr.appendChild(el('td', null, f));
+    tr.appendChild(el('td', null, blk.no_memory.n));
+    tr.appendChild(el('td', null, `${(blk.no_memory.rate * 100).toFixed(0)}%`));
+    tr.appendChild(el('td', null, `${(blk.evidence_guided.rate * 100).toFixed(0)}%`));
+    tr.appendChild(el('td', null, `${(g.rate * 100).toFixed(0)}%`));
+    tr.appendChild(el('td', null, (g.gain * 100).toFixed(1) + 'pp'));
+    tr.appendChild(el('td', null, `${g.wins}/${g.losses}`));
+    table.appendChild(tr);
+  }
+  host.appendChild(card('分族收益', 'state-machine 是唯一两次实验都为正的族；cache/permissions 注入后归零', table, null));
+}
+
+function renderEarlyStops() {
+  const host = document.getElementById('early');
+  const rows = DATA.early;
+  if (!rows.length) { host.appendChild(card('早停检查', null, el('p', 'foot', '未发现记忆臂早停'), null)); return; }
+  const table = el('table');
+  const head = el('tr');
+  for (const h of ['任务', '族', '记忆臂', '记忆步数', '基线步数', '记忆结束原因', '基线结束原因']) head.appendChild(el('th', null, h));
+  table.appendChild(head);
+  for (const r of rows) {
+    const tr = el('tr');
+    for (const v of [r.task_id, r.family, r.arm, r.steps_arm, r.steps_base, r.stop_arm, r.stop_base]) tr.appendChild(el('td', null, v));
+    table.appendChild(tr);
+  }
+  host.appendChild(card('记忆臂早停', '记忆臂步数不足基线一半且未正常结束的配对', table, null));
+}
+
+renderUncertainty();
+renderGrid();
+renderTransfer('neg', DATA.negative_transfer, 'neg');
+renderTransfer('pos', DATA.positive_transfer, 'pos');
+renderFamily();
+renderEarlyStops();
 """
 
 
@@ -515,7 +676,109 @@ pre.obs { background:#f8fafc; border:1px solid var(--line); border-radius:6px; p
 .diff pre { border-radius:6px; padding:8px 10px; }
 pre.diff-del { background:var(--del); }
 pre.diff-add { background:var(--add); }
+/* w4 explorer */
+.ci-band { position:absolute; top:6px; height:10px; background:rgba(59,110,165,.25); border-radius:4px; }
+.ci-dot { position:absolute; top:2px; width:2px; height:18px; background:var(--accent); }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; border:1px solid currentColor; }
+.dot.on { background:currentColor; }
+.dot.off { background:transparent; opacity:.4; }
+nav.crumbs { font-size:13px; margin-bottom:14px; }
 """
+
+
+def build_w4_payload() -> dict | None:
+    gate = read_json(EXPS_DIR / "20261230-gate-merged-report.json")
+    if not gate or not gate.get("pairs"):
+        return None
+    arms = gate.get("arms") or ["no_memory", "evidence_guided", "family_gated"]
+    base = "no_memory"
+    grid: dict[str, dict] = {}
+    for p in gate["pairs"]:
+        row = grid.setdefault(
+            p["task_id"],
+            {"task_id": p["task_id"], "family": p.get("family", "?"), "arms": {a: [] for a in arms}, "marks": []},
+        )
+        for arm in arms:
+            row["arms"][arm].append(bool(p[arm]["success"]))
+    for row in grid.values():
+        marks = []
+        for arm in arms[1:]:
+            w = sum(1 for x, b in zip(row["arms"][arm], row["arms"][base]) if x and not b)
+            l = sum(1 for x, b in zip(row["arms"][arm], row["arms"][base]) if b and not x)
+            if w or l:
+                marks.append(f"{arm}:+{w}/-{l}")
+        row["marks"] = marks or ["—"]
+
+    keep = ("task_id", "family", "repeat", "arm", "memory_ids", "injected_tokens", "steps_arm",
+            "steps_base", "stop_arm", "stop_base", "tokens_arm", "tokens_base", "run_id_arm")
+    have = {p.name for p in LOGS_DIR.iterdir() if p.is_dir()} if LOGS_DIR.exists() else set()
+
+    def slim(rows: list[dict]) -> list[dict]:
+        out = []
+        for r in rows:
+            item = {k: r.get(k) for k in keep}
+            item["has_trace"] = bool(item.get("run_id_arm") and item["run_id_arm"] in have)
+            out.append(item)
+        return out
+
+    early = []
+    for p in gate["pairs"]:
+        b = p[base]
+        for arm in arms[1:]:
+            x = p[arm]
+            if (
+                b.get("stop_reason") == "completed"
+                and x.get("stop_reason") != "completed"
+                and x["steps"] * 2 < max(b["steps"], 1)
+            ):
+                early.append(
+                    {
+                        "task_id": p["task_id"], "family": p.get("family", "?"), "arm": arm,
+                        "steps_arm": x["steps"], "steps_base": b["steps"],
+                        "stop_arm": x.get("stop_reason"), "stop_base": b.get("stop_reason"),
+                    }
+                )
+    return {
+        "arms": arms,
+        "blocks": gate.get("blocks", {}),
+        "by_family": gate.get("by_family", {}),
+        "grid": [grid[t] for t in sorted(grid)],
+        "negative_transfer": slim(gate.get("negative_transfer") or []),
+        "positive_transfer": slim(gate.get("positive_transfer") or []),
+        "early": early,
+    }
+
+
+def write_w4(payload: dict) -> Path:
+    page = f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4 记忆研究分析</title>
+<style>{STYLE}</style>
+</head>
+<body>
+<header class="top">
+  <h1>W4 记忆研究分析</h1>
+  <p>Family-Gated Memory 验证：置信区间、反事实配对、负迁移与分族收益</p>
+</header>
+<main>
+  <nav class="crumbs"><a href="index.html">← 返回仪表盘</a></nav>
+  <div id="uncertainty"></div>
+  <div id="grid"></div>
+  <div id="neg"></div>
+  <div id="pos"></div>
+  <div id="family"></div>
+  <div id="early"></div>
+</main>
+<script>{W4_JS.replace("__DATA__", json.dumps(payload, ensure_ascii=False))}</script>
+</body>
+</html>
+"""
+    path = OUT_DIR / "w4.html"
+    path.write_text(page, encoding="utf-8")
+    return path
 
 
 def write_dashboard(runs: list[dict], reports: list[dict], memory: list[dict], strategy: list[dict]) -> Path:
@@ -538,6 +801,7 @@ def write_dashboard(runs: list[dict], reports: list[dict], memory: list[dict], s
 <header class="top">
   <h1>VARE 实验仪表盘</h1>
   <p>Verifiable Agentic Reliability &amp; Evaluation — 所有数字直接来自 logs/ 与 experiments/，可逐条回放</p>
+  <p><a href="w4.html">→ W4 记忆研究分析（置信区间 / 反事实 / 负迁移）</a></p>
 </header>
 <main>
   <div id="summary"></div>
@@ -611,9 +875,17 @@ def main() -> int:
     for run in runs:
         write_replay(run)
 
+    w4 = build_w4_payload()
+    w4_note = ""
+    if w4:
+        w4_path = write_w4(w4)
+        w4_note = f"\nW4 分析页 {w4_path}（负迁移 {len(w4['negative_transfer'])} 条 / 正迁移 {len(w4['positive_transfer'])} 条）"
+
     print(f"仪表盘 {index}")
     print(f"回放页 {len(runs)} 个 → {OUT_DIR / 'replay'}")
     print(f"数据源：runs={len(runs)} reports={len(reports)} memory_panels={len(memory)} strategy={len(strategy)}")
+    if w4_note:
+        print(w4_note.strip())
     return 0
 
 

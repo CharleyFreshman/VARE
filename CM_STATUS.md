@@ -68,6 +68,12 @@
 - **噪声对照**：`numeric` 族在 `family_gated` 下与 no_memory 构造等价，60 对聚合后完全相等（1/12 vs 1/12），证明比较链路无系统偏置；但子集上出现过 1/9 偏离，说明 n≈10 的差异必须按噪声处理。
 - **按 plan.txt 末尾指令处置**：本轮判定失败 → 冻结 VARE-CM，保留工程成果与负向结论，不开发 CML、不加复杂记忆层。唯一稳定信号是 state-machine 族两次独立实验均为记忆唯一正增益族（0→3、0/12→3/12），但绝对值过小（3/12）不足以支撑机制结论。失败归因：族定义过粗（除 state-machine 外族内异质，无可迁移共同结构）> 记忆质量（任务级摘要跨题复用信息有限）> 模型能力（多族 30B 基线仅 0–1/12，无利用空间）。
 
+## 1g. 可视化（2026-12-31）
+
+- `visualization/build.py` 生成离线静态页：`out/index.html`（策略矩阵、记忆配对、实验清单、30 条本地运行）、`out/w4.html`（Wilson 95% CI、反事实网格、正/负迁移明细、分族收益、早停检查）、`out/replay/<run_id>.html`（逐步回放工具调用与 edit_file 红绿 diff）。纯标准库、无 CDN。
+- `experiments/20261230-gate-merged-report.json` 重建为含 60 对逐对明细 + CI + 正负迁移清单的唯一数据源；`by_family` 与三区块（all/gated/control）均给出 CI 与 McNemar p。
+- `visualization/fetch_traces.py` 从集群把 W4 逐次运行轨迹取回 `logs/`，取回后 w4 页迁移表的「回放」列自动可用。**当前本机 DNS 解析不了 `vanda.nus.edu.sg`，W4 轨迹尚未取回**，故迁移表回放列暂为 `—`。
+
 ## 2. 下一批可执行项（按依赖排序）
 
 1. P0 收口（已完成）：标签/分支已建；`tests/memory` 34 项全绿；适用性硬过滤（任务族/owner 或 shared 角色/时间窗口）已实现并有单测；6 道种子+留出题全部校准到 0.15–0.60；留出集 No Memory vs Memory pilot 已跑出负迁移信号（§1c）。

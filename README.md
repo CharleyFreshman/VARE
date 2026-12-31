@@ -39,7 +39,7 @@ pytest                                                      # 单元测试 + 56 
 
 接模型用 `-c configs/nim.yaml`（NVIDIA NIM 免费额度，30B）；不烧 API 可用 `--mock` 脚本化 MockModel 离线跑通全流程。完整命令、配置项、训练与集群作业见 [report/MANUAL.md](report/MANUAL.md)。
 
-看结果跑 `python visualization/build.py`，生成离线仪表盘（策略矩阵、记忆配对、实验清单）与逐次运行回放页到 `visualization/out/`，用浏览器直接打开 `index.html` 即可，不依赖网络与后端。
+看结果跑 `python visualization/build.py`，生成离线仪表盘（策略矩阵、记忆配对、实验清单）、W4 记忆研究分析页（Wilson 95% 置信区间、反事实网格、负迁移明细、分族收益）与逐次运行回放页到 `visualization/out/`，浏览器直接打开 `index.html` 即可，不依赖网络与后端。W4 的实验轨迹用 `python visualization/fetch_traces.py` 从集群取回 `logs/` 后，负迁移表中的「回放」链接即可逐步骤查看工具调用、注入的记忆 ID 与最终结果。
 
 ## 实验证据
 
